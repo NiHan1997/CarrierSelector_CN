@@ -1,0 +1,8 @@
+# Original 7.0.0 runtime inventory versions where recorded.
+pymobiledevice3==11.49.1
+cryptography==51.0.1
+Pillow==13.0.0
+lzfse==0.4.2.post1; sys_platform != 'darwin'
+PyInstaller>=6.16,<7
+pyhpke==0.6.5
+libfsapfs-python==20261030

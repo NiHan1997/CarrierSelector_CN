@@ -1,3 +1,12 @@
-# Keep every file byte-for-byte as committed (no CRLF conversion on Windows):
-# .cmd files are stored with CRLF, everything else with LF.
+# The frozen source manifest hashes raw bytes. Disable Git's line-ending
+# conversion everywhere, otherwise a Windows checkout rewrites LF to CRLF and
+# build_native.py rejects the tree.
 * -text
+
+# Explicit binary hints for the assets Git might otherwise treat as text.
+*.dmg binary
+*.tiff binary
+*.png binary
+*.icns binary
+*.zip binary
+*.gz binary

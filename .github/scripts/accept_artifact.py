@@ -1,0 +1,438 @@
+#!/usr/bin/env python3
+"""Accept the exact user artifact that will be published.
+
+The checks run against the packaged file, not the build tree: checksum,
+inventory (no development materials), platform metadata, code signature on
+macOS, the frozen self-tests and a GUI capture pass. Any failure blocks the
+release gate.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import plistlib
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import zipfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from common import PLATFORMS, VERSION, artifact_name  # noqa: E402
+
+BANNED_PARTS = {".git", "tests", "_preview", "work", "logs", "legacy_fixtures",
+                "phone-state"}
+BANNED_PREFIXES = ("test_", "stress_", "adaptive_")
+TEXT_SUFFIXES = {".txt", ".md", ".json", ".plist", ".cfg", ".ini", ".sh", ".cmd", ".bat"}
+SECRET_MARKERS = ("/Users/", "/home/", "C:\\Users", "ghp_", "github_pat_",
+                  "BEGIN PRIVATE KEY", "AKIA")
+MIN_CAPTURES = 20
+
+
+class Report:
+    def __init__(self, label: str) -> None:
+        self.label = label
+        self.rows: list[dict[str, str]] = []
+
+    def check(self, name: str, ok: bool, detail: str = "") -> None:
+        self.rows.append({"check": name, "status": "PASS" if ok else "FAIL",
+                          "detail": detail})
+        print(f"[{'PASS' if ok else 'FAIL'}] {name}: {detail}")
+
+    @property
+    def failed(self) -> bool:
+        return any(row["status"] == "FAIL" for row in self.rows)
+
+    def finish(self) -> int:
+        failed = [row for row in self.rows if row["status"] == "FAIL"]
+        print(f"accept_artifact: {len(self.rows) - len(failed)} passed, {len(failed)} failed")
+        return 0 if not failed else 1
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def clean_env() -> dict[str, str]:
+    excluded = {"TCL_LIBRARY", "TK_LIBRARY", "TCLLIBPATH", "PYTHONPATH", "PYTHONHOME"}
+    env = {key: value for key, value in os.environ.items()
+           if not key.startswith("DYLD_") and key not in excluded}
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env["PYTHONUTF8"] = "1"
+    return env
+
+
+def run(executable: Path, *arguments: str, timeout: int = 600) -> subprocess.CompletedProcess:
+    home = tempfile.mkdtemp(prefix="cs-accept-home-")
+    workdir = tempfile.mkdtemp(prefix="cs-accept-cwd-")
+    env = clean_env()
+    env.update({"HOME": home, "USERPROFILE": home,
+                "APPDATA": str(Path(home) / "AppData"),
+                "LOCALAPPDATA": str(Path(home) / "AppData/Local"),
+                "XDG_CACHE_HOME": str(Path(home) / ".cache"),
+                "XDG_CONFIG_HOME": str(Path(home) / ".config"),
+                "XDG_DATA_HOME": str(Path(home) / ".local/share")})
+    try:
+        return subprocess.run([str(executable), *arguments], capture_output=True,
+                              text=True, timeout=timeout, env=env, cwd=workdir)
+    finally:
+        shutil.rmtree(home, ignore_errors=True)
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def scan_materials(root: Path, report: Report) -> None:
+    bad = []
+    for path in root.rglob("*"):
+        relative = path.relative_to(root)
+        name = path.name
+        if name.startswith("._"):
+            bad.append(f"AppleDouble: {relative}")
+        elif name in BANNED_PARTS:
+            bad.append(f"development material: {relative}")
+        elif len(relative.parts) <= 2 and name.startswith(BANNED_PREFIXES):
+            bad.append(f"development material: {relative}")
+    report.check("no development materials", not bad, "; ".join(bad[:5]))
+
+
+def scan_texts(root: Path, report: Report) -> None:
+    hits = []
+    for path in root.rglob("*"):
+        if any(part.endswith((".dist-info", ".egg-info")) for part in path.parts):
+            # Third-party package metadata (SBOMs, direct_url.json) records the
+            # upstream build paths; it is not our configuration or documentation.
+            continue
+        if not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES:
+            continue
+        if path.stat().st_size > 4 * 1024 * 1024:
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        for marker in SECRET_MARKERS:
+            if marker in text:
+                hits.append(f"{path.relative_to(root)}: {marker}")
+    report.check("no local paths or secrets in text files", not hits, "; ".join(hits[:5]))
+
+
+def check_sidecar(artifact: Path, report: Report) -> None:
+    sidecar = artifact.with_name(artifact.name + ".sha256")
+    if not sidecar.is_file():
+        report.check("artifact checksum sidecar", False, "missing .sha256 next to the artifact")
+        return
+    expected = sidecar.read_text(encoding="utf-8").split()[0]
+    actual = sha256(artifact)
+    report.check("artifact checksum", expected == actual,
+                 f"{actual}" if expected == actual else f"{actual} != {expected}")
+
+
+def attach_dmg(artifact: Path, mount: Path) -> None:
+    mount.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["hdiutil", "attach", str(artifact), "-readonly", "-nobrowse",
+                    "-mountpoint", str(mount)], check=True, capture_output=True)
+
+
+def detach_dmg(mount: Path) -> None:
+    subprocess.run(["hdiutil", "detach", str(mount), "-force"],
+                   check=False, capture_output=True)
+
+
+def png_ok(path: Path) -> bool:
+    try:
+        data = path.read_bytes()
+    except OSError:
+        return False
+    if len(data) < 24 or data[:8] != b"\x89PNG\r\n\x1a\n" or data[12:16] != b"IHDR":
+        return False
+    width = int.from_bytes(data[16:20], "big")
+    height = int.from_bytes(data[20:24], "big")
+    return width >= 100 and height >= 100
+
+
+def capture(app_executable: Path, directory: Path, report: Report, title: str) -> None:
+    directory.mkdir(parents=True, exist_ok=True)
+    if sys.platform == "darwin":
+        result = run(app_executable, "--capture-ui", str(directory), timeout=900)
+        returncode, detail = result.returncode, result.stderr[-200:]
+    else:
+        result = subprocess.run(
+            [sys.executable, str(Path(__file__).with_name("external_capture.py")),
+             "--executable", str(app_executable), "--captures", str(directory),
+             "--title", title], capture_output=True, text=True, timeout=1200)
+        returncode, detail = result.returncode, (result.stderr or result.stdout)[-300:]
+    produced = [path for path in directory.glob("*.png") if png_ok(path)]
+    report.check("GUI capture pass",
+                 returncode == 0 and len(produced) >= MIN_CAPTURES,
+                 f"{len(produced)} screenshots, exit {returncode}" + (f", {detail}" if returncode else ""))
+
+
+def self_tests(executable: Path, report: Report, *, macos: bool) -> None:
+    result = run(executable, "--self-test", timeout=900)
+    report.check("frozen self-test", result.returncode == 0,
+                 f"exit {result.returncode}" + (f", {result.stderr[-200:]}" if result.returncode else ""))
+    if macos:
+        result = run(executable, "--scroll-test", timeout=900)
+        report.check("frozen scroll test", result.returncode == 0,
+                     f"exit {result.returncode}" + (f", {result.stderr[-200:]}" if result.returncode else ""))
+
+
+def accept_macos(artifact: Path, expected_arch: str, work: Path, report: Report,
+                 captures: Path) -> None:
+    mount = work / "mounted"
+    attach_dmg(artifact, mount)
+    try:
+        entries = {path.name for path in mount.iterdir()}
+        app_name = "CarrierSelector.app"
+        expected = {app_name, "Applications", ".background.tiff", ".DS_Store"}
+        unexpected = {name for name in entries
+                      if name not in expected and not name.startswith(".")}
+        report.check("DMG inventory", expected <= entries and not unexpected,
+                     f"{sorted(entries)}")
+        app = mount / app_name
+        scan_materials(app, report)
+        scan_texts(app, report)
+        plist = plistlib.loads((app / "Contents" / "Info.plist").read_bytes())
+        report.check("bundle version", str(plist.get("CFBundleShortVersionString")) == VERSION,
+                     str(plist.get("CFBundleShortVersionString")))
+        executable = app / "Contents" / "MacOS" / "CarrierSelector"
+        report.check("bundle executable", executable.is_file(), str(executable))
+        verify = subprocess.run(["codesign", "--verify", "--deep", "--strict", str(app)],
+                                capture_output=True, text=True)
+        report.check("code signature verifies", verify.returncode == 0, verify.stderr[-200:])
+        details = subprocess.run(["codesign", "-dv", "--verbose=4", str(app)],
+                                 capture_output=True, text=True).stderr
+        signature = next((line.split("=", 1)[1] for line in details.splitlines()
+                          if line.startswith("Signature=")), "unknown")
+        report.check("ad-hoc signature recorded", True, f"Signature={signature}; Gatekeeper rejection is expected")
+        arch = subprocess.run(["lipo", "-verify_arch", expected_arch, str(executable)],
+                              capture_output=True, text=True)
+        report.check("architecture", arch.returncode == 0, f"expected {expected_arch}")
+        library_dependencies(app, report)
+        if executable.is_file():
+            self_tests(executable, report, macos=True)
+            capture(executable, captures, report, f"CarrierSelector {VERSION}")
+    finally:
+        detach_dmg(mount)
+
+
+def library_dependencies(app: Path, report: Report) -> None:
+    problems = []
+    libraries = [path for path in app.rglob("*")
+                 if path.is_file() and path.name.startswith(("libtcl9", "libtk9", "libtcl9tk9"))]
+    if not libraries:
+        report.check("bundled Tcl/Tk libraries", False, "no Tcl/Tk libraries inside the bundle")
+        return
+    for library in libraries:
+        output = subprocess.run(["otool", "-L", str(library)], capture_output=True, text=True)
+        for line in output.stdout.splitlines()[1:]:
+            dependency = line.strip().split(" (compatibility version", 1)[0]
+            if dependency.startswith(("@rpath", "@loader_path", "/usr/lib", "/System")):
+                continue
+            problems.append(f"{library.name} -> {dependency}")
+        if b"/Users/" in library.read_bytes():
+            problems.append(f"{library.name} contains a build path")
+    report.check("bundled Tcl/Tk dependencies", not problems, "; ".join(problems[:5]))
+
+
+def extract_zip(artifact: Path, extract: Path, report: Report) -> bool:
+    extract.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(artifact) as archive:
+        bad = [name for name in archive.namelist()
+               if name.startswith("/") or ".." in Path(name).parts]
+        report.check("zip member paths", not bad, "; ".join(bad[:5]))
+        if bad:
+            return False
+        for info in archive.infolist():
+            archive.extract(info, extract)
+            mode = (info.external_attr >> 16) & 0o777
+            if mode:
+                (extract / info.filename).chmod(mode)
+    return True
+
+
+def accept_zip(artifact: Path, work: Path, report: Report, captures: Path) -> None:
+    extract = work / "zip"
+    if not extract_zip(artifact, extract, report):
+        return
+    roots = [path for path in extract.iterdir() if path.is_dir()]
+    report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    folder = roots[0]
+    scan_materials(folder, report)
+    scan_texts(folder, report)
+    report.check("user README", (folder / "README.txt").is_file(), "README.txt")
+    executable = folder / "CarrierSelector.exe"
+    report.check("executable", executable.is_file(), str(executable))
+    machine = pe_machine(executable) if executable.is_file() else 0
+    report.check("PE architecture", machine == 0x8664, f"machine=0x{machine:04x}")
+    if executable.is_file():
+        self_tests(executable, report, macos=False)
+        capture(executable, captures, report, f"CarrierSelector {VERSION}")
+
+
+def pe_machine(path: Path) -> int:
+    with path.open("rb") as handle:
+        data = handle.read(4096)
+    if len(data) < 0x40 or data[:2] != b"MZ":
+        return 0
+    offset = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[offset:offset + 4] != b"PE\0\0" or offset + 6 > len(data):
+        return 0
+    return struct.unpack_from("<H", data, offset + 4)[0]
+
+
+def accept_zip_linux(artifact: Path, work: Path, report: Report, captures: Path) -> None:
+    extract = work / "zip"
+    if not extract_zip(artifact, extract, report):
+        return
+    roots = [path for path in extract.iterdir() if path.is_dir()]
+    report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    folder = roots[0]
+    scan_materials(folder, report)
+    scan_texts(folder, report)
+    report.check("user README", (folder / "README.txt").is_file(), "README.txt")
+    executable = folder / "CarrierSelector"
+    report.check("executable", executable.is_file() and os.access(executable, os.X_OK),
+                 str(executable))
+    if executable.is_file():
+        machine = elf_machine(executable)
+        report.check("ELF architecture", machine == 0x3E, f"machine=0x{machine:02x}")
+        dependency_closure(folder, executable, report)
+        self_tests(executable, report, macos=False)
+        capture(executable, captures, report, f"CarrierSelector {VERSION}")
+
+
+def accept_tar(artifact: Path, work: Path, report: Report, captures: Path) -> None:
+    extract = work / "tar"
+    extract.mkdir(parents=True)
+    with tarfile.open(artifact) as archive:
+        members = archive.getmembers()
+        bad = []
+        for member in members:
+            if member.name.startswith("/") or ".." in Path(member.name).parts:
+                bad.append(member.name)
+            if member.issym() or member.islnk():
+                target = (Path(member.name).parent / member.linkname).as_posix()
+                if target.startswith("/") or ".." in Path(target).parts:
+                    bad.append(f"{member.name} -> {member.linkname}")
+        report.check("tar member paths", not bad, "; ".join(bad[:5]))
+        if bad:
+            return
+        archive.extractall(extract)
+    roots = [path for path in extract.iterdir() if path.is_dir()]
+    report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    folder = roots[0]
+    scan_materials(folder, report)
+    scan_texts(folder, report)
+    report.check("user README", (folder / "README.txt").is_file(), "README.txt")
+    executable = folder / "CarrierSelector"
+    report.check("executable", executable.is_file() and os.access(executable, os.X_OK),
+                 str(executable))
+    if executable.is_file():
+        machine = elf_machine(executable)
+        report.check("ELF architecture", machine == 0x3E, f"machine=0x{machine:02x}")
+        dependency_closure(folder, executable, report)
+        self_tests(executable, report, macos=False)
+        capture(executable, captures, report, f"CarrierSelector {VERSION}")
+
+
+def dependency_closure(folder: Path, executable: Path, report: Report) -> None:
+    problems = []
+    binaries = [executable] + [path for path in folder.rglob("*")
+                               if path.is_file() and ".so" in path.name]
+    internal = folder / "_internal"
+    library_path = str(internal if internal.is_dir() else folder)
+    # PyInstaller's bootloader puts the bundled directory on LD_LIBRARY_PATH at
+    # runtime; ldd must see the same search path, otherwise relocated Tcl/Tk
+    # libraries look missing even though the frozen app starts.
+    env = {"PATH": os.environ.get("PATH", ""), "LD_LIBRARY_PATH": library_path}
+    for binary in binaries:
+        try:
+            with binary.open("rb") as handle:
+                if handle.read(4) != b"\x7fELF":
+                    continue
+        except OSError:
+            continue
+        result = subprocess.run(["ldd", str(binary)], capture_output=True, text=True, env=env)
+        for line in result.stdout.splitlines():
+            line = line.strip()
+            if "not found" in line:
+                problems.append(f"{binary.name}: {line}")
+                continue
+            if "=>" in line:
+                path = line.split("=>", 1)[1].strip().split(" (", 1)[0]
+            elif line.startswith("/"):
+                path = line.split(" (", 1)[0]
+            else:
+                continue
+            if path.startswith(("/lib", "/usr/lib", "/lib64")):
+                continue
+            try:
+                Path(path).resolve().relative_to(folder.resolve())
+            except (ValueError, OSError):
+                problems.append(f"{binary.name} -> {path}")
+    report.check("dependency closure", not problems, "; ".join(problems[:5]))
+
+
+def elf_machine(path: Path) -> int:
+    with path.open("rb") as handle:
+        header = handle.read(20)
+    if header[:4] != b"\x7fELF" or header[4] != 2:
+        return 0
+    return struct.unpack_from("<H", header, 18)[0]
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--artifact", required=True)
+    parser.add_argument("--label", required=True, choices=sorted(PLATFORMS))
+    parser.add_argument("--work", required=True)
+    parser.add_argument("--captures", required=True)
+    parser.add_argument("--report", required=True)
+    args = parser.parse_args(argv[1:])
+
+    kind, _, expected_arch = PLATFORMS[args.label]
+    artifact = Path(args.artifact).resolve()
+    if artifact.name != artifact_name(args.label):
+        raise SystemExit(f"unexpected artifact name: {artifact.name}")
+    work = Path(args.work).resolve()
+    work.mkdir(parents=True, exist_ok=True)
+    captures = Path(args.captures).resolve()
+    report = Report(args.label)
+
+    check_sidecar(artifact, report)
+    if report.failed:
+        payload = {"label": args.label, "artifact": artifact.name,
+                   "size": artifact.stat().st_size, "sha256": sha256(artifact),
+                   "checks": report.rows}
+        Path(args.report).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                                     encoding="utf-8")
+        return report.finish()
+    if kind == "macos":
+        if sys.platform != "darwin":
+            raise SystemExit("macOS artifacts can only be accepted on macOS")
+        accept_macos(artifact, expected_arch, work, report, captures)
+    elif kind == "windows":
+        accept_zip(artifact, work, report, captures)
+    else:
+        accept_zip_linux(artifact, work, report, captures)
+
+    payload = {
+        "label": args.label,
+        "artifact": artifact.name,
+        "size": artifact.stat().st_size,
+        "sha256": sha256(artifact),
+        "checks": report.rows,
+    }
+    Path(args.report).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n",
+                                 encoding="utf-8")
+    return report.finish()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

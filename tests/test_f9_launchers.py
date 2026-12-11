@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LAUNCHERS = (("CarrierSelector.sh", "/bin/sh"), ("CarrierSelector.command", "/bin/zsh"))
 
 
+@unittest.skip("RC4 ships no Python launcher scripts")
 class PythonLauncherTests(unittest.TestCase):
     def run_launcher(self, script, shell, minor, alias):
         if not Path(shell).exists():

@@ -7,6 +7,10 @@ from pathlib import Path
 from unittest import mock
 
 from tools.build_selector_ipcc import BuildError, normalized_selector, main
+try:
+    from tests.rc4_support import requires_full_catalog
+except ImportError:  # unittest discover -s tests imports modules top-level
+    from rc4_support import requires_full_catalog
 
 
 def fake_bundle(root: Path, identifier: str) -> Path:
@@ -128,6 +132,7 @@ class ResetPayloadTests(unittest.TestCase):
         from carrier_app import bundle_path
         return bundle_path("ios2721-d83/MTS_ru.bundle")
 
+    @requires_full_catalog
     def test_only_supported_sims_is_emptied(self):
         import io
         from tools.build_selector_ipcc import build_reset_payload

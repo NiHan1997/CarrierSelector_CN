@@ -1,0 +1,144 @@
+name: Pinned runtime
+description: Install the SHA-256 pinned Python 3.14.10 and, on macOS, Tcl/Tk 9.0.5
+
+inputs:
+  runtime-key:
+    description: macos-arm64 | macos-x86_64 | linux-x64 | windows-x64
+    required: true
+  build-tcltk:
+    description: Build Tcl/Tk 9.0.5 from pinned sources (macOS only)
+    required: false
+    default: "false"
+
+outputs:
+  python:
+    description: Path to the pinned Python interpreter
+    value: ${{ steps.verify-python.outputs.python }}
+  tcltk-prefix:
+    description: Path to the Tcl/Tk 9.0.5 prefix (macOS)
+    value: ${{ steps.tcltk.outputs.prefix }}
+
+runs:
+  using: composite
+  steps:
+    # Only the downloaded archive is cached. Its pinned SHA is verified on
+    # every run with the host interpreter, then the tree is extracted fresh,
+    # so a modified cache cannot masquerade as the pinned runtime.
+    - name: Restore the pinned Python archive
+      id: cache-python
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/downloads
+        key: pbs-archive-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime-key }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Download, verify and extract Python (Linux/macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/downloads
+        read -r FILE URL SHA < <(python3 - <<'PY'
+        import json, os
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["python"]["platforms"][os.environ["RUNTIME_KEY"]]
+        url = data["python"]["url_template"].format(release=data["python"]["release"], file=entry["file"])
+        print(entry["file"], url, entry["sha256"])
+        PY
+        )
+        if [ ! -f ".runtime/downloads/$FILE" ]; then
+          curl -fL --retry 3 --retry-delay 5 -o ".runtime/downloads/$FILE" "$URL"
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          ACTUAL=$(sha256sum ".runtime/downloads/$FILE" | awk '{print $1}')
+        else
+          ACTUAL=$(shasum -a 256 ".runtime/downloads/$FILE" | awk '{print $1}')
+        fi
+        if [ "$ACTUAL" != "$SHA" ]; then
+          echo "runtime checksum mismatch: $ACTUAL != $SHA" >&2
+          exit 1
+        fi
+        rm -rf .runtime/python
+        mkdir -p .runtime/python
+        tar -xzf ".runtime/downloads/$FILE" -C .runtime/python --strip-components=1
+        echo "CS_PYTHON_ARCHIVE_SHA=$SHA" >> "$GITHUB_ENV"
+
+    - name: Download, verify and extract Python (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $runtime = Get-Content .github/runtime.json -Raw | ConvertFrom-Json
+        $entry = $runtime.python.platforms.$env:RUNTIME_KEY
+        $url = $runtime.python.url_template.Replace('{release}', $runtime.python.release).Replace('{file}', $entry.file)
+        New-Item -ItemType Directory -Force -Path .runtime/downloads | Out-Null
+        $archive = ".runtime/downloads/$($entry.file)"
+        if (-not (Test-Path $archive)) { Invoke-WebRequest -Uri $url -OutFile $archive }
+        $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+        if ($actual -ne $entry.sha256) { throw "runtime checksum mismatch: $actual != $($entry.sha256)" }
+        Remove-Item -Recurse -Force .runtime/python -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force -Path .runtime/python | Out-Null
+        tar -xzf $archive -C .runtime/python --strip-components=1
+        "CS_PYTHON_ARCHIVE_SHA=$($entry.sha256)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Verify the Python runtime identity
+      id: verify-python
+      shell: bash
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+        CS_RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = "Windows" ]; then PY=".runtime/python/python.exe"; else PY=".runtime/python/bin/python3.14"; fi
+        test -x "$PY"
+        "$PY" .github/scripts/verify_runtime.py
+        echo "python=$PY" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the pinned Tcl/Tk source archives (macOS)
+      id: cache-tcltk-src
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk-src
+        key: tcltk905-src-${{ inputs.runtime-key }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (macOS)
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/tcltk-src
+        for name in tcl tk; do
+          read -r FILE URL SHA < <(python3 - "$name" <<'PY'
+        import json, sys
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["tcltk"]["macos"][sys.argv[1]]
+        print(entry["file"], entry["url"], entry["sha256"])
+        PY
+          )
+          if [ ! -f ".runtime/tcltk-src/$FILE" ]; then
+            curl -fL --retry 3 --retry-delay 5 -o ".runtime/tcltk-src/$FILE" "$URL"
+          fi
+          ACTUAL=$(shasum -a 256 ".runtime/tcltk-src/$FILE" | awk '{print $1}')
+          if [ "$ACTUAL" != "$SHA" ]; then
+            echo "$FILE checksum mismatch: $ACTUAL != $SHA" >&2
+            exit 1
+          fi
+        done
+        rm -rf .runtime/tcltk
+        CS_TCLTK_SRC_DIR="$PWD/.runtime/tcltk-src" \
+        CS_TCLTK_OUT="$PWD/.runtime/tcltk" \
+        CS_TCLTK_JOBS="$(sysctl -n hw.ncpu)" \
+          bash tools/build_tcltk905.sh
+
+    - name: Verify Tcl/Tk 9.0.5 (macOS)
+      id: tcltk
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 .github/scripts/verify_tcltk.py --prefix .runtime/tcltk --version 9.0.5
+        echo "prefix=$PWD/.runtime/tcltk" >> "$GITHUB_OUTPUT"

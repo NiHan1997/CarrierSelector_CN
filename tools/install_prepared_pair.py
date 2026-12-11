@@ -54,6 +54,14 @@ class PreTransferConnectionError(BuildError):
     """The phone could not be reached before any IPCC transfer began."""
 
 
+def password_required(exc: BaseException) -> bool:
+    """True for a lockdown refusal caused by a locked passcode-protected phone."""
+    from pymobiledevice3 import exceptions as pmd3
+    classes = tuple(cls for cls in (getattr(pmd3, name, None) for name in
+                                    ("PasswordRequiredError", "PasscodeRequiredError")) if cls)
+    return bool(classes) and isinstance(exc, classes)
+
+
 class InstallResultUnknownError(BuildError):
     """The connection failed after the IPCC transfer call had begun."""
 
@@ -312,13 +320,21 @@ async def send_once(payload: bytes, expected_serial: str | None = None) -> None:
         except BuildError:
             raise
         except (PyMobileDevice3Exception, OSError, asyncio.TimeoutError) as exc:
+            if password_required(exc):
+                # Retrying cannot succeed until the owner unlocks the phone.
+                # Report the proven pre-transfer refusal at once, keeping the
+                # underlying error as the cause so ROLLBACK can wait for the
+                # unlock inside its own 180-second budget.
+                raise PreTransferConnectionError(
+                    "iPhone заблокирован; пакет не отправлялся: " + type(exc).__name__
+                ) from exc
             last_error = exc
             await asyncio.sleep(CONNECT_RETRY_DELAY)
     if device is None:
         detail = f": {type(last_error).__name__}: {last_error}" if last_error else ""
         raise PreTransferConnectionError(
             "iPhone не вернулся в usbmux до начала отправки; пакет не отправлялся" + detail
-        )
+        ) from last_error
     transfer_started = False
     transfer_completed = False
     try:
@@ -393,7 +409,7 @@ async def restart_once(expected_serial: str | None = None) -> None:
         detail = f": {type(last_error).__name__}: {last_error}" if last_error else ""
         raise PreTransferConnectionError(
             "iPhone не вернулся в usbmux до команды перезагрузки; команда не отправлялась" + detail
-        )
+        ) from last_error
     restart_started = False
     restart_completed = False
     try:
@@ -547,6 +563,17 @@ async def _run(args: argparse.Namespace) -> int:
     if args.command == "preflight":
         print("Read-only preflight complete; no install or reboot attempted.")
         return 0
+    # This standalone write path must obey the same install policy as the
+    # interactive/GUI workers. Read-only preflight remains available.
+    app = app_module()
+    app.require_supported_ios(state)
+    app._require_manifest_target(manifest, state, required=True)
+    app.require_profile_installable({
+        'label': f"{desired_identifier.removeprefix('com.apple.')} {desired_version}",
+        'channel': manifest.get('channel', 'stable'),
+        'catalog_build': manifest.get('catalog_build', ''),
+        'static_only': manifest.get('static_only', False),
+    }, state)
     marker_suffix = "switch-sent" if args.command == "switch" else "sent"
     marker_material = {
         "selector": manifest.get("selector_sha256"),
@@ -558,7 +585,6 @@ async def _run(args: argparse.Namespace) -> int:
     }
     pair_key = sha256(json.dumps(marker_material, sort_keys=True).encode())[:16]
     marker = state_dir / f".{pair_key}-{args.direction}-{marker_suffix}.once"
-    app = app_module()
     label = f"{desired_identifier.removeprefix('com.apple.')} {desired_version}"
     # The already-active shortcut is a no-op, but it must not destroy evidence:
     # when the previous attempt is still unresolved the one-shot marker stays on
@@ -594,8 +620,30 @@ async def _run(args: argparse.Namespace) -> int:
         identity={"bundle_identifier": desired_identifier, "bundle_version": desired_version},
         live_before=app._protected_predecessor(previous_binding, state, state),
         reason=f"standalone-{args.command}", required=True)
-    marker.write_text("One IPCC send attempted; do not retry blindly.\n", encoding="utf-8")
-    os.chmod(marker, stat.S_IRUSR | stat.S_IWUSR)
+    # Re-read immediately before the only transfer: a build/SIM change after
+    # preflight must abort, not send an old pair.
+    try:
+        current = await read_state(args.slot)
+        app._require_same_device(state, current)
+        app.require_supported_ios(current)
+        app._require_manifest_target(manifest, current, required=True)
+        app.require_profile_installable({
+            'label': f"{desired_identifier.removeprefix('com.apple.')} {desired_version}",
+            'channel': manifest.get('channel', 'stable'),
+            'catalog_build': manifest.get('catalog_build', ''),
+            'static_only': manifest.get('static_only', False),
+        }, current)
+        check_state(current, manifest, args.direction)
+        state = current
+        marker.write_text("One IPCC send attempted; do not retry blindly.\n", encoding="utf-8")
+        os.chmod(marker, stat.S_IRUSR | stat.S_IWUSR)
+    except BaseException:
+        # Nothing reached the phone in this block; do not leave a false pending
+        # attempt that would block every later operation.
+        with contextlib.suppress(OSError):
+            marker.unlink(missing_ok=True)
+        app.restore_binding(state, previous_binding)
+        raise
     try:
         await send_once(payload, expected_serial=str(state.get("udid", "")) or None)
     except (InstallRejectedError, PreTransferConnectionError):
@@ -719,6 +767,9 @@ def parser() -> argparse.ArgumentParser:
     sub = result.add_subparsers(dest="command", required=True)
     preflight = sub.add_parser("preflight", help="read-only package and phone checks")
     preflight.add_argument("direction", choices=DIRECTIONS)
+    # run() checks --execute to decide whether to reserve the phone; preflight
+    # is read-only and must not abort on a missing attribute.
+    preflight.set_defaults(execute=False)
     install = sub.add_parser("install", help="send exactly one package; never reboots")
     install.add_argument("direction", choices=DIRECTIONS)
     install.add_argument("--execute", action="store_true")

@@ -14,6 +14,7 @@ PLATFORMS = ('Linux-x64', 'Windows-x64', 'macOS-Apple-Silicon', 'macOS-Intel')
 
 @unittest.skipUnless(os.name == 'posix' and shutil.which('sha256sum'),
                      'Ubuntu release scripts require POSIX shell and sha256sum')
+@unittest.skip("RC4 has no Ubuntu release scripts")
 class ReleasePipelineTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()

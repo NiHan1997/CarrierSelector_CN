@@ -1,0 +1,1063 @@
+--- RC1/build_native.py
++++ RC2/build_native.py
+@@ -2,6 +2,7 @@
+ from __future__ import annotations
+ import argparse
+ import hashlib
++import json
+ import os
+ from pathlib import Path
+ import platform
+@@ -19,12 +20,77 @@
+ def py(*args): return run(sys.executable,*args)
+ 
+ def verify_core():
+-    for line in (ROOT/'SOURCE-SHA256.txt').read_text().splitlines():
++    def manifest(name):
++        rows = [line.split(maxsplit=1) for line in (ROOT/name).read_text().splitlines() if line.strip()]
++        if len({path for _, path in rows}) != len(rows):
++            raise RuntimeError(f'Duplicate path in {name}')
++        return {path: digest for digest, path in rows}
++    original = manifest('SOURCE-SHA256-ORIGINAL.txt')
++    current = manifest('SOURCE-SHA256.txt')
++    allowed = {'carrier_cdn/provider.py','carrier_cdn/cache.py','carrier_cdn/index.py','carrier_cdn/ipsw.py'}
++    if set(current) != set(original) or {p for p in current if current[p] != original[p]} != allowed:
++        raise RuntimeError('Unexpected original core patch set')
++    for path, expected in current.items():
++        if hashlib.sha256((ROOT/path).read_bytes()).hexdigest()!=expected:
++            raise RuntimeError(f'Core source differs: {path}')
++    print(f'7.0.0 core manifest: PASS ({len(current)-len(allowed)} unchanged, {len(allowed)} patched)')
++
++
++def verify_candidate_sources():
++    for line in (ROOT/'RC2-SHA256.txt').read_text().splitlines():
+         expected, path = line.split(maxsplit=1)
+-        f=ROOT/path
+-        if hashlib.sha256(f.read_bytes()).hexdigest()!=expected:
+-            raise RuntimeError(f'Original source differs: {path}')
+-    print('Original 7.0.0 source manifest: PASS')
++        if hashlib.sha256((ROOT/path).read_bytes()).hexdigest() != expected:
++            raise RuntimeError(f'RC2 source/resource differs: {path}')
++    print('RC2 source/resource manifest: PASS')
++
++
++def capture(*args):
++    return subprocess.run([str(x) for x in args], cwd=ROOT, capture_output=True, text=True, check=False)
++
++
++def gatekeeper_gate(bundle, out):
++    status = capture('spctl', '--status')
++    assessment = capture('spctl', '--assess', '--type', 'execute', '--verbose=4', bundle)
++    status_text = status.stdout + status.stderr
++    assessment_text = assessment.stdout + assessment.stderr
++    accepted = (status.returncode == 0 and 'assessments enabled' in status_text.casefold()
++                and assessment.returncode == 0)
++    (out/'GATEKEEPER.txt').write_text(
++        f'status exit={status.returncode}\n{status_text}\n'
++        f'assessment exit={assessment.returncode}\n{assessment_text}\n'
++        + ('PASS (this Mac only)\n' if accepted else 'FAIL — release ZIP forbidden. Gatekeeper unchanged.\n'), encoding='utf-8')
++    if not accepted:
++        raise RuntimeError(f'Gatekeeper did not accept the app or is not enabled. '
++                           f'No release ZIP created. Local build: {bundle}; report: {out / "GATEKEEPER.txt"}')
++
++
++def clear_release_outputs(out, archive):
++    for path in (archive, out/'SHA256SUMS.txt', out/'GATEKEEPER.txt', out/'notary-upload.zip', out/'notary-result.json'):
++        if path.is_file() or path.is_symlink(): path.unlink()
++
++
++def publish_archive(bundle, archive, out, *, macos):
++    # The final release filename is never exposed with incomplete contents.
++    staged=archive.with_name('.'+archive.stem+'.staging.zip')
++    checksum=out/'SHA256SUMS.txt'
++    staged_sum=out/'.SHA256SUMS.staging.txt'
++    try:
++        if macos:
++            run('ditto','-c','-k','--sequesterRsrc','--keepParent',bundle,staged)
++        else:
++            shutil.make_archive(str(staged.with_suffix('')),'zip',root_dir=bundle.parent,base_dir=bundle.name)
++        with zipfile.ZipFile(staged) as z:
++            if z.testzip():raise RuntimeError('Release archive CRC error')
++        digest=hashlib.sha256(staged.read_bytes()).hexdigest()
++        staged_sum.write_text(f'{digest}  {archive.name}\n', encoding='utf-8')
++        staged.replace(archive)
++        staged_sum.replace(checksum)
++    except Exception:
++        archive.unlink(missing_ok=True);checksum.unlink(missing_ok=True)
++        raise
++    finally:
++        staged.unlink(missing_ok=True);staged_sum.unlink(missing_ok=True)
++
+ 
+ def main():
+     p=argparse.ArgumentParser(description=__doc__)
+@@ -35,17 +101,22 @@
+     if args.notary_profile and not args.identity: p.error('--notary-profile requires --identity')
+     if sys.version_info[:2]!=(3,14): p.error('Use native Python 3.14 with working Tcl/Tk, as original release')
+     if args.identity and sys.platform!='darwin': p.error('Developer ID only applies on macOS')
+-    os.chdir(ROOT);verify_core()
++    os.chdir(ROOT)
++    system=platform.system(); machine=platform.machine().lower()
++    target={'arm64':'arm64','aarch64':'arm64','x86_64':'x86_64','amd64':'x86_64'}.get(machine,machine)
++    if system not in ('Darwin','Windows','Linux') or target not in ('arm64','x86_64'):
++        raise RuntimeError('Unsupported native build platform')
++    out=ROOT/'build-output'/f'{system}-{target}';out.mkdir(parents=True,exist_ok=True)
++    archive=out/f'CarrierSelector-7.0.0-GUI-RC2-{system}-{target}.zip'
++    clear_release_outputs(out,archive)
++    verify_core();verify_candidate_sources()
+     # Dependency and Tk import checks before fetching or packing.
+-    import tkinter, PIL, pymobiledevice3, cryptography, PyInstaller
++    import tkinter, PIL, pymobiledevice3, cryptography, PyInstaller, pyhpke, pyfsapfs
+     if sys.platform!='darwin': import lzfse
+     if not args.skip_image_fetch: py('fetch_device_art.py')
+     py('fetch_device_art.py','--verify')
+-    py('-m','unittest','-v','test_gui_backend','test_device_art','test_fetch_device_art','test_gui_window')
++    py('-m','unittest','-v','test_gui_backend','test_device_art','test_fetch_device_art','test_gui_window','test_rc2_regressions')
+     py('gui_app.py','--self-test')
+-    system=platform.system(); machine=platform.machine().lower()
+-    target={'arm64':'arm64','aarch64':'arm64','x86_64':'x86_64','amd64':'x86_64'}.get(machine,machine)
+-    out=ROOT/'build-output'/f'{system}-{target}';out.mkdir(parents=True,exist_ok=True)
+     # Keep release dependencies traceable, without claiming an unrun build.
+     with (out/'pip-freeze.txt').open('w',encoding='utf-8') as f:
+         subprocess.run([sys.executable,'-m','pip','freeze','--all'],stdout=f,check=True)
+@@ -53,7 +124,7 @@
+     flags=['--noconfirm','--clean','--onedir','--windowed','--name','CarrierSelector',
+            '--distpath',str(dest),'--workpath',str(out/'work'),'--specpath',str(out),
+            '--paths',str(ROOT),'--collect-all','pymobiledevice3','--collect-all','cryptography',
+-           '--collect-all','PIL','--hidden-import','carrier_app', '--hidden-import','carrier_cdn.integration',
++           '--collect-all','PIL','--collect-all','pyhpke','--hidden-import','pyfsapfs','--hidden-import','carrier_app', '--hidden-import','carrier_cdn.integration',
+            '--add-data',f'{ROOT / "embedded_catalog"}:embedded_catalog',
+            '--add-data',f'{ROOT / "assets"}:assets',
+            '--add-data',f'{ROOT / "ORIGINAL-LICENSE"}:.',
+@@ -68,28 +139,24 @@
+     exe=bundle/'Contents/MacOS/CarrierSelector' if sys.platform=='darwin' else bundle/('CarrierSelector.exe' if sys.platform=='win32' else 'CarrierSelector')
+     if not exe.is_file():raise RuntimeError('Missing built executable')
+     run(exe,'--self-test')
+-    archive=out/f'CarrierSelector-7.0.0-GUI-RC1-{system}-{target}.zip'
+     if sys.platform=='darwin':
+         run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
+         run('codesign','-dv','--verbose=4',bundle)
+         run('lipo','-verify_arch',target,exe)
+         if args.notary_profile:
+             notary_zip=out/'notary-upload.zip'
+-            run('ditto','-c','-k','--sequesterRsrc','--keepParent',bundle,notary_zip)
+-            run('xcrun','notarytool','submit',notary_zip,'--keychain-profile',args.notary_profile,'--wait')
+-            run('xcrun','stapler','staple',bundle);run('xcrun','stapler','validate',bundle)
+-            run('codesign','--verify','--deep','--strict',bundle)
+-        assessment=run('spctl','--assess','--type','execute','--verbose=4',bundle,check=False)
+-        (out/'GATEKEEPER.txt').write_text(f'spctl exit={assessment.returncode}\n'+('PASS\n' if assessment.returncode==0 else 'NOT ACCEPTED — local test candidate only; notarization required for ordinary distribution. Gatekeeper unchanged.\n'))
+-        if args.notary_profile and assessment.returncode:raise RuntimeError('Notarized candidate failed Gatekeeper assessment')
+-        if archive.exists():archive.unlink()
+-        run('ditto','-c','-k','--sequesterRsrc','--keepParent',bundle,archive)
+-    else:
+-        if archive.exists():archive.unlink()
+-        shutil.make_archive(str(archive.with_suffix('')),'zip',root_dir=bundle.parent,base_dir=bundle.name)
+-    with zipfile.ZipFile(archive) as z:
+-        if z.testzip():raise RuntimeError('Release archive CRC error')
+-    (out/'SHA256SUMS.txt').write_text(f'{hashlib.sha256(archive.read_bytes()).hexdigest()}  {archive.name}\n')
++            try:
++                run('ditto','-c','-k','--sequesterRsrc','--keepParent',bundle,notary_zip)
++                result=capture('xcrun','notarytool','submit',notary_zip,'--keychain-profile',args.notary_profile,'--wait','--output-format','json')
++                (out/'notary-result.json').write_text(result.stdout, encoding='utf-8')
++                if result.returncode or json.loads(result.stdout).get('status')!='Accepted':
++                    raise RuntimeError('Notarization not accepted; release ZIP forbidden')
++                run('xcrun','stapler','staple',bundle);run('xcrun','stapler','validate',bundle)
++                run('codesign','--verify','--deep','--strict',bundle)
++            finally:
++                notary_zip.unlink(missing_ok=True)
++        gatekeeper_gate(bundle,out)
++    publish_archive(bundle, archive, out, macos=sys.platform=='darwin')
+     print(f'Native candidate: {archive}')
+ 
+ if __name__=='__main__':main()
+--- RC1/carrier_cdn/cache.py
++++ RC2/carrier_cdn/cache.py
+@@ -2,7 +2,7 @@
+ 
+ Only original Apple-signed bytes are stored.  Every read re-checks the file
+ hashes and Apple signatures; a hash beside a mutable file is not trusted on its
+-own.  The layout includes device, build, version and bundle name so board or
++own.  The layout includes device, build, hardware board, version and bundle name so board or
+ build variants cannot silently share an entry.
+ """
+ 
+@@ -15,7 +15,7 @@
+ 
+ from .errors import DynamicError, IntegrityError, OfflineCacheMiss
+ from .paths import ensure_private_dir
+-from .util import require, safe_child, sha256_file
++from .util import require, safe_child, sha256_file, board_component
+ 
+ MAX_FILE = 8 << 20
+ MAX_FILES = 4096
+@@ -56,18 +56,18 @@
+     def __init__(self, root: Path):
+         self.root = ensure_private_dir(Path(root))
+ 
+-    def entry_dir(self, device: str, build: str, version: str, bundle: str) -> Path:
+-        return safe_child(self.root, device, build, version, bundle + ".entry")
++    def entry_dir(self, device: str, build: str, version: str, bundle: str, *, hardware: str) -> Path:
++        return safe_child(self.root, device, build, board_component(hardware), version, bundle + ".entry")
+ 
+-    def entry(self, device: str, build: str, version: str, bundle: str) -> Path:
+-        return safe_child(self.entry_dir(device, build, version, bundle), bundle)
++    def entry(self, device: str, build: str, version: str, bundle: str, *, hardware: str) -> Path:
++        return safe_child(self.entry_dir(device, build, version, bundle, hardware=hardware), bundle)
+ 
+-    def metadata_path(self, device: str, build: str, version: str, bundle: str) -> Path:
+-        return safe_child(self.entry_dir(device, build, version, bundle), "metadata.json")
++    def metadata_path(self, device: str, build: str, version: str, bundle: str, *, hardware: str) -> Path:
++        return safe_child(self.entry_dir(device, build, version, bundle, hardware=hardware), "metadata.json")
+ 
+-    def get(self, device: str, build: str, version: str, bundle: str, identifier: str) -> Path:
+-        target = self.entry(device, build, version, bundle)
+-        metadata = self.metadata_path(device, build, version, bundle)
++    def get(self, device: str, build: str, version: str, bundle: str, identifier: str, *, hardware: str) -> Path:
++        target = self.entry(device, build, version, bundle, hardware=hardware)
++        metadata = self.metadata_path(device, build, version, bundle, hardware=hardware)
+         if not target.is_dir() or not metadata.is_file():
+             raise OfflineCacheMiss("Bundle is not cached")
+         require(not metadata.is_symlink(), "Cache metadata is a symlink")
+@@ -76,7 +76,7 @@
+         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+             raise IntegrityError("Invalid cache metadata") from exc
+         expected = {
+-            "device": device, "build": build, "version": version,
++            "device": device, "build": build, "hardware": board_component(hardware), "version": version,
+             "bundle": bundle, "identifier": identifier,
+         }
+         for key, value in expected.items():
+@@ -91,15 +91,15 @@
+         return target
+ 
+     def put(self, source: Path, device: str, build: str, version: str,
+-            bundle: str, identifier: str, source_url: str) -> Path:
++            bundle: str, identifier: str, source_url: str, *, hardware: str) -> Path:
+         source = Path(source)
+         require(not source.is_symlink() and source.is_dir(), "Source bundle missing")
+         groups = validate_bundle(source, identifier, version)
+         expected = _files(source)
+-        destination = self.entry_dir(device, build, version, bundle)
++        destination = self.entry_dir(device, build, version, bundle, hardware=hardware)
+         if destination.exists():
+             try:
+-                return self.get(device, build, version, bundle, identifier)
++                return self.get(device, build, version, bundle, identifier, hardware=hardware)
+             except (DynamicError, IntegrityError, OfflineCacheMiss):
+                 # An interrupted previous put may have left a directory
+                 # without metadata.  A fresh verified entry repairs it.
+@@ -116,6 +116,7 @@
+                 "format": 1,
+                 "device": device,
+                 "build": build,
++                "hardware": board_component(hardware),
+                 "version": version,
+                 "bundle": bundle,
+                 "identifier": identifier,
+@@ -131,4 +132,4 @@
+                 stage.rename(destination)
+             except OSError as exc:
+                 raise IntegrityError("Could not commit cache entry") from exc
+-        return self.get(device, build, version, bundle, identifier)
++        return self.get(device, build, version, bundle, identifier, hardware=hardware)
+--- RC1/carrier_cdn/index.py
++++ RC2/carrier_cdn/index.py
+@@ -123,7 +123,7 @@
+ 
+ 
+ def _virtual_path(data: dict, bundle: str, version: str) -> str:
+-    return f"cdn/{data['device']}/{data['build']}/{version}/{bundle}"
++    return f"cdn/{data['device']}/{data['build']}/{board_component(data['hardware'])}/{version}/{bundle}"
+ 
+ 
+ def make_profile(data: dict, bundle: str, row: dict, overview: dict | None) -> dict:
+@@ -155,7 +155,7 @@
+             "version": version,
+             "bundle": bundle,
+             "index_ios": str(data.get("ios", "")),
+-            "hardware": str((overview or {}).get("hardware", "")),
++            "hardware": board_component(data["hardware"]),
+         },
+     }
+ 
+--- RC1/carrier_cdn/ipsw.py
++++ RC2/carrier_cdn/ipsw.py
+@@ -467,6 +467,7 @@
+         return {
+             "format": 1,
+             "device": self.manifest.get("device"),
++            "hardware": self.manifest.get("hardware"),
+             "build": self.manifest.get("build"),
+             "ios": self.manifest.get("version"),
+             "source_url": self.manifest.get("url"),
+@@ -532,7 +533,7 @@
+         image_path = select_image(manifest, device, hardware, build)
+         info = archive.getinfo(image_path["os_path"])
+         require(info.compress_type == zipfile.ZIP_STORED, "Compressed AEA image")
+-    manifest = dict(manifest, device=device, build=build, version=version, url=url)
++    manifest = dict(manifest, device=device, build=build, version=version, url=url, hardware=image_path["hardware"])
+     return remote, manifest, info
+ 
+ 
+--- RC1/carrier_cdn/provider.py
++++ RC2/carrier_cdn/provider.py
+@@ -1,15 +1,13 @@
+ """Dynamic provider: metadata first, original signed bundle only on demand."""
+ 
+-import hashlib
+-import json
+ import os
+ from pathlib import Path
+ 
+ from . import index as index_module
+ from .cache import BundleCache, validate_bundle
+ from .errors import DynamicError, IndexError, OfflineCacheMiss
+-from .paths import cdn_cache_root, cdn_data_root, ensure_private_dir
+-from .util import require, safe_child
++from .paths import cdn_cache_root, cdn_data_root
++from .util import require, safe_child, device_component, build_component, board_component
+ 
+ 
+ class DynamicProvider:
+@@ -34,130 +32,83 @@
+             os.environ.get("CARRIER_CDN_OFFLINE") == "1" if offline is None else bool(offline)
+         )
+         self.fetcher = fetcher
+-        self._indexes: dict[tuple[str, str], dict] = {}
++        self._indexes: dict[tuple[str, str, str], dict] = {}
+         self._rows: dict[str, dict] = {}
+ 
+-    def _index_path(self, device: str, build: str) -> Path | None:
++    def _index_path(self, device: str, build: str, hardware: str) -> Path | None:
++        device, build, board = device_component(device), build_component(build), board_component(hardware)
+         root = self.index_root
+-        candidates = []
+         if root.is_file():
+-            candidates.append(root)
+-        else:
+-            candidates.extend((
+-                root / f"{device}_{build}.json",
+-                root / device / f"{build}.json",
+-                root / f"{device}.json",
+-                root / "index.json",
+-            ))
+-        for candidate in candidates:
+-            if candidate.is_file() and not candidate.is_symlink():
+-                return candidate
+-        return None
+-
+-    def index_for(self, device: str, build: str) -> dict | None:
+-        key = (device, build)
++            return root if not root.is_symlink() else None
++        path = root / f"{device}_{build}_{board}.json"
++        return path if path.is_file() and not path.is_symlink() else None
++
++    @staticmethod
++    def _check_index(data, device, build, hardware, version=""):
++        if (data.get("device") != device or data.get("build") != build
++                or data.get("hardware") != board_component(hardware)
++                or (version and str(data.get("ios")) != version)):
++            raise IndexError("Dynamic index identity (device/build/board/iOS) mismatch")
++
++    def index_for(self, device: str, build: str, hardware: str) -> dict | None:
++        if not device or not build or not hardware:
++            return None
++        key = (device_component(device), build_component(build), board_component(hardware))
+         if key in self._indexes:
+             return self._indexes[key]
+-        path = self._index_path(device, build)
++        path = self._index_path(device, build, hardware)
+         if path is None:
+             return None
+         data = index_module.load_index(path)
+-        if data["device"] != device or data["build"] != build:
+-            raise IndexError("Dynamic index does not match the connected iPhone")
++        self._check_index(data, device, build, hardware)
+         self._indexes[key] = data
+         return data
+ 
+     def ensure_index(self, device: str, build: str, version: str,
+                      hardware: str) -> dict | None:
+-        data = self.index_for(device, build)
+-        if data is not None or self.offline:
++        require(version and hardware, "Exact iOS version and HardwareModel are required")
++        key = (device_component(device), build_component(build), board_component(hardware))
++        data = self.index_for(device, build, hardware)
++        if data is not None:
++            self._check_index(data, device, build, hardware, version)
+             return data
+-        require(version and hardware, "Exact iOS version and HardwareModel are required")
++        if self.offline:
++            return None
+         from .ipsw import fetch_index
+         from .util import atomic_write_json
+-
+         data = fetch_index(device=device, hardware=hardware,
+                            build=build, version=version, offline=self.offline)
+-        require(data.get("device") == device and data.get("build") == build,
+-                "Generated index identity mismatch")
++        self._check_index(data, device, build, hardware, version)
++        if self.index_root.is_file():
++            raise IndexError("Cannot publish index into fixture file")
+         self.index_root.mkdir(parents=True, exist_ok=True, mode=0o700)
+-        atomic_write_json(self.index_root / f"{device}_{build}.json", data)
+-        self._indexes[(device, build)] = data
++        atomic_write_json(self.index_root / f"{device}_{build}_{key[2]}.json", data)
++        self._indexes[key] = data
+         return data
+ 
+     def profiles(self, overview: dict) -> list[dict]:
+         device = str(overview.get("product", ""))
+         build = str(overview.get("build", ""))
++        hardware = str(overview.get("hardware", ""))
+         if not device.startswith("iPhone") or not build:
+             return []
+-        data = self.ensure_index(
+-            device, build, str(overview.get("version", "")),
+-            str(overview.get("hardware", "")),
+-        )
++        data = self.ensure_index(device, build, str(overview.get("version", "")), hardware)
+         if data is None:
+             return []
+-        version = str(overview.get("version", ""))
+-        if version and str(data.get("ios", "")) != version:
+-            # Exact build is authoritative, but a mismatched advertised iOS is
+-            # a malformed index, not a reason to offer profiles for another OS.
+-            raise IndexError("Dynamic index iOS does not match the connected iPhone")
+-        index_path = self._index_path(device, build)
+-        rows = self._load_rows_cache(device, build, index_path)
+-        if rows is None:
+-            rows = index_module.profile_rows(data, overview)
+-            self._write_rows_cache(device, build, index_path, rows)
++        # Rows are cheap metadata. Recompute compatibility instead of trusting
++        # old disk rows that did not bind their contents to HardwareModel.
++        index_path = self._index_path(device, build, hardware)
++        rows = index_module.profile_rows(data, overview)
+         for row in rows:
+             row["cdn"]["index_path"] = str(index_path or "")
+             self._rows[row["path"]] = row
+         return rows
+ 
+-    def _rows_cache_path(self, device: str, build: str, index_path: Path | None) -> Path | None:
+-        if index_path is None or not index_path.is_file():
+-            return None
+-        return index_path.with_name(index_path.stem + ".rows.json")
+-
+-    def _index_digest(self, index_path: Path | None) -> str:
+-        if index_path is None or not index_path.is_file():
+-            return ""
+-        return hashlib.sha256(index_path.read_bytes()).hexdigest()
+-
+-    def _load_rows_cache(self, device: str, build: str,
+-                         index_path: Path | None) -> list[dict] | None:
+-        path = self._rows_cache_path(device, build, index_path)
+-        if path is None or not path.is_file() or path.is_symlink():
+-            return None
+-        try:
+-            data = json.loads(path.read_text(encoding="utf-8"))
+-            if data.get("index_sha256") != self._index_digest(index_path):
+-                return None
+-            rows = data.get("rows")
+-            if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+-                return None
+-            return [dict(row) for row in rows]
+-        except (OSError, ValueError):
+-            return None
+-
+-    def _write_rows_cache(self, device: str, build: str,
+-                          index_path: Path | None, rows: list[dict]) -> None:
+-        path = self._rows_cache_path(device, build, index_path)
+-        if path is None:
+-            return
+-        from .util import atomic_write_json
+-        try:
+-            atomic_write_json(path, {"index_sha256": self._index_digest(index_path),
+-                                     "rows": rows})
+-        except OSError:
+-            # A derived cache is an optimisation; never fail selection if it
+-            # cannot be written (read-only profile, full disk, etc.).
+-            return
+-
+     def _fixture_bundle(self, cdn: dict) -> Path | None:
+         if self.bundle_root is None:
+             return None
+         candidates = (
+-            safe_child(self.bundle_root, cdn["device"], cdn["build"], cdn["bundle"]),
+-            safe_child(self.bundle_root, cdn["build"], cdn["bundle"]),
+-            safe_child(self.bundle_root, cdn["bundle"]),
++            safe_child(self.bundle_root, cdn["device"], cdn["build"], board_component(cdn["hardware"]), cdn["bundle"]),
+         )
+         for candidate in candidates:
+             if candidate.is_dir() and not candidate.is_symlink():
+@@ -174,11 +125,12 @@
+             return None
+         fixture = self._fixture_bundle(cdn)
+         if fixture is not None:
++            validate_bundle(fixture, str(profile["identifier"]), str(cdn["version"]))
+             return fixture
+         try:
+             return self.cache.get(str(cdn["device"]), str(cdn["build"]),
+                                   str(cdn["version"]), str(cdn["bundle"]),
+-                                  str(profile["identifier"]))
++                                  str(profile["identifier"]), hardware=str(cdn["hardware"]))
+         except OfflineCacheMiss:
+             return None
+ 
+@@ -198,7 +150,7 @@
+             validate_bundle(fixture, identifier, bundle_version)
+             return fixture
+         try:
+-            return self.cache.get(device, build, bundle_version, bundle, identifier)
++            return self.cache.get(device, build, bundle_version, bundle, identifier, hardware=str(cdn["hardware"]))
+         except OfflineCacheMiss:
+             if (self.offline if offline is None else offline):
+                 raise
+@@ -214,7 +166,7 @@
+         try:
+             return self.cache.put(
+                 Path(source), device, build, bundle_version, bundle, identifier,
+-                str(cdn.get("source_url", "")),
++                str(cdn.get("source_url", "")), hardware=hardware,
+             )
+         finally:
+             import shutil
+@@ -226,37 +178,36 @@
+         profile = self._rows.get(str(relative))
+         if profile is None:
+             parts = str(relative).split("/")
+-            require(len(parts) == 5 and parts[0] == "cdn",
++            require(len(parts) == 6 and parts[0] == "cdn",
+                     "Invalid dynamic profile path")
+-            _, device, build, version, bundle = parts
+-            data = self.index_for(device, build)
++            _, device, build, hardware, version, bundle = parts
++            data = self.index_for(device, build, hardware)
+             if data is None:
+                 raise IndexError("Dynamic index is unavailable")
+             row = data["profiles"].get(bundle)
+             if not isinstance(row, dict) or str(row.get("version")) != version:
+                 raise IndexError("Dynamic profile is not in the index")
+-            profile = index_module.make_profile(data, bundle, row, None)
+-            # A native row must carry the device board; the index alone does
+-            # not know the connected HardwareModel.
+-            profile["cdn"]["hardware"] = str(
+-                (profile.get("cdn") or {}).get("hardware", "")
+-            )
++            profile = index_module.make_profile(data, bundle, row, {"product": device, "hardware": hardware})
++            if profile["path"] != relative:
++                raise IndexError("Dynamic profile identity mismatch")
+         return self.materialize(profile)
+ 
+     def native_profile(self, line: dict) -> dict | None:
+-        data = self.index_for(str(line.get("product", "")), str(line.get("build", "")))
++        data = self.index_for(str(line.get("product", "")), str(line.get("build", "")), str(line.get("hardware", "")))
+         if data is None:
+             return None
++        self._check_index(data, str(line["product"]), str(line["build"]), str(line["hardware"]), str(line.get("version", "")))
+         profile = index_module.native_profile(data, line, line)
+         if profile is not None:
+             profile["cdn"]["index_path"] = str(
+-                self._index_path(data["device"], data["build"]) or ""
++                self._index_path(data["device"], data["build"], str(line.get("hardware", ""))) or ""
+             )
+             self._rows[profile["path"]] = profile
+         return profile
+ 
+     def native_version(self, state: dict, identifier: str) -> str | None:
+-        data = self.index_for(str(state.get("product", "")), str(state.get("build", "")))
++        data = self.index_for(str(state.get("product", "")), str(state.get("build", "")), str(state.get("hardware", "")))
+         if data is None:
+             return None
++        self._check_index(data, str(state["product"]), str(state["build"]), str(state["hardware"]), str(state.get("version", "")))
+         return index_module.native_version(data, identifier)
+--- RC1/gui_app.py
++++ RC2/gui_app.py
+@@ -11,7 +11,7 @@
+ from tkinter.font import nametofont
+ import webbrowser
+ 
+-from gui_backend import Engine
++from gui_backend import Engine, gui_message
+ from device_art import image_path, model_name
+ 
+ APP_VERSION='7.0.0'
+@@ -96,7 +96,7 @@
+             self.logo=tk.PhotoImage(file=str(ROOT/'assets/logo-128.png')).subsample(2,2)
+             ttk.Label(sidebar,image=self.logo).pack(pady=(15,5))
+         except tk.TclError:pass
+-        self.title(sidebar,'CarrierSelector').pack();ttk.Label(sidebar,text='7.0.0 · GUI RC1',style='Muted.TLabel').pack(pady=(1,18))
++        self.title(sidebar,'CarrierSelector').pack();ttk.Label(sidebar,text='7.0.0 · GUI RC2',style='Muted.TLabel').pack(pady=(1,18))
+         names=['Пакеты','Текущие профили','RESET','Восстановление','Загрузка пакетов','Управление кешем','APN и MMS','Журнал операций','Настройки','О программе']
+         for name in names:
+             b=ttk.Button(sidebar,text=name,command=lambda n=name:self.show_page(n),style='Nav.TButton');b.pack(fill='x',pady=2);self.nav[name]=b
+@@ -181,11 +181,14 @@
+         grid=ttk.Frame(f,style='Panel.TFrame');grid.pack(fill='x',pady=5);grid.columnconfigure(1,weight=1)
+         self.model_var=tk.StringVar();self.board_var=tk.StringVar();self.firmware_var=tk.StringVar()
+         self.models={m:b for m,b in self.engine.device_models()};self.firmware_map={}
+-        ttk.Label(grid,text='Модель (ProductType)').grid(row=0,column=0,sticky='w',padx=4,pady=5);self.model_combo=ttk.Combobox(grid,textvariable=self.model_var,values=list(self.models),width=28);self.model_combo.grid(row=0,column=1,sticky='ew',padx=4,pady=5)
+-        ttk.Label(grid,text='Аппаратная плата').grid(row=1,column=0,sticky='w',padx=4,pady=5);self.board_combo=ttk.Entry(grid,textvariable=self.board_var);self.board_combo.grid(row=1,column=1,sticky='ew',padx=4,pady=5)
++        ttk.Label(grid,text='Модель (ProductType)').grid(row=0,column=0,sticky='w',padx=4,pady=5);self.model_combo=ttk.Combobox(grid,textvariable=self.model_var,values=list(self.models),width=28,state='readonly');self.model_combo.grid(row=0,column=1,sticky='ew',padx=4,pady=5)
++        ttk.Label(grid,text='Аппаратная плата').grid(row=1,column=0,sticky='w',padx=4,pady=5);self.board_combo=ttk.Entry(grid,textvariable=self.board_var,state='readonly');self.board_combo.grid(row=1,column=1,sticky='ew',padx=4,pady=5)
+         ttk.Label(grid,text='Версия iOS и сборка').grid(row=2,column=0,sticky='w',padx=4,pady=5);self.firmware_combo=ttk.Combobox(grid,textvariable=self.firmware_var,state='readonly');self.firmware_combo.grid(row=2,column=1,sticky='ew',padx=4,pady=5)
+-        self.model_var.trace_add('write',self.model_changed);self.firmware_var.trace_add('write',lambda *a:self.update_controls())
++        self.model_var.trace_add('write',self.model_changed);self.firmware_var.trace_add('write',self.firmware_changed)
+         buttons=ttk.Frame(f,style='Panel.TFrame');buttons.pack(fill='x',pady=10);self.btn(buttons,'Получить список iOS',self.load_firmwares,guard=True).pack(side='left',padx=(0,5));self.btn(buttons,'Текущий iPhone',self.use_current_device,guard=True).pack(side='left')
++        self.btn(f,'Проверить кеш выбранной прошивки',self.check_target_cache,guard=True).pack(anchor='w',pady=(4,0))
++        self.target_cache_text=tk.StringVar(value='Кеш выбранной прошивки не проверен')
++        ttk.Label(f,textvariable=self.target_cache_text,wraplength=850).pack(anchor='w',pady=4)
+         self.download_button=self.btn(buttons,'Скачать все пакеты',self.download,primary=True);self.download_button.pack(side='right')
+         self.progress=ttk.Progressbar(f,mode='determinate');self.progress.pack(fill='x',pady=10);ttk.Label(f,textvariable=self.progress_text,wraplength=850).pack(anchor='w')
+         self.cancel_button=self.btn(f,'Отменить после текущего пакета',self.cancel_download);self.cancel_button.pack(anchor='w',pady=10)
+@@ -200,7 +203,7 @@
+     def build_settings(self):
+         p=self.page('Настройки');f=self.panel(p);f.pack(fill='both',expand=True);self.title(f,'Настройки оформления').pack(anchor='w');ttk.Label(f,text='Тема').pack(anchor='w',pady=(15,4));ttk.Combobox(f,textvariable=self.theme,values=('dark','light'),state='readonly',width=15).pack(anchor='w');ttk.Label(f,text='Размер шрифта (8–22)').pack(anchor='w',pady=(15,4));ttk.Spinbox(f,from_=8,to=22,textvariable=self.font_size,width=10).pack(anchor='w');self.btn(f,'Применить и сохранить',self.save_settings,primary=True).pack(anchor='w',pady=15)
+     def build_about(self):
+-        p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True);self.title(f,'CarrierSelector 7.0.0 · GUI RC1').pack(anchor='w');ttk.Label(f,text='Исходное ядро 7.0.0, новый графический интерфейс. Не является продуктом Apple.\nПодписи пакетов проверяются ядром. Неподтверждённый результат не считается успешным.',wraplength=830).pack(anchor='w',pady=14);self.btn(f,'Репозиторий проекта',lambda:webbrowser.open(GITHUB)).pack(anchor='w')
++        p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True);self.title(f,'CarrierSelector 7.0.0 · GUI RC2').pack(anchor='w');ttk.Label(f,text='Исходное ядро 7.0.0, новый графический интерфейс. Не является продуктом Apple.\nПодписи пакетов проверяются ядром. Неподтверждённый результат не считается успешным.',wraplength=830).pack(anchor='w',pady=14);self.btn(f,'Репозиторий проекта',lambda:webbrowser.open(GITHUB)).pack(anchor='w')
+ 
+     def emit(self,text):self.events.put(('log',str(text)))
+     def ask(self,prompt,transcript):
+@@ -213,8 +216,8 @@
+                 with self.engine.callbacks(self.emit,self.ask): result=work()
+                 self.events.put(('done',(label,callback,result,None,invalidate)))
+             except Exception as exc:
+-                try:error=self.engine.core.explain_error(exc)
+-                except Exception:error=self.engine.core.scrub(exc)
++                try:error=gui_message(self.engine.core.explain_error(exc))
++                except Exception:error=gui_message(self.engine.core.scrub(exc))
+                 self.events.put(('done',(label,callback,None,error,invalidate)))
+         threading.Thread(target=worker,daemon=False,name='carrier-worker').start()
+     def drain(self):
+@@ -260,7 +263,7 @@
+             for s,l in self.sim_labels.items():l.configure(text='Нет актуальных данных');self.plan_vars[s].set(UNCHANGED);self.plan_boxes[s].configure(values=[UNCHANGED])
+             for opts,_,_ in getattr(self,'actions',{}).values():
+                 for v in opts.values():v.set(False)
+-            self.render_rows();self.update_controls()
++            self.choice_maps={s:{} for s in SLOTS};self.render_rows();self.update_cache_summary();self.update_controls()
+     def set_device_art(self, product):
+         self.device_photo = None
+         path = image_path(ROOT, product)
+@@ -327,7 +330,7 @@
+         self.board_var.set(self.models.get(self.model_var.get(),''));self.firmware_map={};self.firmware_var.set('');self.firmware_combo.configure(values=[]);self.update_controls()
+     def load_firmwares(self):
+         model=self.model_var.get().strip()
+-        if not model:return
++        if model not in self.models:return
+         def show(records):
+             if self.model_var.get().strip()!=model:return
+             self.firmware_map={f"{x['version']} ({x['build']})":x for x in records};self.firmware_combo.configure(values=list(self.firmware_map));self.firmware_var.set(next(iter(self.firmware_map),''))
+@@ -335,25 +338,52 @@
+         self.start('Получение списка iOS',lambda:self.engine.firmware_list(model),show)
+     def use_current_device(self):
+         if not self.view:return
+-        d=self.view['device'];self.model_var.set(d['product']);self.board_var.set(d['hardware']);key=f"{d['version']} ({d['build']})";self.firmware_map={key:{'version':d['version'],'build':d['build'],'device':d['product']}};self.firmware_combo.configure(values=[key]);self.firmware_var.set(key)
+-    def download(self):
++        d=self.view['device']
++        if self.models.get(d['product'],'').casefold()!=d['hardware'].casefold():
++            messagebox.showwarning('Модель','Плата подключённого iPhone не совпадает с каталогом моделей.',parent=self.root);return
++        self.model_var.set(d['product']);self.board_var.set(d['hardware']);key=f"{d['version']} ({d['build']})";self.firmware_map={key:{'version':d['version'],'build':d['build'],'device':d['product']}};self.firmware_combo.configure(values=[key]);self.firmware_var.set(key)
++    def firmware_changed(self,*args):
++        if hasattr(self,'target_cache_text'):
++            self.target_cache_text.set('Кеш выбранной прошивки не проверен')
++            self.progress.configure(value=0);self.progress_text.set('Загрузка не запущена')
++        self.update_controls()
++    def selected_target(self):
+         record=self.firmware_map.get(self.firmware_var.get());model=self.model_var.get().strip();board=self.board_var.get().strip()
+-        if not record or record['device']!=model or not board or self.busy:return
++        if not record or record['device']!=model or not board or self.busy:return None
+         import re
+         version=re.match(r'^\d+(?:\.\d+)*',str(record['version']))
+         if not version:return
+         target={'product':model,'hardware':board,'build':record['build'],'version':version.group(0)}
++        self.engine.validate_target(target)
++        return target
++    def download(self):
++        try:target=self.selected_target()
++        except Exception as exc:messagebox.showerror('Загрузка',str(exc),parent=self.root);return
++        if not target:return
++        model,board=target['product'],target['hardware']
++        self.target_cache_text.set('Кеш выбранной прошивки не проверен');self.progress.configure(value=0)
+         if not messagebox.askyesno('Загрузка',f"Скачать пакеты для {model} · {board}\niOS {target['version']} ({target['build']})?",parent=self.root):return
+         self.start('Загрузка пакетов',lambda:self.engine.download(target,self.cancel.is_set,lambda *v:self.events.put(('progress',v))),self.download_result,mode='download',invalidate=True)
+     def cancel_download(self):
+         if self.mode=='download':self.cancel.set();self.progress_text.set('Отмена запрошена; завершается текущий пакет…')
+     def download_result(self,result):
+         state='Отменено' if result['canceled'] else ('Завершено с ошибками' if result['failed'] else 'Завершено');self.progress_text.set(f"{state}: проверено {result['ok']} / {result['total']}, ошибок {result['failed']}")
+-    def clear_cache(self):self.start('Очистка кеша',self.engine.clear_cache,lambda _:self.update_cache_summary(),mode='cache',invalidate=True)
++        self.target_cache_text.set(self.format_cache(result['cache_summary']))
++    @staticmethod
++    def format_cache(summary):
++        if summary is None:return 'Нет индекса точной прошивки; количество пакетов неизвестно.'
++        return f"Всего в динамическом каталоге: {summary['total']} · проверено в кеше: {summary['cached']} · не загружено: {summary['missing']} · ошибок: {summary['errors']}"
++    def check_target_cache(self):
++        try:target=self.selected_target()
++        except Exception as exc:messagebox.showerror('Кеш',str(exc),parent=self.root);return
++        if target:self.start('Проверка кеша выбранной прошивки',lambda:self.engine.cached_target_summary(target),lambda summary:self.target_cache_text.set(self.format_cache(summary)))
++    def clear_cache(self):
++        self.firmware_changed()
++        self.start('Очистка кеша',self.engine.clear_cache,lambda _:self.update_cache_summary(),mode='cache',invalidate=True)
+     def update_cache_summary(self):
+         if not hasattr(self,'cache_summary'):return
+         if not self.view:self.cache_summary.configure(text='Нет актуального каталога; для подсчёта обновите iPhone.');return
+-        rows=self.view['rows'];self.cache_summary.configure(text=f"В видимом каталоге: {len(rows)} · проверенных в кеше: {sum(r['cache']=='Проверен' for r in rows)} · ошибок проверки: {sum(r['cache']=='Ошибка проверки' for r in rows)}")
++        self.cache_summary.configure(text=self.format_cache(self.view.get('cache_summary')))
+     def update_log(self):
+         if hasattr(self,'log_text') and self.current_page=='Журнал операций':self.set_text(self.log_text,''.join(self.log));self.log_text.see('end')
+     def read_log(self):
+@@ -373,7 +403,7 @@
+     def update_controls(self):
+         if not hasattr(self,'bind_button'):return
+         for w in self.controls:
+-            if w.winfo_exists():w.configure(state='disabled' if self.busy else ('readonly' if w is getattr(self,'firmware_combo',None) else 'normal'))
++            if w.winfo_exists():w.configure(state='disabled' if self.busy else ('readonly' if w in (getattr(self,'firmware_combo',None),getattr(self,'model_combo',None),getattr(self,'board_combo',None)) else 'normal'))
+         for s,w in self.plan_boxes.items():w.configure(state='readonly' if not self.busy and self.view and self.view['lines'].get(s,{}).get('usable') else 'disabled')
+         self.bind_button.configure(state='normal' if not self.busy and self.selected_choices() else 'disabled')
+         for opts,checks,b in getattr(self,'actions',{}).values():
+@@ -389,6 +419,15 @@
+ 
+ def main():
+     parser=argparse.ArgumentParser();parser.add_argument('--self-test',action='store_true');args=parser.parse_args()
++    if args.self_test:
++        import pyhpke, pyfsapfs
++        from carrier_cdn import ipsw
++        if ipsw.CipherSuite is None or not callable(getattr(pyfsapfs,'open_file_object',None)):
++            raise RuntimeError('IPSW/AEA/APFS dependencies missing from runtime')
++        if sys.platform!='darwin':
++            import lzfse
++            if not any(callable(getattr(lzfse,n,None)) for n in ('decompress','decode')):
++                raise RuntimeError('LZFSE decoder missing from runtime')
+     root=tk.Tk();root.withdraw()
+     try:
+         engine=Engine()
+--- RC1/gui_backend.py
++++ RC2/gui_backend.py
+@@ -1,4 +1,4 @@
+-"""Structured GUI adapter for the unchanged CarrierSelector 7.0.0 engine.
++"""Structured GUI adapter for the CarrierSelector 7.0.0 engine.
+ Only one worker may use an Engine. No CLI output parsing for profile selection.
+ """
+ from __future__ import annotations
+@@ -34,6 +34,28 @@
+             raise core.BuildError('Неоднозначные SIM-слоты; операции запрещены')
+         out[slot] = line
+     return out
++
++
++def gui_message(value):
++    """Translate old console navigation in display text only, not commands."""
++    names = {3: 'RESET', 4: 'Текущие профили', 7: 'Восстановление'}
++    value = str(value).replace('ответьте Q', 'нажмите «Отмена»')
++    return re.sub(r'\bпункт(?:ом|а|е|у)?\s+([347])\b',
++                  lambda m: f'раздел «{names[int(m[1])]}»', value, flags=re.IGNORECASE)
++
++
++def older_note(row, rows):
++    version = lambda r: tuple(int(x) for x in re.findall(r'(?<=\.)\d+|^\d+', str(r['version'])))
++    try:
++        older = any(str(other['identifier']) == str(row['identifier']) and
++                    version(other) > version(row) for other in rows)
++    except (ValueError, KeyError):
++        older = False
++    if not (older or row.get('legacy')):
++        return ''
++    # The original curated catalog treats donors without tested=false as tested.
++    curated = not row.get('cdn') and bool(row.get('key')) and not str(row['key']).startswith('catalog-')
++    return 'Проверенная старая версия' if row.get('tested') is True or (curated and 'tested' not in row) else 'Старая версия'
+ 
+ 
+ class Engine:
+@@ -56,7 +78,7 @@
+         absent = object()
+         original = {key: getattr(c, key, absent) for key in ('print', 'input')}
+         def output(*args, sep=' ', end='\n', **kwargs):
+-            value = c.scrub(sep.join(map(str, args)) + end)
++            value = gui_message(c.scrub(sep.join(map(str, args)) + end))
+             self.transcript.append(value)
+             emit(value)
+         def confirm(prompt=''):
+@@ -65,7 +87,7 @@
+                          if re.search(r'(?<![A-Z])'+w+r'(?![A-Z])', prompt)), None)
+             if word is None:
+                 raise c.BuildError('Неизвестный запрос подтверждения ядра; действие остановлено')
+-            approved = ask(c.scrub(prompt), ''.join(self.transcript)[-12000:])
++            approved = ask(gui_message(c.scrub(prompt)), ''.join(self.transcript)[-12000:])
+             return word if approved else ''
+         c.print, c.input = output, confirm
+         try:
+@@ -117,9 +139,19 @@
+             self.core.log_overview(overview)
+             profiles = self._profiles(overview)
+             self.rows = self.core.offered_profiles(profiles)
+-            self.dynamic_rows = [r for r in profiles if isinstance(r.get('cdn'), dict)]
++            # profiles_for deduplicates by identifier/version. Use the full
++            # dynamic index, including hidden/incompatible rows, for cache totals.
++            cdn = self.core._cdn_integration()
++            if cdn is not None and cdn.enabled() and cdn.last_error() is None:
++                provider = cdn.provider()
++                if provider.index_for(str(overview['product']), str(overview['build']), str(overview['hardware'])) is not None:
++                    self.dynamic_rows = provider.profiles(overview)
+             self.snapshot = overview
+-            return self.view()
++            try:
++                return self.view()
++            except Exception:
++                self.snapshot = None; self.rows = []; self.dynamic_rows = []
++                raise
+ 
+     def cache_status(self, row):
+         if not isinstance(row.get('cdn'), dict):
+@@ -148,16 +180,18 @@
+             }
+             rec[slot] = {identity(row): note for row,note in c.recommended_rows(self.rows, line)} if lines[slot]['usable'] else {}
+         display = []
++        statuses = {identity(r): self.cache_status(r) for r in self.dynamic_rows}
++        cache_summary = self.count_cache(statuses.values()) if self.dynamic_rows else None
+         for row in self.rows:
+             key = identity(row)
+             notes = {}
+-            cache = self.cache_status(row)
++            cache = statuses[key] if key in statuses else self.cache_status(row)
+             for slot,line in slots.items():
+                 text = []
+                 if key in rec[slot]: text.append('★ '+str(rec[slot][key]))
+                 if c.is_active_row(row,line): text.append('Активен')
+-                older = any(str(other['identifier']) == str(row['identifier']) and c._offer_rank(other) > c._offer_rank(row) for other in self.rows)
+-                if older or row.get('legacy'): text.append('Проверенная старая версия' if older and row.get('tested', not bool(row.get('cdn'))) else 'Старая версия')
++                note = older_note(row, self.rows)
++                if note: text.append(note)
+                 if row.get('compatibility'): text.append(str(row['compatibility']))
+                 if cache in ('Проверен', 'В комплекте') and c.valid_line(line):
+                     try:
+@@ -174,7 +208,7 @@
+         cdn = c._cdn_integration()
+         err = cdn.last_error() if cdn is not None else None
+         return {'device':{k:str(overview.get(k,'')) for k in ('product','hardware','version','build')},
+-                'lines':lines, 'rows':display, 'warning':c.scrub(err) if err else ''}
++                'lines':lines, 'rows':display, 'cache_summary':cache_summary, 'warning':c.scrub(err) if err else ''}
+ 
+     def _selected(self, now, slots):
+         mapped = slot_map(self.core, now)
+@@ -247,7 +281,34 @@
+                 result.extend((str(p),str(b)) for p,b in zip(products,boards))
+         return result
+ 
++    @staticmethod
++    def count_cache(statuses):
++        values = list(statuses)
++        return {'total': len(values), 'cached': values.count('Проверен'),
++                'missing': values.count('Не загружен'), 'errors': values.count('Ошибка проверки')}
++
++    def validate_target(self, target):
++        expected = dict(self.device_models()).get(target.get('product'))
++        if (not expected or str(target.get('hardware', '')).casefold() != expected.casefold()
++                or not re.fullmatch(r'\d+[A-Z]\d+[a-z]?', str(target.get('build', '')))
++                or not re.fullmatch(r'\d+(?:\.\d+)*', str(target.get('version', '')))):
++            raise self.core.BuildError('Недопустимая идентичность модели, платы или прошивки')
++
++    def cached_target_summary(self, target):
++        from carrier_cdn import integration
++        self.validate_target(target)
++        with self.core.device_operation_lock():
++            provider = integration.provider()
++            data = provider.index_for(target['product'], target['build'], target['hardware'])
++            if data is None:
++                return None
++            provider._check_index(data, target['product'], target['build'], target['hardware'], target['version'])
++            rows = provider.profiles(target)
++            return self.count_cache(self.cache_status(row) for row in rows)
++
+     def firmware_list(self, device):
++        if device not in dict(self.device_models()):
++            raise self.core.BuildError('Неизвестная модель iPhone')
+         from carrier_cdn.discovery import Discovery
+         d=Discovery()
+         try: index=d.load()
+@@ -258,8 +319,7 @@
+         from carrier_cdn import integration
+         c=self.core
+         # All dynamic rows, including ones hidden in the offer list. No USB writes.
+-        if not re.fullmatch(r'iPhone\d+,\d+',target['product']) or not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{1,31}',target['hardware']) or not re.fullmatch(r'\d+[A-Z]\d+[a-z]?',target['build']) or not re.fullmatch(r'\d+(?:\.\d+)*',target['version']):
+-            raise c.BuildError('Недопустимая идентичность прошивки')
++        self.validate_target(target)
+         with c.device_operation_lock():
+             provider=integration.provider()
+             rows=provider.profiles(target)
+@@ -276,8 +336,10 @@
+                     self.emit(f"Ошибка {row['label']}: {c.scrub(exc)}\n")
+                 done+=1
+                 progress(done,total,ok,failed)
++            summary = self.count_cache(self.cache_status(row) for row in rows)
++            c.bundle_settings.cache_clear()
+             self.emit(f'Загрузки: проверено {ok}, ошибок {failed}, обработано {done}/{total}.\n')
+-            return {'done':done,'total':total,'ok':ok,'failed':failed,'canceled':done<total}
++            return {'done':done,'total':total,'ok':ok,'failed':failed,'canceled':done<total, 'cache_summary':summary, 'target':dict(target)}
+ 
+     def clear_cache(self):
+         from carrier_cdn import integration
+--- RC1/requirements-build.txt
++++ RC2/requirements-build.txt
+@@ -4,3 +4,5 @@
+ Pillow==13.0.0
+ lzfse==0.4.2.post1; sys_platform != 'darwin'
+ PyInstaller>=6.16,<7
++pyhpke==0.6.5
++libfsapfs-python==20261030
+--- /dev/null
++++ RC2/test_rc2_regressions.py
+@@ -0,0 +1,156 @@
++"""RC2 offline regressions. Real Apple signature checks on original embedded bundles."""
++import json
++from pathlib import Path
++import tempfile
++import zipfile
++import hashlib
++from types import SimpleNamespace
++import unittest
++from unittest.mock import patch, Mock
++import tkinter as tk
++
++from carrier_cdn.provider import DynamicProvider
++from carrier_cdn.cache import BundleCache
++from carrier_cdn.errors import DynamicError, IndexError, OfflineCacheMiss, IntegrityError
++from carrier_cdn import integration
++from gui_backend import Engine, older_note, gui_message
++from gui_app import Window
++from test_gui_backend import FakeCore, P1, P2
++import build_native
++
++ROOT=Path(__file__).resolve().parent
++DEVICE='iPhone16,1'; BUILD='24B156'; IOS='27.2.1'; NAME='Telia_dk.bundle'; IDENT='com.apple.Telia_dk'; VER='68.0'
++def target(board='D83AP'):
++    return {'product':DEVICE,'build':BUILD,'version':IOS,'hardware':board}
++def idx(board='d83', *, profiles=None):
++    return {'format':1,'device':DEVICE,'build':BUILD,'ios':IOS,'hardware':board,
++            'profiles':profiles or {NAME:{'identifier':IDENT,'version':VER,'override_groups':[['d83']]}},
++            'numeric_aliases':{'25001':NAME}}
++
++class ProviderTests(unittest.TestCase):
++    def setUp(self):
++        self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name)
++        self.indexes=self.root/'indexes';self.indexes.mkdir();self.cache=self.root/'cache'
++    def provider(self,**kw):return DynamicProvider(index_root=self.indexes,cache_root=self.cache,offline=kw.pop('offline',True),**kw)
++    def write(self,board,data):
++        path=self.indexes/f'{DEVICE}_{BUILD}_{board}.json';path.write_text(json.dumps(data));return path
++    def test_isolated_rows_memory_disk_and_virtual_path(self):
++        self.write('d83',idx());self.write('d84',idx('d84'))
++        p=self.provider();a=p.profiles(target())[0];b=p.profiles(target('D84AP'))[0]
++        self.assertEqual((a['compatibility_score'],b['compatibility_score']),(400,50))
++        self.assertNotEqual(a['path'],b['path']);self.assertEqual(a['cdn']['hardware'],'d83');self.assertEqual(b['cdn']['hardware'],'d84')
++        self.assertEqual(self.provider().profiles(target('d83ap'))[0]['path'],a['path'])
++        self.assertEqual(p.profiles(target())[0]['compatibility_score'],400)
++    def test_legacy_boardless_index_ignored(self):
++        d=idx();d.pop('hardware');old=self.indexes/f'{DEVICE}_{BUILD}.json';old.write_text(json.dumps(d));self.assertEqual(self.provider().profiles(target()),[]);self.assertTrue(old.exists())
++    def test_wrong_board_index_rejected(self):
++        self.write('d83',idx('d84'));self.assertRaises(IndexError,self.provider().profiles,target())
++    def test_wrong_ios_index_rejected(self):
++        data=idx();data['ios']='27.2';self.write('d83',data);self.assertRaises(IndexError,self.provider().profiles,target())
++    def test_generated_index_checked_before_publish(self):
++        with patch('carrier_cdn.ipsw.fetch_index',return_value=idx('d84')):
++            self.assertRaises(IndexError,self.provider(offline=False).profiles,target())
++        self.assertEqual(list(self.indexes.iterdir()),[])
++    def test_generated_index_published_under_board(self):
++        with patch('carrier_cdn.ipsw.fetch_index',return_value=idx()) as fetch:
++            p=self.provider(offline=False);p.profiles(target());p.profiles(target());self.assertEqual(fetch.call_count,1)
++        self.assertTrue((self.indexes/f'{DEVICE}_{BUILD}_d83.json').is_file())
++        self.assertEqual(len(self.provider().profiles(target())),1)
++    def test_native_lookup_is_board_specific(self):
++        self.write('d83',idx());self.write('d84',idx('d84',profiles={NAME:{'identifier':IDENT,'version':'73.0'}}))
++        p=self.provider();a=dict(target(),mcc='250',mnc='01');b=dict(target('D84AP'),mcc='250',mnc='01')
++        self.assertEqual(p.native_version(a,IDENT),'68.0');self.assertEqual(p.native_version(b,IDENT),'73.0')
++        self.assertNotEqual(p.native_profile(a)['path'],p.native_profile(b)['path'])
++    def test_real_signed_bundle_isolated_by_board(self):
++        src=ROOT/'embedded_catalog/telia-d83'/NAME
++        self.write('d83',idx());self.write('d84',idx('d84'));p=self.provider();a=p.profiles(target())[0];b=p.profiles(target('D84AP'))[0]
++        cached=p.cache.put(src,DEVICE,BUILD,VER,NAME,IDENT,'fixture',hardware='D83AP')
++        self.assertEqual(p.cached_bundle(a['path']),cached);self.assertIsNone(p.cached_bundle(b['path']))
++        self.assertRaises(OfflineCacheMiss,p.materialize,b)
++        self.assertEqual(self.provider().materialize_virtual(a['path']),cached)
++        self.assertRaises(DynamicError,p.materialize_virtual,f'cdn/{DEVICE}/{BUILD}/{VER}/{NAME}')
++    def test_cache_metadata_board_mismatch_rejected(self):
++        p=self.provider();src=ROOT/'embedded_catalog/telia-d83'/NAME
++        p.cache.put(src,DEVICE,BUILD,VER,NAME,IDENT,'fixture',hardware='D83AP')
++        meta=p.cache.metadata_path(DEVICE,BUILD,VER,NAME,hardware='d83');d=json.loads(meta.read_text());d['hardware']='d84';meta.write_text(json.dumps(d))
++        self.assertRaises(DynamicError,p.cache.get,DEVICE,BUILD,VER,NAME,IDENT,hardware='d83')
++    def test_tampered_signed_bundle_rejected(self):
++        p=self.provider();src=ROOT/'embedded_catalog/telia-d83'/NAME
++        loc=p.cache.put(src,DEVICE,BUILD,VER,NAME,IDENT,'fixture',hardware='d83');(loc/'carrier.plist').write_bytes(b'tampered')
++        self.assertRaises(IntegrityError,p.cache.get,DEVICE,BUILD,VER,NAME,IDENT,hardware='d83')
++
++class AdapterTests(unittest.TestCase):
++    def setUp(self):self.c=FakeCore();self.addCleanup(self.c.tmp.cleanup);self.e=Engine(self.c)
++    def test_target_board_checked_before_network(self):
++        with patch.object(integration,'provider') as provider:
++            self.assertRaises(self.c.BuildError,self.e.download,target('D84AP'),lambda:False,lambda *a:None)
++            provider.assert_not_called()
++    def test_target_valid_case_insensitive(self): self.e.validate_target(target('d83ap'))
++    def test_target_unknown_product(self): self.assertRaises(self.c.BuildError,self.e.validate_target,dict(target(),product='iPhone99,1'))
++    def test_numeric_old_version_not_rank_and_tested_flag(self):
++        a=dict(P1,key='telia-test',legacy=True,tested=True);b=dict(a,version='73.0');self.assertEqual(older_note(a,[a,b]),'Проверенная старая версия')
++        self.assertEqual(older_note(dict(a,tested=False),[a,b]),'Старая версия')
++        self.assertEqual(older_note(dict(a,legacy=False),[a]),'')
++        self.assertEqual(older_note(dict(a,cdn={},key='catalog-x',tested=False),[a,b]),'Старая версия')
++        self.assertEqual(older_note(dict(a,tested=True),[a]),'Проверенная старая версия')
++    def test_console_references_remapped(self):
++        self.assertEqual(gui_message('Пункт 4; пунктом 3; пункт 7; ответьте Q'),'раздел «Текущие профили»; раздел «RESET»; раздел «Восстановление»; нажмите «Отмена»')
++        with self.e.callbacks(lambda t:None,lambda p,t:False): self.c.print('пункт 7');self.assertIn('Восстановление',self.e.transcript[0])
++    def test_full_cache_counts_hidden_rows(self):
++        full=[dict(P1,cdn={'hardware':'d83'}),dict(P2,cdn={'hardware':'d83'}),dict(P2,path='extra',cdn={'hardware':'d83'})]
++        self.c.profiles=full[:1];provider=Mock();provider.index_for.return_value={'format':1};provider.profiles.return_value=full;provider.cached_bundle.side_effect=lambda p:Path('cached') if p=='telia' else None
++        self.c._cdn_integration=lambda:SimpleNamespace(enabled=lambda:True,last_error=lambda:None,provider=lambda:provider)
++        v=self.e.refresh();self.assertEqual(len(v['rows']),1);self.assertEqual(v['cache_summary'],{'total':3,'cached':1,'missing':2,'errors':0})
++    def test_selected_firmware_cache_read_without_usb(self):
++        provider=Mock();provider.index_for.return_value=None
++        with patch.object(integration,'provider',return_value=provider):self.assertIsNone(self.e.cached_target_summary(target()))
++        provider.profiles.assert_not_called();self.assertIsNone(self.e.snapshot)
++    def test_cancel_download_reports_entire_cache(self):
++        rows=[dict(P1,cdn={'hardware':'d83'}),dict(P2,cdn={'hardware':'d83'})];provider=Mock();provider.profiles.return_value=rows;provider.cached_bundle.side_effect=lambda p:Path('cache') if p=='telia' else None
++        self.c._cdn_integration=lambda:SimpleNamespace(provider=lambda:provider);self.c.bundle_settings=Mock()
++        with patch.object(integration,'provider',return_value=provider): result=self.e.download(target(),lambda:True,lambda *a:None)
++        self.assertTrue(result['canceled']);self.assertEqual(result['cache_summary'],{'total':2,'cached':1,'missing':1,'errors':0});provider.materialize.assert_not_called()
++
++class GateTests(unittest.TestCase):
++    def setUp(self):self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.out=Path(self.tmp.name)
++    def response(self,code,stdout='',stderr=''):return SimpleNamespace(returncode=code,stdout=stdout,stderr=stderr)
++    def test_rejected_gate(self):
++        with patch.object(build_native,'capture',side_effect=[self.response(0,'assessments enabled'),self.response(3,stderr='rejected')]):
++            self.assertRaises(RuntimeError,build_native.gatekeeper_gate,self.out/'app',self.out)
++        self.assertIn('FAIL',(self.out/'GATEKEEPER.txt').read_text())
++    def test_disabled_gate_rejects_even_exit_zero(self):
++        with patch.object(build_native,'capture',side_effect=[self.response(0,'assessments disabled'),self.response(0,'accepted')]):
++            self.assertRaises(RuntimeError,build_native.gatekeeper_gate,self.out/'app',self.out)
++    def test_enabled_and_accepted(self):
++        with patch.object(build_native,'capture',side_effect=[self.response(0,'assessments enabled'),self.response(0,'accepted')]):build_native.gatekeeper_gate(self.out/'app',self.out)
++        self.assertIn('PASS',(self.out/'GATEKEEPER.txt').read_text())
++    def test_stale_release_removed(self):
++        archive=self.out/'release.zip';archive.touch();(self.out/'SHA256SUMS.txt').touch();build_native.clear_release_outputs(self.out,archive);self.assertFalse(archive.exists());self.assertFalse((self.out/'SHA256SUMS.txt').exists())
++
++    def test_partial_archive_is_not_published(self):
++        archive=self.out/'release.zip';bundle=self.out/'app';bundle.mkdir()
++        def fail(*args,**kwargs):
++            Path(args[-1]).write_bytes(b'partial')
++            raise RuntimeError('ditto failed')
++        with patch.object(build_native,'run',side_effect=fail):
++            self.assertRaises(RuntimeError,build_native.publish_archive,bundle,archive,self.out,macos=True)
++        self.assertFalse(archive.exists());self.assertFalse((self.out/'SHA256SUMS.txt').exists());self.assertEqual(list(self.out.glob('*.zip')),[])
++    def test_verified_archive_published_with_checksum(self):
++        archive=self.out/'release.zip';bundle=self.out/'app';bundle.mkdir();(bundle/'contents.txt').write_text('test')
++        build_native.publish_archive(bundle,archive,self.out,macos=False)
++        with zipfile.ZipFile(archive) as z:self.assertIsNone(z.testzip());self.assertEqual(z.read('app/contents.txt'),b'test')
++        self.assertEqual((self.out/'SHA256SUMS.txt').read_text().split()[0],hashlib.sha256(archive.read_bytes()).hexdigest())
++
++class WindowRegressionTests(unittest.TestCase):
++    def setUp(self):
++        self.c=FakeCore();self.addCleanup(self.c.tmp.cleanup);self.e=Engine(self.c);self.root=tk.Tk();self.root.withdraw();self.app=Window(self.root,self.e,autoload=False);self.app.set_view(self.e.refresh())
++    def tearDown(self):self.root.destroy()
++    def test_readonly_model_and_board_survive_worker(self):
++        self.app.busy=True;self.app.update_controls();self.app.busy=False;self.app.update_controls()
++        for w in (self.app.model_combo,self.app.board_combo,self.app.firmware_combo):self.assertEqual(str(w['state']),'readonly')
++    def test_clear_view_resets_cache_summary(self):
++        self.app.view['cache_summary']={'total':3,'cached':2,'missing':1,'errors':0};self.app.update_cache_summary();self.assertIn('3',self.app.cache_summary['text']);self.app.clear_view();self.assertNotIn('3',self.app.cache_summary['text']);self.assertIn('Нет актуального',self.app.cache_summary['text'])
++    def test_firmware_change_resets_download_and_cache(self):
++        self.app.use_current_device();self.app.target_cache_text.set('старый кеш');self.app.progress.configure(value=12);self.app.model_var.set('');self.assertNotEqual(self.app.target_cache_text.get(),'старый кеш');self.assertEqual(float(self.app.progress['value']),0);self.assertIsNone(self.app.selected_target())
++
++if __name__=='__main__':unittest.main()

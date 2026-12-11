@@ -1,0 +1,163 @@
+# Heavy GUI stress runs live on GitHub runners, never on the owner's Mac.
+# The full run is mandatory for a release; the positive control proves that
+# the bgerror counters really detect all three error channels before the full
+# run is trusted.
+name: CarrierSelector stress
+
+on:
+  workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stress-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  stress:
+    name: Stress ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            runtime: macos-arm64
+            label: macOS-Apple-Silicon
+            tcltk: "true"
+          - os: macos-15-intel
+            runtime: macos-x86_64
+            label: macOS-Intel
+            tcltk: "true"
+          - os: windows-2022
+            runtime: windows-x64
+            label: Windows-x64
+            tcltk: "false"
+          - os: ubuntu-22.04
+            runtime: linux-x64
+            label: Linux-x64
+            tcltk: "false"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 180
+    steps:
+      - name: Keep frozen bytes (no CRLF conversion)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned runtime
+        id: runtime
+        uses: ./.github/actions/runtime
+        with:
+          runtime-key: ${{ matrix.runtime }}
+          build-tcltk: ${{ matrix.tcltk }}
+      - name: Install virtual display packages (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y xvfb
+      - name: Install dependencies
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
+      - name: Verify the pinned versions
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+          RUNTIME_KEY: ${{ matrix.runtime }}
+        run: |
+          set -euo pipefail
+          export CS_RUNTIME_KEY="$RUNTIME_KEY"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a "$PY" .github/scripts/verify_versions.py
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+              bash tools/run_macos_tk905.sh .github/scripts/verify_versions.py
+          else
+            "$PY" .github/scripts/verify_versions.py
+          fi
+      - name: Positive control (all three error channels must be detected)
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -uo pipefail
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a "$PY" stress_final.py --scale 0.02 --inject-errors > inject.raw.log 2>&1
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+              bash tools/run_macos_tk905.sh stress_final.py --scale 0.02 --inject-errors > inject.raw.log 2>&1
+          else
+            "$PY" stress_final.py --scale 0.02 --inject-errors > inject.raw.log 2>&1
+          fi
+          rc=$?
+          set -e
+          "$PY" .github/scripts/extract_json.py --log inject.raw.log --out inject.json
+          if [ "$rc" -ne 0 ]; then tail -n 40 inject.raw.log; exit "$rc"; fi
+          "$PY" - <<'PY'
+          import json
+          report = json.load(open("inject.json", encoding="utf-8"))
+          if not (report["bgerrors"] >= 1 and report["extra_bgerrors"] >= 1
+                  and report["callback_errors"] >= 1):
+              raise SystemExit("positive control did not detect every error channel")
+          print("positive control: OK")
+          PY
+      - name: Full stress run
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -uo pipefail
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a "$PY" stress_final.py --scale 1.0 > stress.raw.log 2>&1
+          elif [ "$RUNNER_OS" = "macOS" ]; then
+            CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+              bash tools/run_macos_tk905.sh stress_final.py --scale 1.0 > stress.raw.log 2>&1
+          else
+            "$PY" stress_final.py --scale 1.0 > stress.raw.log 2>&1
+          fi
+          rc=$?
+          set -e
+          "$PY" .github/scripts/extract_json.py --log stress.raw.log --out stress.json
+          if [ "$rc" -ne 0 ]; then tail -n 40 stress.raw.log; exit "$rc"; fi
+          "$PY" - <<'PY'
+          import json, os
+          report = json.load(open("stress.json", encoding="utf-8"))
+          if not report.get("healthy"):
+              raise SystemExit("stress reported unhealthy")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              keys = ("windows_done", "tabs_done", "seconds", "bgerrors",
+                      "extra_bgerrors", "callback_errors", "fd_start", "fd_end",
+                      "rss_start_mb", "rss_end_mb", "images_start", "images_end")
+              with open(summary, "a", encoding="utf-8") as handle:
+                  handle.write("## Stress result\n\n")
+                  for key in keys:
+                      if key in report:
+                          handle.write(f"- {key}: {report[key]}\n")
+          print("full stress: healthy")
+          PY
+      - name: Upload stress evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: stress-${{ matrix.label }}
+          path: |
+            stress.json
+            inject.json
+            stress.raw.log
+            inject.raw.log
+          if-no-files-found: warn
+          retention-days: 30

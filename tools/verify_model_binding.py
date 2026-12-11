@@ -13,6 +13,7 @@ signature check.  Exit code 1 if any problem is found.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from collections import Counter
 from pathlib import Path
@@ -29,7 +30,10 @@ def board_has_settings(directory: Path, short: str) -> bool:
                for p in directory.glob("overrides_*.plist"))
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ios", help="check the offer for this iOS version (e.g. 27.4)")
+    args = parser.parse_args(argv)
     catalog = c.load_catalog()
     base = c.resource_root() / "embedded_catalog"
     problems: list[str] = []
@@ -41,12 +45,35 @@ def main() -> int:
         own_dir = base / own_root
         for product, hardware in zip(family["products"], family["hardwares"]):
             overview = {"product": product, "hardware": hardware}
+            if args.ios:
+                overview["version"] = args.ios
             matched = c.matching_family(catalog, overview)
             if matched is not family:
                 problems.append(f"{product}/{hardware}: определяется не как «{family['name']}»")
                 continue
             short = c.board_short(hardware)
             offered = {row["identifier"]: row for row in c.offered_profiles(c.profiles_for(catalog, family, overview))}
+            if args.ios:
+                # Version-aware mode: verify the actually offered set for this
+                # model/iOS. The old "own firmware root" comparison below is
+                # tied to the 27.2.1 target and would flag a valid global 27.0
+                # set as foreign.
+                for row in offered.values():
+                    if not c.is_suitable(row):
+                        problems.append(f"{product}: предлагается неподходящий {row['label']}")
+                    chosen = c.bundle_path(str(row["path"]))
+                    if row["compatibility_score"] == 400 and not board_has_settings(chosen, short) \
+                            and not c._supported_devices(chosen):
+                        problems.append(f"{product}: {row['label']} помечен «точные настройки», но блока {short} нет")
+                    if row["path"] not in signature_checked:
+                        try:
+                            files, _ = read_bundle(chosen)
+                            verify_apple_signatures(files)
+                        except Exception as exc:
+                            problems.append(f"{product}: {row['label']}: подпись Apple не прошла: {exc}")
+                        signature_checked.add(row["path"])
+                print(f"{product:12} {short:8} {args.ios:14} {len(offered):5}  version-aware")
+                continue
             stats = Counter()
             for bundle in sorted(own_dir.glob("*.bundle")):
                 if bundle.stem in SKIP:

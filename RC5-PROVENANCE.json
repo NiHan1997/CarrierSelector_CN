@@ -1,0 +1,186 @@
+{
+  "release": "7.0.0 GUI RC5",
+  "parent": "7.0.0 GUI RC4 final v3",
+  "parent_archive_sha256": "bed43b3acbd85f353d8bf700bc745f3ad88c3fcdd3b827f1062f34141dfc7288",
+  "parent_manifest_sha256": "1a725eec8a45c6598e5328e3f1b965c19cdc289785317ac1b79ccbd9a15778c2",
+  "parent_provenance_sha256": "2520673cc5d5b9130ffd084eea279ec9a75c98fe946552b533e09129a22c1313",
+  "scope": [
+    "UPDATE functional differences advisory; verified rollback source and preparation required; per-SIM results",
+    "compact package table without duplicate notes",
+    "system theme default, manual dark/light",
+    "RC5 release identity"
+  ],
+  "changed_files": {
+    "RC5-PROVENANCE.json": {
+      "rc4_sha256": null,
+      "rc5_sha256": null
+    },
+    "README-BUILD.md": {
+      "rc4_sha256": "e1d361ffdf6280d73eae7f6fc1cee4783b9b4985109fa0c3d1ba61b831662c9e",
+      "rc5_sha256": "6b160bfc345073275f7033a48b18cbb68855b9719af995085c4f1d09d4657d1e"
+    },
+    "build_native.py": {
+      "rc4_sha256": "7d458db184b9c25d66f8c1a967aa8adf9955cb15a3f1c5b53ff45cd28e1b2b6f",
+      "rc5_sha256": "358dbb84e7f453c8d8cfa8897079172fd7a3fdabd1e4fbb0506a07a5c17aa5b9"
+    },
+    "capture_pages.py": {
+      "rc4_sha256": "cdd37994dded792b8a10832ded58f25adf8a3069a1b0491727632ca9e0253d6f",
+      "rc5_sha256": "81a6c76a171f25f189c5a57c8f1ff821a02a725704ee9191fd63556f2cee9d4a"
+    },
+    "carrier_app.py": {
+      "rc4_sha256": "c14ea03bc4b0772cda9b6566ae02d9814e475884a6cac60f371492002c5a5b49",
+      "rc5_sha256": "b106179c6a24aa7f1f101277152b82f17057ec21e1b1429845855e05685b135c"
+    },
+    "carrier_cdn/cache.py": {
+      "rc4_sha256": "8a1a30f165d740b9607d1cc9c08b7ae32d57108a19da7b8eb591cd2d15477cab",
+      "rc5_sha256": "e141ff248e1526dbd949beceb8ba6242d948ce5077517d8d76a12d30c81a0fe6"
+    },
+    "carrier_cdn/provider.py": {
+      "rc4_sha256": "37d579d27492959632f6770af4ba424922ad326f364d4ab6d3b47bc685df372e",
+      "rc5_sha256": "2563c233b066b8b9079de6541e92f5cb7b13ab4b610b6effe1abccac83172f12"
+    },
+    "gui_app.py": {
+      "rc4_sha256": "a4cbb5cef885d7a685a8b432e8a143a79a596b1303d49f3ba4c60470edc8911c",
+      "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740"
+    },
+    "gui_backend.py": {
+      "rc4_sha256": "95c5d441cbe86e88917c5ec68bb791e406c076a8e4fbf44239e56e5d5f030828",
+      "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae"
+    },
+    "gui_polish.py": {
+      "rc4_sha256": "62d255861b3319f689ecd82f49e2b5cbe83a23fc480db70b4f1597058bcecefd",
+      "rc5_sha256": "3004a157124e4c7f6f41f515bf84f6915db0699dc2033ce2adc690a87a905360"
+    },
+    "release_info.py": {
+      "rc4_sha256": "2e7625539cde4f3233121d705e92a9c7f9212243789f56731a13e65033a10e48",
+      "rc5_sha256": "3b6a1a9dcd1581ec5554f8ce0d4a7996f4c8337379953297c84e4aae6f141142"
+    },
+    "test_gui_backend.py": {
+      "rc4_sha256": "b0c93e094f081e745ae530a1031123631b6726fd6efc1341a43593d7d8b74d4e",
+      "rc5_sha256": "b4d46e97e7a49f79ac961216fa1b0bf240df6e761cb2e04a2257c11b62c7a5a2"
+    },
+    "test_gui_polish.py": {
+      "rc4_sha256": "186b2b0c0b2c720eb9510a7ced01491d8d9de9331481c90d2ebe0e7b95772f64",
+      "rc5_sha256": "ea8cea60a117349acac31ad7a8322b2aed7bbb7fefb7d038d2b6554d5810f758"
+    },
+    "test_gui_window.py": {
+      "rc4_sha256": "2459cb9a6c86fe6240593c9c5605ad91d030de4ec7aef5ac34099a15f82cecff",
+      "rc5_sha256": "108ab5de0ef8328d42d0e1eade3c0ced253ebd554d51a70b5c6fe034d3981379"
+    },
+    "test_rc4_build_infrastructure.py": {
+      "rc4_sha256": "d78e2fe360661eb885d1d2ee385e280a7114d0240cc2ef7d0beb1ea5ad6f1a91",
+      "rc5_sha256": "a57acd4114230b17cb3d812abc5f61c5d08f5780650f25fb74c55f955b90fc8c"
+    },
+    "test_rc4_defects.py": {
+      "rc4_sha256": "4c84f3e3e1ea51ce9c876e50a9630b7ef803b7a79a3cd63dd939cf36d8174b4c",
+      "rc5_sha256": "8fe77eddcb3cc4570ecab97448c95fa1a17f2219b8072e5e7d89d53e22a787ec"
+    },
+    "test_rc4_extensions.py": {
+      "rc4_sha256": "0d883460047dad0a6c710033de80beb597ccd6ddb219fe269b1f2db7ef1f221c",
+      "rc5_sha256": "5193bd9ca7c9ef31e7ce0fce9ae1b9f8f2e3f407797f54f8158413c48435ca6d"
+    },
+    "test_rc4_geometry.py": {
+      "rc4_sha256": "0a80731268cc677e5beab8e7d8b1bb1bc539e603a87791043bd8cb9e65e1a187",
+      "rc5_sha256": "15a37c02d8a7b6ece9062cd58093735b3dd9ace50fc1ee4cee5fd461d55dde21"
+    },
+    "test_rc4_gui_pages.py": {
+      "rc4_sha256": "a938d4814713a8275b904cdae96f51cdcf4a1576a041f562d76deb9e8b9b6320",
+      "rc5_sha256": "b046fc4dadfc17d0eb96770a57ac04ab6e1c3c793b7071bc5705e8adba22a6df"
+    },
+    "test_rc4_presentation.py": {
+      "rc4_sha256": "7b8d3369bbdd7a670eedb82e808a402c1f2d5bc3fec44db78f228699ecdfceab",
+      "rc5_sha256": "177dc613bbdf47eb80db81fd08e01b8beb717335b9a44e5bad0dd2d938e82758"
+    },
+    "test_rc5_changes.py": {
+      "rc4_sha256": null,
+      "rc5_sha256": "0c5ec2779d9f07c0e066c52530f79e460a2369796dd0dd5a6e40de179adf1ffd"
+    },
+    "test_release_info.py": {
+      "rc4_sha256": "e102b73e47b0afcbb04443217c972924f84c8569e17cc8dda2bc7f37a958be28",
+      "rc5_sha256": "8c82aa0f6010135b9bb1417ca0aed78dcc355f682da0e45025ec19c6ce9b5c3b"
+    },
+    "tests/test_carrier_app.py": {
+      "rc4_sha256": "8cd6f311587bfae529be9ef3e2a7a977b07685b43bf66fd0aaeeae12977bf72b",
+      "rc5_sha256": "4fa91e389e5d993f1c826c689b0b93d08eb41fac0a553647dc160b90a3a1418b"
+    },
+    "tools/install_prepared_pair.py": {
+      "rc4_sha256": "55cc77a85a510deccc88cb8141a64cd3d85b13a00b10dc17df67821cedd2446b",
+      "rc5_sha256": "64f7418caa718f738928c632678a6122fc8e01b81fa54ddcbc44b25dbf65d934"
+    }
+  },
+  "changed_files_note": "Hashes of the current RC5 tree (rc4_sha256 is null for files that do not exist in RC4). Per-patch revision blocks below preserve the earlier progression of each patch and are historical evidence.",
+  "validation_scope": "Linux Tk/Xvfb and signed fixtures; native build and USB/virtual-device integration not certified here. Distribution remains blocked.",
+  "catalog_header_revision": {
+    "scope": "Catalog table only: left-aligned headers, separate palette-aware header, proportional spare-width allocation; two geometry regressions.",
+    "previous_rc5_manifest_sha256": "ffdff5259653dfa2b668b0283eb3e9e75de57a5fb58210b8603142a54f055ffc",
+    "previous_rc5_source_sha256": {
+      "gui_app.py": "2e5bcb937da6bab0dc8ef603fd374f255543ce2509d1163735a06f8e17530dba",
+      "test_rc4_geometry.py": "e803374b3348cf8b10fcd03d080b9396ceefd930b68e72b5caac67ed120e6268"
+    },
+    "validation": "Linux Tk 8.6/Xvfb: 2 new checks fail on original RC5, then pass; 45/45 targeted tests; 99 PASS, 2 Tk9 SKIP in GUI/geometry regression run. Native macOS not rerun."
+  },
+  "confirmation_text_revision": {
+    "scope": "GUI presentation only: replace the old INSTALL hint, width-aware two-line status, normal-font warning with full wrapping, separate confirmation fields, lifecycle regression. Core, operation and recovery logic unchanged.",
+    "previous_rc5_manifest_sha256": "99164f214aeb14d1ecc1f9d193e438f6a28972031067e899ac18abc814ad01ff",
+    "previous_rc5_source_sha256": {
+      "gui_app.py": "5938a4de43c4187b189522d5c4aaa41845f73409f66f3f97fd75e72d27376d70",
+      "test_rc4_presentation.py": "1d4b584693f8279193ac4776266925d3bb275c009f4ad58bcb703ea86a91fdc6"
+    },
+    "validation": "Linux Tk 8.6/Xvfb: two failures reproduced before correction; 23/23 presentation and geometry tests at 1920x1080 including the new lifecycle check; 2/2 new layout checks at 1440x900. Native macOS and full device integration not rerun. Existing 18pt preview check fails at 1920x1080 also on the unmodified baseline."
+  },
+  "update_recovery_revision": {
+    "scope": "Separate historical native baseline from exact pre-update recovery for UPDATE/ROLLBACK; validate prepared recovery IPCC selector, target, identity and signature before sending UPDATE or RESET; explicit UPDATE/ROLLBACK checks use running status in both themes. Normal INSTALL and standalone RESET unchanged.",
+    "previous_rc5_manifest_sha256": "35ba9d9443a4424c99398c87e3c594771ebe97e83b1f1820ea819a3fb68a8f75",
+    "previous_rc5_source_sha256": {
+      "carrier_app.py": "25cfc336aa8934bbda5d14c6a10790cf3c6c9b11dddf0996bf3af6dae4b9fb52",
+      "gui_backend.py": "7d4f51a8bb81ea5e1ceb34a3f5645b398a4d4040b6110a1d7375dbb627015b90",
+      "gui_app.py": "02c100ebdfffd51826c40c73eca0d66f17d100bc14a02ace7ca6bd3d3603f1fc",
+      "test_rc4_extensions.py": "0d883460047dad0a6c710033de80beb597ccd6ddb219fe269b1f2db7ef1f221c",
+      "test_rc4_presentation.py": "484e6f4b805d5c669fd0b171666f4e4ebe589e62d4d8ccb9c567ef97df746cbc",
+      "test_rc5_changes.py": "f4f204799cfbeaaff5262768c4fa8013d48b8de19130814868cf1b29a439e141"
+    },
+    "rc5_source_sha256": {
+      "carrier_app.py": "2714cc10e6f82bf138d824e3b2a04dc28235dca127eb3c35fc9c3e85d2f7b554",
+      "gui_backend.py": "758ea0769e6501e3902852ca052007388a32a822497c6dc308b8cdf7802b27da",
+      "gui_app.py": "63275b57c6e5fc81932e8c816f74f4dbc7c86a7c30dda7bf1bf6697fb1bcf537",
+      "test_rc4_extensions.py": "305caacd43951a5e073bddad0792e1429717de897a0a9f41ae68ca29951b8fd5",
+      "test_rc4_presentation.py": "63762ed477161a3d97a52f4a4250b23b744ccfe9e1297e8f10337c1e5866d53a",
+      "test_rc5_changes.py": "abb54bdcee0ca50f9b90abac63469f86334314aa9f8d40c1aba0a71fa3afcbf3"
+    },
+    "validation": "Linux isolated build_plan branch (mocked collaborators), 5 new runnable regression methods reproduce failures before fixes and pass afterward, signed fixture preparation; GUI regression run 178 passed, 2 Tk9-only skipped, 1 import error (pymobiledevice3 unavailable). Added real virtual-phone stale-baseline UPDATE/ROLLBACK test; not run here because pymobiledevice3 unavailable. Native macOS and physical-device tests pending."
+  },
+  "rollback_restart_text_revision": {
+    "scope": "GUI presentation only: distinguish first RESET restart and second recovery-install restart during ROLLBACK; disclose two planned restarts in confirmation; raw core transcript and standalone operations unchanged.",
+    "previous_rc5_manifest_sha256": "9ce16c2e622a3db30d6397cf407ae4572e77cd6b0c7c3a89ee2fefc2b2f939b4",
+    "previous_rc5_source_sha256": {
+      "gui_app.py": "63275b57c6e5fc81932e8c816f74f4dbc7c86a7c30dda7bf1bf6697fb1bcf537",
+      "test_rc4_presentation.py": "63762ed477161a3d97a52f4a4250b23b744ccfe9e1297e8f10337c1e5866d53a"
+    },
+    "rc5_source_sha256": {
+      "gui_app.py": "c5bad2b5c41babab5f3a037d4eed699427f82e9be0fbb1fb080d7119a26d8478",
+      "test_rc4_presentation.py": "46b8c52a9c0d51388082f8d37361e4f6aaf6c162d4ae646dcd6628b69fe4be83"
+    },
+    "validation": "Linux Tk/Xvfb: two new methods fail on patch 03 then pass; 74/74 targeted regression methods pass (including both themes and unchanged standalone messages); native macOS and physical phone not rerun."
+  },
+  "rollback_unlock_resume_revision": {
+    "scope": "Wait for unlock only after proven pre-transfer password refusal in ROLLBACK; revalidate device/SIM/profile before retry; resume evidenced RESET without repeating it; display one restart for recovery-only resume. Never retry uncertain transfer.",
+    "previous_rc5_manifest_sha256": "2c7fa3182aaf27b10d9149abbc62da1a0dc253a8e494353c8386fde57f203441",
+    "previous_rc5_source_sha256": {
+      "carrier_app.py": "2714cc10e6f82bf138d824e3b2a04dc28235dca127eb3c35fc9c3e85d2f7b554",
+      "gui_app.py": "c5bad2b5c41babab5f3a037d4eed699427f82e9be0fbb1fb080d7119a26d8478",
+      "gui_backend.py": "758ea0769e6501e3902852ca052007388a32a822497c6dc308b8cdf7802b27da",
+      "test_rc4_extensions.py": "305caacd43951a5e073bddad0792e1429717de897a0a9f41ae68ca29951b8fd5",
+      "test_rc4_presentation.py": "46b8c52a9c0d51388082f8d37361e4f6aaf6c162d4ae646dcd6628b69fe4be83",
+      "test_rc5_changes.py": "abb54bdcee0ca50f9b90abac63469f86334314aa9f8d40c1aba0a71fa3afcbf3"
+    },
+    "rc5_source_sha256": {
+      "carrier_app.py": "8512a8b508993cce7d3a8190c4f6570a756585d017938cc6f530026bc400c74b",
+      "gui_app.py": "b7eb0cfdddc7235796d55895170ccbbdbd9f705eec74f75e3bedb6441e9bf87b",
+      "gui_backend.py": "d7cd298bf98b7ee5e95153eb807eceae9e483cfceb7139d40b90118de50d9a0b",
+      "test_rc4_extensions.py": "027df5a1c594583b043377fc440b360e8640775638740964f14bdc30322901a1",
+      "test_rc4_presentation.py": "177dc613bbdf47eb80db81fd08e01b8beb717335b9a44e5bad0dd2d938e82758",
+      "test_rc5_changes.py": "6aaeef0c67c055237a5b67c60806815a2bdc746858eae96bc4a91b0fc35e34fe"
+    },
+    "validation": "Linux: 66 targeted tests PASS, 19 policy tests PASS (overlap possible); five isolated unlock cases PASS. Real virtual-device tests in RecoveryUnlockTests and SuccessfulUpdateTests not run here: missing pymobiledevice3. Native tests required before physical device use."
+  }
+}

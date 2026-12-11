@@ -1,0 +1,162 @@
+"""Static contracts of the GitHub Actions infrastructure.
+
+These tests run before any dependency is installed and fail on the mistakes
+that would otherwise be discovered only by a red run: duplicated work, a
+publication step, a missing gate, an unpinned artifact upload or a workflow
+that silently tolerates failures.
+"""
+from __future__ import annotations
+
+import unittest
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[2]
+WORKFLOWS = ROOT / ".github" / "workflows"
+LABELS = {"macOS-Apple-Silicon", "macOS-Intel", "Windows-x64", "Linux-x64"}
+
+
+def load(name: str) -> dict:
+    return yaml.safe_load((WORKFLOWS / name).read_text(encoding="utf-8"))
+
+
+class WorkflowPolicyTests(unittest.TestCase):
+    def all_texts(self) -> dict[str, str]:
+        return {path.name: path.read_text(encoding="utf-8")
+                for path in WORKFLOWS.glob("*.yml")}
+
+    def test_no_workflow_tolerates_failures_or_publishes(self):
+        for name, text in self.all_texts().items():
+            with self.subTest(workflow=name):
+                self.assertNotIn("continue-on-error", text)
+                self.assertNotIn("--draft=false", text)
+                self.assertNotIn("release edit", text)
+                self.assertNotIn("gh release upload", text)
+                self.assertNotIn("pull_request_target", text)
+
+    def test_every_workflow_declares_read_permissions_and_no_secrets(self):
+        for name in ("ci.yml", "stress.yml", "release.yml", "retry.yml"):
+            data = load(name)
+            with self.subTest(workflow=name):
+                self.assertIn("permissions", data)
+                self.assertIn("contents", data["permissions"])
+                text = (WORKFLOWS / name).read_text(encoding="utf-8")
+                self.assertNotIn("secrets.", text)
+
+    def test_ci_build_matrix_covers_all_four_platforms_and_runtimes(self):
+        build = load("ci.yml")["jobs"]["build"]
+        rows = build["strategy"]["matrix"]["include"]
+        self.assertEqual({row["label"] for row in rows}, LABELS)
+        self.assertEqual({row["runtime"] for row in rows},
+                         {"macos-arm64", "macos-x86_64", "windows-x64", "linux-x64"})
+        self.assertEqual({row["os"] for row in rows},
+                         {"macos-15", "macos-15-intel", "windows-2022", "ubuntu-22.04"})
+
+    def test_build_job_builds_packages_accepts_and_uploads(self):
+        build = load("ci.yml")["jobs"]["build"]
+        text = "\n".join(str(step) for step in build["steps"])
+        ci_text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        for marker in ("./.github/actions/runtime", "BUILD-macOS.command",
+                       "build_native.py", "verify_versions.py", "skip_report.py",
+                       "package_artifact.py", "accept_artifact.py",
+                       ".github/scripts/verify_tree.py"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, ci_text)
+        uploads = [step for step in build["steps"]
+                   if "upload-artifact@" in str(step.get("uses", ""))]
+        self.assertGreaterEqual(len(uploads), 2)
+        user_upload = uploads[0]["with"]
+        self.assertEqual(user_upload["if-no-files-found"], "error")
+        # Evidence must be uploaded even when a step failed.
+        self.assertEqual(uploads[1].get("if"), "always()")
+
+    def test_policy_job_runs_tree_checks_and_actionlint(self):
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        for marker in ("verify_tree.py", "discover -s .github/ci_tests",
+                       "actionlint", ".github/workflows/*.yml"):
+            self.assertIn(marker, text)
+        actionlint_step = text.split("Install actionlint", 1)[1]
+        self.assertIn("sha256sum -c", actionlint_step)
+        self.assertIn("-config-file .github/actionlint.yaml", text)
+        self.assertTrue((ROOT / ".github" / "actionlint.yaml").is_file())
+
+    def test_source_archive_job_verifies_after_clean_unpack(self):
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("make_source_archive.py", text)
+        self.assertIn("CarrierSelector-source", text)
+
+    def test_stress_is_mandatory_and_has_a_positive_control(self):
+        data = load("stress.yml")
+        text = (WORKFLOWS / "stress.yml").read_text(encoding="utf-8")
+        self.assertIn("--inject-errors", text)
+        self.assertIn("--scale 1.0", text)
+        self.assertIn("--scale 0.02", text)
+        rows = data["jobs"]["stress"]["strategy"]["matrix"]["include"]
+        self.assertEqual({row["label"] for row in rows}, LABELS)
+        self.assertGreaterEqual(data["jobs"]["stress"]["timeout-minutes"], 120)
+
+    def test_release_needs_every_gate_and_only_creates_a_draft(self):
+        data = load("release.yml")
+        draft = data["jobs"]["draft"]
+        self.assertEqual(set(draft["needs"]), {"ci", "stress"})
+        self.assertIn("ref_type == 'tag'", draft["if"])
+        self.assertEqual(draft["permissions"]["contents"], "write")
+        self.assertEqual(draft["environment"]["name"], "release-draft")
+        text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("prepare_release.py", text)
+        self.assertIn("draft_release.py", text)
+        self.assertNotIn("gh release", text)
+
+    def test_retry_requires_capacity_proof_and_attempt_cap(self):
+        data = load("retry.yml")
+        text = (WORKFLOWS / "retry.yml").read_text(encoding="utf-8")
+        condition = data["jobs"]["retry"]["if"]
+        self.assertIn("run_attempt < 3", condition)
+        self.assertIn("head_repository.full_name == github.repository", condition)
+        self.assertIn("not acquired by runner of type hosted", text.lower())
+        self.assertIn("classify_retry.py", text)
+        self.assertIn("gh run rerun", text)
+
+    def test_third_party_actions_are_pinned_to_commits(self):
+        import re
+        for path in WORKFLOWS.glob("*.yml"):
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            for job in data.get("jobs", {}).values():
+                if not isinstance(job, dict):
+                    continue
+                for step in job.get("steps", []):
+                    uses = str(step.get("uses", ""))
+                    if uses.startswith("./") or not uses:
+                        continue
+                    with self.subTest(workflow=path.name, uses=uses):
+                        self.assertRegex(uses, r"@[0-9a-f]{40}(\s|$)")
+        text = (ROOT / ".github" / "actions" / "runtime" / "action.yml").read_text()
+        for match in re.findall(r"uses: (actions/[^\s]+)", text):
+            self.assertRegex(match, r"@[0-9a-f]{40}")
+
+    def test_frozen_bytes_survive_a_windows_checkout(self):
+        attributes = (ROOT / ".gitattributes").read_text(encoding="utf-8")
+        self.assertIn("* -text", attributes)
+        for name in ("ci.yml", "stress.yml"):
+            text = (WORKFLOWS / name).read_text(encoding="utf-8")
+            self.assertIn("core.autocrlf false", text)
+
+    def test_local_composite_action_paths_exist(self):
+        for path in WORKFLOWS.glob("*.yml"):
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            jobs = data.get("jobs", {})
+            for job in jobs.values():
+                for step in job.get("steps", []) if isinstance(job, dict) else []:
+                    uses = str(step.get("uses", ""))
+                    if uses.startswith("./"):
+                        target = ROOT / uses[2:]
+                        self.assertTrue(target.exists(), f"{path.name}: {uses}")
+            for job in jobs.values():
+                if isinstance(job, dict) and str(job.get("uses", "")).startswith("./"):
+                    target = ROOT / job["uses"][2:]
+                    self.assertTrue(target.exists(), f"{path.name}: {job['uses']}")
+
+
+if __name__ == "__main__":
+    unittest.main()

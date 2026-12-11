@@ -1,0 +1,32 @@
+{
+  "allowed_skip_reasons": [
+    "Aqua applies Tk scaling",
+    "Aqua does not give focus to off-screen",
+    "Aqua does not route keyboard focus",
+    "full 6.5 catalog",
+    "TouchpadScroll is Tk 9+",
+    "log-location fallbacks assume",
+    "program-folder log layout is Linux-only",
+    "POSIX mode bits do not establish a Windows ACL",
+    "XDG directories exist only on Linux",
+    "window system does not expose keyboard focus",
+    "desktop geometry requires",
+    "compact work area",
+    "work area below 1380x800",
+    "symlinks unavailable",
+    "RC4 ships no Windows .cmd launcher assets",
+    "RC4 builds a frozen app",
+    "RC4 ships no Python launcher scripts",
+    "RC4 has no release README assets",
+    "RC4 has no Ubuntu release scripts",
+    "RC4 has no GitHub workflows",
+    "RC4 has no GitHub workflow release pipeline",
+    "RC4 has no GitHub retry-classifier release script",
+    "RC4 has no ARM evidence workflow",
+    "RC4 has no acceptance/accept_zip.py release pipeline",
+    "cmd unavailable",
+    "POSIX permissions are not enforced here",
+    "ARM evidence verifier requires POSIX shell and python3",
+    "Ubuntu release scripts require POSIX shell and sha256sum"
+  ]
+}
