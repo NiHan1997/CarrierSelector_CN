@@ -262,6 +262,8 @@ def accept_zip(artifact: Path, work: Path, report: Report, captures: Path) -> No
         return
     roots = [path for path in extract.iterdir() if path.is_dir()]
     report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    report.check("constant application folder", len(roots) == 1 and roots[0].name == "CarrierSelector",
+                 f"{[p.name for p in roots]}")
     folder = roots[0]
     scan_materials(folder, report)
     scan_texts(folder, report)
@@ -292,6 +294,8 @@ def accept_zip_linux(artifact: Path, work: Path, report: Report, captures: Path)
         return
     roots = [path for path in extract.iterdir() if path.is_dir()]
     report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    report.check("constant application folder", len(roots) == 1 and roots[0].name == "CarrierSelector",
+                 f"{[p.name for p in roots]}")
     folder = roots[0]
     scan_materials(folder, report)
     scan_texts(folder, report)
@@ -326,6 +330,8 @@ def accept_tar(artifact: Path, work: Path, report: Report, captures: Path) -> No
         archive.extractall(extract)
     roots = [path for path in extract.iterdir() if path.is_dir()]
     report.check("single top-level folder", len(roots) == 1, f"{[p.name for p in roots]}")
+    report.check("constant application folder", len(roots) == 1 and roots[0].name == "CarrierSelector",
+                 f"{[p.name for p in roots]}")
     folder = roots[0]
     scan_materials(folder, report)
     scan_texts(folder, report)

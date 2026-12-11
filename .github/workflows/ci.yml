@@ -8,7 +8,7 @@ name: CarrierSelector CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, release/**]
   pull_request:
   workflow_dispatch:
   workflow_call:
@@ -227,6 +227,87 @@ jobs:
             artifacts/*.sha256
             build-output/*/pip-freeze.txt
             build-output/*/GATEKEEPER.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+  responsiveness:
+    name: Responsiveness (Linux watchdog)
+    needs: policy
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Keep frozen bytes (no CRLF conversion)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned runtime
+        id: runtime
+        uses: ./.github/actions/runtime
+        with:
+          runtime-key: linux-x64
+          build-tcltk: "false"
+      - name: Install dependencies and Xvfb
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update && sudo apt-get install -y xvfb
+          "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
+      - name: Measure click, tab, dialog and update latency
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          xvfb-run -a "$PY" .github/scripts/measure_responsiveness.py \
+            --mode ci --out-dir responsiveness
+      - name: Upload the responsiveness report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: responsiveness-linux
+          path: responsiveness/
+          if-no-files-found: warn
+          retention-days: 30
+
+  responsiveness-macos:
+    name: Responsiveness (macOS watchdog)
+    needs: policy
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned runtime
+        id: runtime
+        uses: ./.github/actions/runtime
+        with:
+          runtime-key: macos-arm64
+          build-tcltk: "true"
+      - name: Install dependencies
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
+      - name: Measure click, tab, dialog and update latency
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -euo pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
+            --mode ci --out-dir responsiveness
+      - name: Upload the responsiveness report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: responsiveness-macos
+          path: responsiveness/
           if-no-files-found: warn
           retention-days: 30
 

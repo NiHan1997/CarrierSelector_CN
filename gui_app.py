@@ -51,7 +51,7 @@ class RoundedPanel(tk.Frame):
                          highlightthickness=0, borderwidth=0)
         self._palette=palette; self._radius=radius; self._padding=padding
         self._outline_key=None
-        self._bg_photo=None; self._bg_item=None; self._bg_key=None
+        self._bg_photo=None; self._bg_item=None; self._bg_key=None; self._bg_cache={}
         self._draw_pending=False; self._draw_after=None
         self.canvas=tk.Canvas(self, bg=self._outer, highlightthickness=0,
                               borderwidth=0, takefocus=0)
@@ -81,11 +81,11 @@ class RoundedPanel(tk.Frame):
         if not self.winfo_exists():
             return
         self._draw()
-    def _render_background(self, width, height, radius, stroke):
+    def _background_image(self, width, height, radius, stroke):
         from PIL import Image, ImageDraw
         area=width*height
-        # Supersampling is required for smooth edges; the buffer is released
-        # immediately and only the logical-size photo stays cached.
+        # Supersampling is required for smooth edges; the logical-size image
+        # is cached per geometry so page switches do not re-render it.
         scale=4 if area<=300_000 else 2
         im=Image.new('RGB',(width*scale,height*scale),self._outer)
         d=ImageDraw.Draw(im)
@@ -97,11 +97,23 @@ class RoundedPanel(tk.Frame):
             d.rectangle(box,fill=self._fill,outline=stroke,width=line)
         if scale!=1:
             im=im.resize((width,height),Image.Resampling.LANCZOS)
-        return safe_photo_image(im,master=self.canvas)
+        return im
+
+    def _render_background(self, width, height, radius, stroke):
+        key=(width,height,radius,self._fill,self._outer,stroke)
+        cached=self._bg_cache.get(key)
+        if cached is None:
+            cached=safe_photo_image(self._background_image(width,height,radius,stroke),
+                                    master=self.canvas)
+            self._bg_cache[key]=cached
+            while len(self._bg_cache)>2:
+                self._bg_cache.pop(next(iter(self._bg_cache)))
+        return cached
     def _draw(self, _event=None):
         try:
             width=max(1,self.winfo_width()); height=max(1,self.winfo_height())
-            self.canvas.place_configure(x=-self._padding,y=-self._padding,width=width,height=height)
+            if self.canvas.winfo_width()!=width or self.canvas.winfo_height()!=height:
+                self.canvas.place_configure(x=-self._padding,y=-self._padding,width=width,height=height)
             if width<3 or height<3:
                 return
             radius=min(self._radius, width//2, height//2)
@@ -900,6 +912,9 @@ class Window:
         self._display_page(name)
     def _display_page(self,name):
         self.current_page=name
+        # Apply the selected tab before the page work; the event loop paints
+        # it as soon as the handler yields.
+        for n,b in self.nav.items():self._set_nav_style(b,n==name)
         for p in self.pages.values():p.pack_forget()
         self.pages[name].pack(fill='both',expand=True)
         for frame in self.page_footer_frames.values():frame.pack_forget()
@@ -916,11 +931,18 @@ class Window:
         try:self.host_canvas.xview_moveto(0)
         except tk.TclError:pass
         self._refresh_heading_rules()
-        for n,b in self.nav.items():self._set_nav_style(b,n==name)
         if name=='Журнал операций':self.update_log()
         if name=='Управление кешем':
             self.update_cache_summary()
-            if self.autoload:self.refresh_cache_inventory()
+            if self.autoload:
+                # Disk inventory can be slow; show the page first and refresh
+                # on the next idle turn without blocking the switch.
+                self.set_operation_state('running','Обновление инвентаря кеша')
+                self.root.after_idle(self._refresh_cache_after_switch)
+    def _refresh_cache_after_switch(self):
+        if self.current_page!='Управление кешем' or not self.autoload:return
+        try:self.refresh_cache_inventory()
+        finally:self.set_operation_state('idle','')
     def build_device_journal(self,parent):
         left=ttk.Frame(parent);left.pack(side='left',fill='y',padx=(0,8));self.left_column=left
         left.configure(width=280);left.pack_propagate(False)

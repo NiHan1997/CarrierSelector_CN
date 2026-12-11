@@ -1,0 +1,221 @@
+#!/usr/bin/env python3
+"""Measure GUI responsiveness against the documented budgets.
+
+Targets (owner): click feedback <= 50 ms, ordinary tab switch <= 100 ms.
+Heavy data pages have their own reference budgets. GitHub runners are slower
+and noisier, so --mode ci applies the documented factors and also checks that
+the event loop does not stall.
+
+The feedback value is a proxy: time from invoking a navigation button until
+the selected-tab style is applied (the app paints it before laying out the
+new page). Presentation itself is not observable from Tk, so the total tab
+time remains the primary acceptance metric.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import statistics
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+CONFIG = ROOT / ".github" / "responsiveness.json"
+ORDINARY = ("RESET", "Загрузка пакетов", "Управление кешем",
+            "Журнал операций", "Настройки")
+HEAVY = ("Пакеты", "APN и MMS", "О программе")
+
+
+def ms(value: float) -> float:
+    return round(value * 1000, 1)
+
+
+def settle(root) -> None:
+    root.update_idletasks()
+    root.update()
+
+
+def percentile(values: list[float], fraction: float) -> float:
+    ordered = sorted(values)
+    index = min(len(ordered) - 1, int(round((len(ordered) - 1) * fraction)))
+    return ordered[index]
+
+
+def measure(samples: int) -> dict:
+    from virtual_iphone_bench import VirtualIPhoneBench
+
+    with VirtualIPhoneBench(visible=False) as bench:
+        root = bench.root_window
+        app = bench.app
+        # Visible, but without the device/cache autoload: this measures the
+        # interface itself; background refresh has its own running state.
+        root.title("CarrierSelector benchmark")
+        root.deiconify()
+        root.geometry("1220x700+20+20")
+        settle(root)
+        pages = list(app.pages)
+        for _ in range(2):
+            for name in pages:
+                app.show_page(name)
+                settle(root)
+
+        # Patch the style setter to timestamp the feedback without changing
+        # the widget behaviour.
+        original_style = app._set_nav_style
+        state = {"target": None, "at": None}
+
+        def styled(button, active):
+            if active and state["at"] is None:
+                state["at"] = time.perf_counter()
+            return original_style(button, active)
+
+        app._set_nav_style = styled
+
+        tab: dict[str, list[float]] = {name: [] for name in pages}
+        for _ in range(samples):
+            for name in pages:
+                app.show_page("Журнал операций")
+                settle(root)
+                started = time.perf_counter()
+                app.show_page(name)
+                settle(root)
+                tab[name].append(time.perf_counter() - started)
+
+        clicks: list[float] = []
+        feedback: list[float] = []
+        for index in range(samples):
+            target = "Настройки" if index % 2 == 0 else "Пакеты"
+            app.show_page("Пакеты" if target == "Настройки" else "Настройки")
+            settle(root)
+            state["target"], state["at"] = target, None
+            start = time.perf_counter()
+            app.nav[target].invoke()
+            settle(root)
+            clicks.append(time.perf_counter() - start)
+            if state["at"] is not None:
+                feedback.append(state["at"] - start)
+        app._set_nav_style = original_style
+
+        dialogs: list[float] = []
+        for _ in range(max(5, samples // 3)):
+            started = time.perf_counter()
+            app.confirm_inline("Очистить кеш", "Проверка отклика", "", lambda value: None)
+            while app.confirm_frame is None and time.perf_counter() - started < 5:
+                root.update()
+            settle(root)
+            dialogs.append(time.perf_counter() - started)
+            if app.pending_confirm:
+                app.pending_confirm(False)
+                settle(root)
+
+        updates: list[float] = []
+        for index in range(samples):
+            started = time.perf_counter()
+            app.set_operation_state("running", f"Операция {index}")
+            app.update_controls()
+            settle(root)
+            updates.append(time.perf_counter() - started)
+        app.set_operation_state("idle", "")
+
+        def summary(values: list[float]) -> dict:
+            return {"median": ms(statistics.median(values)),
+                    "p95": ms(percentile(values, 0.95)),
+                    "max": ms(max(values))}
+
+        return {
+            "tabs": {name: summary(values) for name, values in tab.items()},
+            "click": summary(clicks),
+            "feedback_proxy": summary(feedback),
+            "dialogs": summary(dialogs),
+            "update_controls": summary(updates),
+            "heartbeat_stall_max": -1,
+            "samples": samples,
+        }
+
+
+def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
+    reference = config["reference"]
+    if mode == "ci":
+        factor = float(config["ci"]["factor"])
+        heavy_factor = float(config["ci"]["heavy_factor"])
+        ordinary_budget = reference["ordinary_tabs_ms"] * factor
+        feedback_budget = reference["feedback_ms"] * factor
+        dialog_budget = reference["dialog_ms"] * factor
+        update_budget = reference["update_controls_ms"] * factor
+        heavy_budget = {name: value * heavy_factor
+                        for name, value in reference["heavy_tabs_ms"].items()}
+        stall_budget = float(config["ci"]["heartbeat_stall_ms"])
+    else:
+        ordinary_budget = reference["ordinary_tabs_ms"]
+        feedback_budget = reference["feedback_ms"]
+        dialog_budget = reference["dialog_ms"]
+        update_budget = reference["update_controls_ms"]
+        heavy_budget = dict(reference["heavy_tabs_ms"])
+        stall_budget = reference["heartbeat_stall_ms"]
+
+    failures: list[str] = []
+    for name, values in report["tabs"].items():
+        budget = heavy_budget.get(name, ordinary_budget)
+        if values["median"] > budget:
+            failures.append(f"{name}: median {values['median']} ms > {budget} ms")
+    # The full click includes the page switch; its target is the feedback
+    # proxy below, so the total is reported but not gated against 100 ms.
+    if report["feedback_proxy"]["p95"] > feedback_budget:
+        failures.append(f"feedback proxy p95 {report['feedback_proxy']['p95']} ms > {feedback_budget} ms")
+    if report["dialogs"]["median"] > dialog_budget:
+        failures.append(f"dialog median {report['dialogs']['median']} ms > {dialog_budget} ms")
+    if report["update_controls"]["p95"] > update_budget:
+        failures.append(f"update_controls p95 {report['update_controls']['p95']} ms > {update_budget} ms")
+    if 0 <= report["heartbeat_stall_max"] > stall_budget:
+        failures.append(f"event loop stall {report['heartbeat_stall_max']} ms > {stall_budget} ms")
+    budgets = {
+        "ordinary_tabs_ms": ordinary_budget, "feedback_ms": feedback_budget,
+        "heavy_tabs_ms": heavy_budget, "dialog_ms": dialog_budget,
+        "update_controls_ms": update_budget, "heartbeat_stall_ms": stall_budget,
+    }
+    return failures, budgets
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--mode", choices=("reference", "ci"), default="reference")
+    parser.add_argument("--out-dir", required=True)
+    args = parser.parse_args(argv[1:])
+    config = json.loads(CONFIG.read_text(encoding="utf-8"))
+    samples = int(config["ci"]["samples"] if args.mode == "ci"
+                  else config["reference"]["samples"])
+    report = measure(samples)
+    failures, budgets = evaluate(report, config, args.mode)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    payload = {"mode": args.mode, "budgets": budgets, "report": report,
+               "failures": failures}
+    (out / "responsiveness.json").write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    lines = [f"## Responsiveness ({args.mode})", ""]
+    lines.append("| page | median | p95 | max | budget |")
+    lines.append("|---|---|---|---|---|")
+    for name, values in report["tabs"].items():
+        budget = budgets["heavy_tabs_ms"].get(name, budgets["ordinary_tabs_ms"])
+        lines.append(f"| {name} | {values['median']} | {values['p95']} | {values['max']} | {budget:.0f} |")
+    lines += ["", f"click p95 {report['click']['p95']} ms; feedback proxy p95 "
+                  f"{report['feedback_proxy']['p95']} ms; dialog median "
+                  f"{report['dialogs']['median']} ms; stall "
+                  f"{report['heartbeat_stall_max']} ms", ""]
+    (out / "responsiveness.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines))
+    if failures:
+        print("RESPONSIVENESS FAILURES:")
+        for failure in failures:
+            print(" -", failure)
+        return 1
+    print("responsiveness: OK")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv))

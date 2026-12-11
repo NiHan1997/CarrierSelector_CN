@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / ".github" / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
-from common import ARTIFACT_NAMES, CHECKSUMS_NAME  # noqa: E402
+from common import ARTIFACT_NAMES, CHECKSUMS_NAME, VERSION  # noqa: E402
 
 FAKE_GH = '''#!/usr/bin/env python3
 import json, os, pathlib, shutil, sys
@@ -90,7 +90,7 @@ class ReleaseScriptTests(unittest.TestCase):
         out = self.base / "dist"
         result = self.python(str(SCRIPTS / "prepare_release.py"),
                              "--artifacts", str(self.artifacts),
-                             "--out", str(out), "--tag", "v7.0.0", *extra)
+                             "--out", str(out), "--tag", f"v{VERSION}", *extra)
         return result, out
 
     def test_five_assets_and_a_real_checksum_manifest(self):
@@ -125,7 +125,7 @@ class ReleaseScriptTests(unittest.TestCase):
         out = self.base / "dist-tag"
         result = self.python(str(SCRIPTS / "prepare_release.py"),
                              "--artifacts", str(self.artifacts),
-                             "--out", str(out), "--tag", "v6.5.2")
+                             "--out", str(out), "--tag", "v0.0.0")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("does not match", result.stderr)
 
@@ -147,7 +147,7 @@ class ReleaseScriptTests(unittest.TestCase):
         env["GH_TOKEN"] = "fixture"
         result = self.python(str(SCRIPTS / "draft_release.py"),
                              "--dist", str(self.base / "dist"),
-                             "--tag", "v7.0.0", "--sha", "a" * 40,
+                             "--tag", f"v{VERSION}", "--sha", "a" * 40,
                              "--notes", str(self.notes), "--repo", "example/repo",
                              "--verify-dir", str(self.base / "verify"), env=env)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -164,7 +164,7 @@ class ReleaseScriptTests(unittest.TestCase):
         env["RELEASE_STATE"] = "false"
         result = self.python(str(SCRIPTS / "draft_release.py"),
                              "--dist", str(self.base / "dist"),
-                             "--tag", "v7.0.0", "--sha", "a" * 40,
+                             "--tag", f"v{VERSION}", "--sha", "a" * 40,
                              "--notes", str(self.notes), "--repo", "example/repo",
                              "--verify-dir", str(self.base / "verify"), env=env)
         self.assertNotEqual(result.returncode, 0)
@@ -173,7 +173,7 @@ class ReleaseScriptTests(unittest.TestCase):
         env2["REPO_SHA"] = "b" * 40
         result = self.python(str(SCRIPTS / "draft_release.py"),
                              "--dist", str(self.base / "dist"),
-                             "--tag", "v7.0.0", "--sha", "a" * 40,
+                             "--tag", f"v{VERSION}", "--sha", "a" * 40,
                              "--notes", str(self.notes), "--repo", "example/repo",
                              "--verify-dir", str(self.base / "verify2"), env=env2)
         self.assertNotEqual(result.returncode, 0)

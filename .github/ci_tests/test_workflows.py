@@ -7,6 +7,7 @@ that silently tolerates failures.
 """
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 
@@ -141,6 +142,21 @@ class WorkflowPolicyTests(unittest.TestCase):
         for name in ("ci.yml", "stress.yml"):
             text = (WORKFLOWS / name).read_text(encoding="utf-8")
             self.assertIn("core.autocrlf false", text)
+
+    def test_responsiveness_gates_are_wired(self):
+        data = load("ci.yml")
+        names = set(data["jobs"])
+        self.assertIn("responsiveness", names)
+        self.assertIn("responsiveness-macos", names)
+        text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn(".github/scripts/measure_responsiveness.py", text)
+        self.assertIn("--mode ci", text)
+        config = json.loads((ROOT / ".github" / "responsiveness.json").read_text())
+        reference = config["reference"]
+        self.assertEqual(reference["feedback_ms"], 50)
+        self.assertEqual(reference["ordinary_tabs_ms"], 100)
+        self.assertEqual(set(reference["heavy_tabs_ms"]), {"Пакеты", "APN и MMS", "О программе"})
+        self.assertGreater(config["ci"]["factor"], 1)
 
     def test_local_composite_action_paths_exist(self):
         for path in WORKFLOWS.glob("*.yml"):
