@@ -195,7 +195,7 @@ jobs:
           LABEL: ${{ matrix.label }}
         run: |
           set -euo pipefail
-          ARTIFACT=$(ls artifacts/* | grep -v '\.sha256$' | head -n 1)
+          ARTIFACT=$(find artifacts -maxdepth 1 -type f ! -name '*.sha256' -print -quit)
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a "$PY" .github/scripts/accept_artifact.py \
               --artifact "$ARTIFACT" --label "$LABEL" --work accept-work \
