@@ -1953,7 +1953,8 @@ class Window:
         def fit_tools(event=None):
             width=self.fit_width(event,tools,'Журнал операций',24)
             if width<=20:return
-            budget=max(60,width-14)
+            # The page panel and the button padding consume 26 + 18 px.
+            budget=max(60,width-20)
             for button,text in labels.items():
                 label=self.wrapped_label(text,budget,font)
                 if str(button.cget('text'))!=label:
