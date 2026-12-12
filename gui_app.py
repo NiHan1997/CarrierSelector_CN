@@ -177,6 +177,7 @@ class Window:
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
         self._building=True; self._page_scroll_job=None; self._page_scroll_correction=None
         self._page_scroll_running=False
+        self._layout_applied={}; self._layout_dirty=set()
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
         self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
         self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light'); self.font_size=tk.IntVar(master=self.root,value=11)
@@ -222,6 +223,7 @@ class Window:
         self.drain_timer=root.after(40,self.drain)
         self.usb_timer=root.after(150,self.poll_usb) if autoload else None
         self._building=False
+        self._apply_all_pages()
         self._sync_page_scroll()
 
     def configure_style(self):
@@ -309,7 +311,8 @@ class Window:
                 try:widget.see('end')
                 except tk.TclError:pass
         self._fit_sidebar();self._fit_device();self._fit_window();self._fit_status_bar();self._fit_catalog_viewport()
-        self._sync_page_scroll()
+        self._apply_all_pages()
+        self._schedule_reflow()
         if hasattr(self,'tree'):
             try:
                 self.star_image=self._star_for_theme()
@@ -971,9 +974,40 @@ class Window:
                 and not getattr(self,'_closing',True)
                 and not getattr(self,'_destroyed',False))
 
+    def invalidate_layout(self,page=None):
+        self._layout_dirty.add(page or self.current_page)
+        self._sync_page_scroll()
+
+    def _schedule_reflow(self):
+        # Configure-driven path: only a changed view signature or an explicit
+        # content invalidation schedules work. Scrollbar show/hide changes the
+        # canvas height and must not retrigger the layout.
+        if not self._layout_ready() or self._page_scroll_running:
+            return
+        page=self.current_page
+        canvas=self.page_canvases.get(page)
+        if canvas is None:return
+        signature=(canvas.winfo_width(),int(self.font_size.get()),self.theme.get())
+        if page not in self._layout_dirty and self._layout_applied.get(page)==signature:
+            return
+        self._sync_page_scroll()
+
+    def _apply_all_pages(self):
+        # Hidden persistent shells still need their canvas item sizes once, so
+        # their tables and heading rules have real geometry when revealed.
+        if not self._layout_ready():
+            return
+        try:
+            for name,canvas in self.page_canvases.items():
+                if canvas.winfo_exists():
+                    self._apply_canvas_scroll(canvas,self.page_hosts[name],
+                                              self.page_host_windows[name])
+        except tk.TclError:
+            pass
+
     def _sync_page_scroll(self):
-        # One apply per change and at most one correction pass; no event loop
-        # processing and no feedback loop over widget requests.
+        # Explicit request (tests, invalidation, direct layout changes): one
+        # apply plus at most one correction, whatever the cached signature.
         if not self._layout_ready() or self._page_scroll_running:
             return
         if self._page_scroll_job is None:
@@ -989,11 +1023,12 @@ class Window:
             page=self.current_page
             canvas=self.page_canvases.get(page)
             if canvas is None:return
-            for context,fit in list(self._viewport_fits):
-                if context is None or context==page:
-                    fit()
+            self._reflow_active()
             self._apply_canvas_scroll(canvas,self.page_hosts[page],
                                       self.page_host_windows[page])
+            self._layout_applied[page]=(canvas.winfo_width(),
+                                        int(self.font_size.get()),self.theme.get())
+            self._layout_dirty.discard(page)
         except tk.TclError:
             return
         finally:
@@ -1261,7 +1296,7 @@ class Window:
         except (tk.TclError,ValueError):pass
 
     def _sync_canvas_scroll(self,canvas,page_host,window):
-        self._sync_page_scroll()
+        self._schedule_reflow()
 
     def _apply_canvas_scroll(self,canvas,page_host,window):
         if self._closing or not canvas.winfo_exists():return
@@ -1946,7 +1981,7 @@ class Window:
                 button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2);self.apn_operator_buttons[name]=button
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
-            self._fit_signature.pop('APN и MMS',None)
+            self._fit_signature.pop('APN и MMS',None); self._layout_dirty.add('APN и MMS')
             fit_ops()
             # Buttons created after startup must obey the same focus gate.
             self._install_focus_gate()
@@ -2178,7 +2213,7 @@ class Window:
             if not self._closing:
                 # Requested size can change without a Configure event when
                 # the page already has an explicit canvas allocation.
-                self._sync_page_scroll()
+                self._schedule_reflow()
                 self.drain_timer=self.root.after(40 if self.busy else 100,self.drain)
 
     def _drain_events(self):
@@ -2739,7 +2774,7 @@ class Window:
 
     def render_rows(self):
         if not hasattr(self,'tree'):return
-        self._fit_signature.pop('Пакеты',None)
+        self._fit_signature.pop('Пакеты',None); self._layout_dirty.add('Пакеты')
         self.tree.delete(*self.tree.get_children());self.rowmap={}
         self._mark_active_sim()
         self.assign_button.configure(text='Выбрать пакет для '+self.filter_slot.get())
