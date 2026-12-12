@@ -1279,6 +1279,13 @@ class Window:
             region=(0,0,width,height)
             if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
                 canvas.configure(scrollregion=region)
+            # A region change does not emit xscrollcommand when the visible
+            # fraction is unchanged, so refresh both scrollbars here.
+            name=next((n for n,c in self.page_canvases.items() if c is canvas),None)
+            if name is not None:
+                hscroll=self.page_hscrolls.get(name); vscroll=self.page_vscrolls.get(name)
+                if hscroll is not None:self._scrollbar_for(hscroll,canvas,*canvas.xview())
+                if vscroll is not None:self._scrollbar_for(vscroll,canvas,*canvas.yview())
             if retry:
                 # ttk may still be recomputing requested sizes during this
                 # idle pass; verify once more after that work has run.
