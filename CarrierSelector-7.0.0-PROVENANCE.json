@@ -143,7 +143,7 @@
     },
     "tools/build_tcltk904_linux.sh": {
       "rc5_sha256": null,
-      "release_sha256": "dfbb40a67449c922756c0fcb8dd0082244a32bde4e7c42986929537e71125284"
+      "release_sha256": "8f5bd855332941d824b4015f340bb697080fb895116234feb4cd3fba008dbd8d"
     }
   },
   "self_hash": null,

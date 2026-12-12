@@ -64,6 +64,18 @@ echo "== Tk $TK_VERSION configure (Xft)"
 
 TCL_LIB="$PREFIX/lib/libtcl9.0.so"
 TK_LIB="$PREFIX/lib/libtcl9tk9.0.so"
+# Tcl/Tk do not pass -Wl,-soname; give both libraries the name the runtime
+# _tkinter extension declares in DT_NEEDED.
+if ! command -v patchelf >/dev/null 2>&1; then
+    yum install -y -q patchelf >/dev/null 2>&1 || true
+fi
+if ! command -v patchelf >/dev/null 2>&1; then
+    export PATH="/opt/python/cp312-cp312/bin:$PATH"
+    pip install -q patchelf >/dev/null 2>&1 || true
+fi
+command -v patchelf >/dev/null 2>&1 || { echo "patchelf is required to set SONAME" >&2; exit 1; }
+patchelf --set-soname libtcl9.0.so "$TCL_LIB"
+patchelf --set-soname libtcl9tk9.0.so "$TK_LIB"
 test -f "$TCL_LIB" || { echo "missing libtcl9.0.so" >&2; exit 1; }
 test -f "$TK_LIB" || { echo "missing libtcl9tk9.0.so" >&2; exit 1; }
 for lib in "$TCL_LIB" "$TK_LIB"; do
