@@ -578,7 +578,7 @@ class Window:
         # Treeview requests the total width of its columns. Keep that width
         # inside the table's own horizontal scrollbar, not the whole page.
         rowheight=int(self.style.lookup('Catalog.Treeview','rowheight') or 30)
-        self.catalog_viewport.configure(width=280,height=rowheight*2+32)
+        self.catalog_viewport.configure(width=1,height=rowheight*2+32)
         if hasattr(self,'note_canvas'):self.note_canvas.configure(height=2*nametofont('TkDefaultFont',root=self.root).metrics('linespace')+4)
 
     def _fit_window(self):
@@ -625,21 +625,26 @@ class Window:
         return buttons
 
     def fit_width(self,event,frame,page,pad):
-        # Configure events carry the allocated width even before the page
-        # canvas has settled; fall back to the canvas and then the frame.
-        width=int(getattr(event,'width',0) or 0) if event is not None else 0
-        if width<=20:
-            width=self.page_canvases[page].winfo_width()
-        if width<=20:
-            width=frame.winfo_width()
-        return width-pad
+        # Always budget from the view width. A child's own requested or even
+        # allocated width can be inflated by the content being fitted, which
+        # would make every reflow decision circular.
+        width=self.page_canvases[page].winfo_width()
+        return width-pad if width>20 else 0
 
     def wrapped_label(self,text,max_width,font):
-        # ttk buttons cannot wrap text; fold long operator names at spaces so
-        # a single button never forces the page wider than its viewport.
-        lines=[]
-        current=''
+        # ttk buttons cannot wrap text; fold long labels at spaces (and inside
+        # a single word when it alone exceeds the budget) so one button never
+        # forces the page wider than its viewport.
+        words=[]
         for word in str(text).split():
+            while word and font.measure(word)>max_width:
+                cut=len(word)
+                while cut>1 and font.measure(word[:cut])>max_width:
+                    cut-=1
+                words.append(word[:cut]); word=word[cut:]
+            if word: words.append(word)
+        lines=[]; current=''
+        for word in words:
             candidate=f'{current} {word}' if current else word
             if not current or font.measure(candidate)<=max_width:
                 current=candidate
@@ -649,10 +654,12 @@ class Window:
         return '\n'.join(lines or [str(text)])
 
     def fit_choice_row(self,frame,buttons,width):
-        # Side-by-side mode buttons overflow narrow pages at large fonts; a
-        # stack keeps every label readable without widening the page.
+        # Side-by-side choice buttons overflow narrow pages at large fonts; a
+        # stack keeps every label readable without widening the page. Return
+        # the width this row needs in the chosen layout, never the frame's
+        # current request (framework minimum widths make it inflate).
         items=[button for button in buttons.values() if button.winfo_exists()]
-        if not items or width<=20:return
+        if not items or width<=20:return 0
         need=sum(button.winfo_reqwidth() for button in items)+4*len(items)
         stacked=need>width
         for button in items:
@@ -660,6 +667,7 @@ class Window:
             if button.pack_info().get('side')!=want:
                 button.pack_configure(side=want,fill='x',expand=not stacked,
                                       pady=(0,2) if stacked else 0)
+        return max(button.winfo_reqwidth() for button in items) if stacked else need
 
     def copy_text(self,text):
         self.root.clipboard_clear();self.root.clipboard_append(str(text))
@@ -1357,8 +1365,10 @@ class Window:
         slot_frame.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_filters(event=None):
             width=self.fit_width(event,filters2,'Пакеты',32)
-            self.fit_choice_row(mode_frame,self.mode_buttons,width)
-            needed=mode_frame.winfo_reqwidth()+slot_frame.winfo_reqwidth()+40
+            if width<=20:return
+            mode_w=self.fit_choice_row(mode_frame,self.mode_buttons,width)
+            slot_w=self.fit_choice_row(slot_frame,self.slot_buttons,width)
+            needed=mode_w+slot_w+8
             info=slot_frame.grid_info()
             if width<needed:
                 if int(info.get('row',0))!=1:slot_frame.grid_configure(row=1,column=0,sticky='ew',padx=0,pady=(4,0))
@@ -1863,28 +1873,29 @@ class Window:
         def fit_ops(event=None):
             buttons=list(getattr(self,'apn_operator_buttons',{}).values())
             if not buttons:return
-            width=self.fit_width(event,ops,'APN и MMS',16)
+            width=self.fit_width(event,ops,'APN и MMS',32)
             if width<=20:return
             font=nametofont('TkDefaultFont',root=self.root)
             named=list(self.apn_operator_buttons.items())
             if not named:return
-            # Decide from the unwrapped names, so wrapping and unwrapping on
-            # successive Configure events cannot oscillate between layouts.
-            padding=max(0,max(button.winfo_reqwidth()-font.measure(str(button.cget('text')))
-                              for _,button in named))
-            widest=max(font.measure(name) for name,_ in named)+padding
-            # Include the grid padding of both columns and the frame margins;
-            # 8 px was enough for the old fonts but clipped the second column
-            # on Windows at 18 pt.
-            two_columns=widest*2+32<=width
+            # Decide from the unwrapped requests captured at creation, so
+            # wrapping and unwrapping on successive Configure events cannot
+            # oscillate between layouts.
+            requests=getattr(self,'apn_operator_requests',{})
+            widest=max(requests.get(name,button.winfo_reqwidth()) for name,button in named)
+            two_columns=widest*2+16<=width
+            budget=max(60,width-12)
             for i,(name,button) in enumerate(named):
-                label=name if two_columns else self.wrapped_label(name,max(40,width-24),font)
+                label=name if two_columns else self.wrapped_label(name,budget,font)
                 if label and str(button.cget('text'))!=label:
                     button.configure(text=label)
-                if two_columns:
-                    button.grid_configure(row=i//2,column=i%2,columnspan=1,padx=2,pady=2)
-                else:
-                    button.grid_configure(row=i,column=0,columnspan=2,padx=2,pady=2)
+                target=(i//2,i%2,1) if two_columns else (i,0,2)
+                info=button.grid_info()
+                current=(int(info.get('row',0)),int(info.get('column',0)),
+                         int(info.get('columnspan',1)))
+                if current!=target:
+                    button.grid_configure(row=target[0],column=target[1],columnspan=target[2],
+                                          padx=2,pady=2)
         def select_country(*_):
             for child in ops.winfo_children():
                 self._forget_focus_gate(child)
@@ -1894,6 +1905,7 @@ class Window:
             for i,name in enumerate(choices):
                 button=self.btn(ops,name,lambda n=name:operator.set(n))
                 button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2);self.apn_operator_buttons[name]=button
+            self.apn_operator_requests={name:button.winfo_reqwidth() for name,button in self.apn_operator_buttons.items()}
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
             fit_ops()
@@ -1917,40 +1929,30 @@ class Window:
         saved_button.grid(row=0,column=0,sticky='w',padx=(0,6))
         copy_button.grid(row=0,column=1,sticky='w',padx=(0,6))
         folder_button.grid(row=0,column=2,sticky='w')
-        def fit_log_tools(event=None):
-            width=self.fit_width(event,tools,'Журнал операций',32)
-            if width<=20:return
-            cells=[saved_button,copy_button,folder_button]
-            need=sum(cell.winfo_reqwidth() for cell in cells)+12
-            if need>width:
-                for index,cell in enumerate(cells):
-                    info=cell.grid_info()
-                    if (int(info.get('row',0)),int(info.get('column',0)))!=(index,0):
-                        cell.grid_configure(row=index,column=0,sticky='w',padx=0,pady=(0,4))
-            else:
-                for index,cell in enumerate(cells):
-                    info=cell.grid_info()
-                    if (int(info.get('row',0)),int(info.get('column',0)))!=(0,index):
-                        cell.grid_configure(row=0,column=index,sticky='w',
-                                            padx=(0,6) if index<2 else 0,pady=0)
-        tools.bind('<Configure>',fit_log_tools,add='+');self._on_viewport(fit_log_tools);fit_log_tools()
+        font=nametofont('TkDefaultFont',root=self.root)
+        labels={saved_button:'Прочитать сохранённый журнал',
+                copy_button:'Копировать',
+                folder_button:'Открыть папку журналов'}
         def fit_tools(event=None):
-            width=self.page_canvases['Журнал операций'].winfo_width()-16
-            needed=(saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()
-                    +folder_button.winfo_reqwidth()+40)
+            width=self.fit_width(event,tools,'Журнал операций',24)
+            if width<=20:return
+            budget=max(60,width-8)
+            for button,text in labels.items():
+                label=self.wrapped_label(text,budget,font)
+                if str(button.cget('text'))!=label:
+                    button.configure(text=label)
+            need=(saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()
+                  +folder_button.winfo_reqwidth()+40)
             first_row=saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()+20
-            if width>=needed:
-                saved_button.grid_configure(row=0,column=0,sticky='w',padx=(0,6),pady=0)
-                copy_button.grid_configure(row=0,column=1,sticky='w',padx=(0,6),pady=0)
-                folder_button.grid_configure(row=0,column=2,sticky='w',padx=0,pady=0)
-            elif width>=first_row:
-                saved_button.grid_configure(row=0,column=0,sticky='w',padx=(0,6),pady=0)
-                copy_button.grid_configure(row=0,column=1,sticky='w',padx=(0,6),pady=0)
-                folder_button.grid_configure(row=1,column=0,sticky='w',padx=0,pady=(4,0))
-            else:
-                saved_button.grid_configure(row=0,column=0,sticky='w',padx=0,pady=0)
-                copy_button.grid_configure(row=1,column=0,sticky='w',padx=0,pady=(4,0))
-                folder_button.grid_configure(row=2,column=0,sticky='w',padx=0,pady=(4,0))
+            if width>=need:targets=[(0,0),(0,1),(0,2)]
+            elif width>=first_row:targets=[(0,0),(0,1),(1,0)]
+            else:targets=[(0,0),(1,0),(2,0)]
+            for button,(row,column) in zip((saved_button,copy_button,folder_button),targets):
+                info=button.grid_info()
+                if (int(info.get('row',0)),int(info.get('column',0)))!=(row,column):
+                    button.grid_configure(row=row,column=column,sticky='w',
+                                          padx=(0,6) if (row==0 and column<2) else 0,
+                                          pady=0 if row==0 else (4,0))
         tools.bind('<Configure>',fit_tools,add='+');self._on_viewport(fit_tools)
         fit_tools()
         a,self.log_text=self.text_area(f);a.pack(fill='both',expand=True,pady=(4,0))
@@ -1970,7 +1972,8 @@ class Window:
             button.grid(row=0,column=i,sticky='ew',padx=(0 if i==0 else 4,0))
             theme_row.columnconfigure(i,weight=1,uniform='theme')
         def fit_theme(event=None):
-            width=self.page_canvases['Журнал операций'].winfo_width()-32
+            width=self.fit_width(event,theme_row,'Настройки',32)
+            if width<=20:return
             need=sum(button.winfo_reqwidth() for button in theme_list)+8
             stacked=width<need
             for i,button in enumerate(theme_list):
