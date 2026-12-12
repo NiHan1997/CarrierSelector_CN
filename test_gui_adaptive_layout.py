@@ -43,31 +43,40 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(self.errors, []))
 
     def settle(self):
-        # Drain window and idle events until the view geometry and page
-        # scroll are stable; a timeout reports the values that did not
-        # converge instead of asserting on a half-applied layout.
+        # Service window and idle events in short time-boxed batches until the
+        # view geometry is stable and the layout transaction is quiet; a
+        # timeout reports the values that did not converge.
         deadline=time.monotonic()+5.0
+        started=time.monotonic()
         last=None
         stable=0
+        batch_ms=0.0
         while time.monotonic()<deadline:
-            for _ in range(200):
-                if not self.root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
-                    break
+            batch_start=time.monotonic()
+            batch_deadline=min(deadline,time.monotonic()+0.01)
             for _ in range(50):
                 if not self.root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT):
                     break
-            time.sleep(0.01)
+                if time.monotonic()>=batch_deadline:
+                    break
+            batch_ms=(time.monotonic()-batch_start)*1000
+            time.sleep(0.005)
             canvas=getattr(self.app,'host_canvas',None)
             host=getattr(self.app,'page_host',None)
             if canvas is None or host is None:return
             region=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion') or '0 0 0 0')))
             signature=(canvas.winfo_width(),host.winfo_reqwidth(),region,
                        canvas.xview(),self.app.host_hscroll.winfo_ismapped())
-            if signature==last:stable+=1
-            else:stable=0
+            self.assertFalse(self.app._page_scroll_fault)
+            quiet=(not self.app._page_scroll_active
+                   and not self.app._page_scroll_running
+                   and self.app._page_scroll_job is None)
+            stable=stable+1 if quiet and signature==last else 0
             last=signature
-            if stable>=2:return
-        self.fail(f'settle did not converge: {last}')
+            if time.monotonic()<deadline and stable>=2:return
+        self.fail(f'settle did not converge: elapsed={time.monotonic()-started:.2f}s '
+                  f'batch={batch_ms:.1f}ms last={last} pass={self.app._page_scroll_pass} '
+                  f'active={self.app._page_scroll_active} fault={self.app._page_scroll_fault}')
 
     def _descendants(self, widget):
         for child in widget.winfo_children():

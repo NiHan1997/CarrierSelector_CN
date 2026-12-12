@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "f30a8822834afa63b6e037c8370d4ba56e49a1c3d29eb86795d40bd3800abf5f"
+      "release_sha256": "93fd058c0495980ba484701cdeac47bfb270003ac8bc8659f33bab46185b2f94"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
@@ -136,7 +136,7 @@
       "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
     },
     "test_gui_adaptive_layout.py": {
-      "release_sha256": "40fca91a55f8844d6b72e0c77d169dfdef3403670dfef43d799b77722c19f84f"
+      "release_sha256": "29edee8b9b7e7de895f77b1b2a6e37eb66b4e928bbf14a93f6ca8de12ae5c6b8"
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"

@@ -1124,10 +1124,12 @@ class Window:
                 return True
             if isinstance(widget,ttk.Treeview):
                 if axis=='x':
-                    displayed=widget.tk.splitlist(widget.cget('displaycolumns'))
-                    if displayed==('#all',):displayed=widget.tk.splitlist(widget.cget('columns'))
+                    displayed=tuple(map(str,widget.tk.splitlist(widget.cget('displaycolumns'))))
+                    if displayed==('#all',):
+                        displayed=tuple(map(str,widget.tk.splitlist(widget.cget('columns'))))
                     span=sum(int(widget.column(c,'width')) for c in displayed)
-                    if widget.cget('show') and 'tree' in widget.tk.splitlist(widget.cget('show')):
+                    shown=tuple(map(str,widget.tk.splitlist(widget.cget('show'))))
+                    if 'tree' in shown:
                         span+=int(widget.column('#0','width'))
                     if span<=0:return False
                     widget.xview_moveto(max(0.0,min(1.0-(last-first),first+pixels/span)))
@@ -1944,6 +1946,8 @@ class Window:
             if not buttons:return
             width=self.fit_width(event,ops,'APN и MMS',32)
             if width<=20:return
+            if hasattr(self,'apn_country_buttons'):
+                self.fit_choice_row(countries,self.apn_country_buttons,width)
             font=nametofont('TkDefaultFont',root=self.root)
             named=list(self.apn_operator_buttons.items())
             if not named:return
@@ -2060,7 +2064,9 @@ class Window:
                                           sticky='ew',padx=(0 if i==0 else 4,0),pady=0)
         theme_row.bind('<Configure>',fit_theme,add='+');self._on_viewport(fit_theme)
         fit_theme()
-        ttk.Label(f,text=f'Размер шрифта (8–{self.max_font})').pack(anchor='w',pady=(15,4))
+        size_label=ttk.Label(f,text=f'Размер шрифта (8–{self.max_font})')
+        self._adaptive_wrap(size_label,f,source=self.host_canvas)
+        size_label.pack(anchor='w',pady=(15,4))
         font_row=ttk.Frame(f,style='Flat.Panel.TFrame');font_row.pack(anchor='w')
         def step(delta):
             try:n=int(self.font_size.get())
@@ -2072,7 +2078,9 @@ class Window:
         plus.configure(width=2);plus.pack(side='left',padx=5)
         self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4)
         self.font_spin.pack(side='left',before=plus)
-        ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel').pack(anchor='w',pady=(18,4))
+        preview_title=ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel')
+        self._adaptive_wrap(preview_title,f,source=self.host_canvas)
+        preview_title.pack(anchor='w',pady=(18,4))
         from tkinter import font as tkfont
         family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
         self._preview_font_owner=tkfont.Font(root=self.root,family=family,size=size)
@@ -2080,7 +2088,16 @@ class Window:
         self.font_preview.pack(anchor='w',pady=(0,8))
         self.watch(self.font_size,self.update_font_preview)
         self.update_font_preview()
-        self.btn(f,'Применить и сохранить',self.save_settings,primary=True).pack(anchor='e',pady=12)
+        apply_button=self.btn(f,'Применить и сохранить',self.save_settings,primary=True)
+        apply_button.configure(width=0);apply_button.pack(anchor='e',pady=12)
+        def fit_apply(event=None):
+            width=self.fit_width(event,f,'Настройки',32)
+            if width<=20:return
+            text=self.wrapped_label('Применить и сохранить',max(1,width-40),
+                                    nametofont('TkDefaultFont',root=self.root))
+            if str(apply_button.cget('text'))!=text:
+                apply_button.configure(text=text)
+        self._on_viewport(fit_apply);fit_apply()
     def update_font_preview(self,*_):
         try:n=int(self.font_size.get())
         except (ValueError,tk.TclError):return
