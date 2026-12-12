@@ -820,10 +820,9 @@ class Window:
         # on the frame being reflowed (its request is what we are correcting).
         context=getattr(self,'_page_context',None)
         self._viewport_fits.append((context,fit))
-        try:
-            canvas=self.page_canvases.get(context) if context else self.host_canvas
-            (canvas or self.host_canvas).bind('<Configure>',lambda _e:self._schedule_reflow(),add='+')
-        except (tk.TclError,AttributeError):pass
+        # Canvas triggers are installed once per page after the shells exist;
+        # individual fits never bind to a canvas, so a page context captured
+        # during the build cannot attach a fit to the wrong viewport.
     def _measure_text(self,text,limit=None):
         """Measure in short chunks; Tk 9.0.4 misreports very long strings."""
         font=nametofont('TkDefaultFont',root=self.root)
@@ -928,6 +927,10 @@ class Window:
         self.root.bind_all('<FocusIn>',self._on_focus_reveal,add='+')
         self._fit_device()
         self.update_controls()
+        for page,canvas in self.page_canvases.items():
+            canvas.bind('<Configure>',
+                        lambda _e,p=page:(p==self.current_page) and self._schedule_reflow(),
+                        add='+')
         self._install_wheel_bindings(self.root)
         self.root.bind_all('<MouseWheel>',self._global_wheel,add='+')
         self.root.bind_all('<Shift-MouseWheel>',lambda e:self._global_wheel(e,True),add='+')
