@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import struct
 import subprocess
@@ -307,6 +308,8 @@ def accept_zip_linux(artifact: Path, work: Path, report: Report, captures: Path)
         machine = elf_machine(executable)
         report.check("ELF architecture", machine == 0x3E, f"machine=0x{machine:02x}")
         dependency_closure(folder, executable, report)
+        glibc_baseline(folder, report)
+        linux_tk_fonts(folder, executable, report)
         self_tests(executable, report, macos=False)
         capture(executable, captures, report, f"CarrierSelector {VERSION}")
 
@@ -345,6 +348,74 @@ def accept_tar(artifact: Path, work: Path, report: Report, captures: Path) -> No
         dependency_closure(folder, executable, report)
         self_tests(executable, report, macos=False)
         capture(executable, captures, report, f"CarrierSelector {VERSION}")
+
+
+def linux_tk_fonts(folder: Path, executable: Path, report: Report) -> None:
+    libraries = [path for path in folder.rglob("*")
+                 if path.is_file() and path.name in ("libtcl9.0.so", "libtcl9tk9.0.so")]
+    report.check("bundled Tcl/Tk libraries", len(libraries) == 2,
+                 ", ".join(sorted(path.name for path in libraries)))
+    if len(libraries) != 2:
+        return
+    internal = next(path.parent for path in libraries if path.name == "libtcl9tk9.0.so")
+    env = {"PATH": os.environ.get("PATH", ""), "LD_LIBRARY_PATH": str(internal)}
+    ldd = subprocess.run(["ldd", str(internal / "libtcl9tk9.0.so")],
+                         capture_output=True, text=True, env=env).stdout
+    report.check("Tk links libXft", "libXft.so" in ldd, ldd[:300])
+    report.check("Tk links libfontconfig", "libfontconfig.so" in ldd, ldd[:300])
+    if shutil.which("xvfb-run") is None:
+        report.check("packaged font report", False, "xvfb-run is missing from the acceptance host")
+        return
+    result = subprocess.run(["xvfb-run", "-a", str(executable), "--font-report"],
+                            capture_output=True, text=True, timeout=300,
+                            env=clean_env(), cwd=tempfile.mkdtemp(prefix="cs-accept-font-"))
+    line = next((row for row in result.stdout.splitlines() if row.startswith("FONT_REPORT ")), "")
+    report.check("packaged font report runs", result.returncode == 0 and bool(line),
+                 f"exit {result.returncode}, {result.stderr[-200:]}")
+    if not line:
+        return
+    payload = json.loads(line.split(" ", 1)[1])
+    report.check("packaged font system", payload.get("fontsystem") == "xft",
+                 str(payload.get("fontsystem")))
+    report.check("packaged scalable families",
+                 any("DejaVu" in name for name in payload.get("families", [])),
+                 str(payload.get("families", [])[:5]))
+    requested = payload.get("requested", {})
+    report.check("packaged 11 pt bold", requested.get("size") == 11 and requested.get("weight") == "bold",
+                 json.dumps(requested, ensure_ascii=False))
+    report.check("packaged long-string measurement", int(payload.get("measure", 0)) > 4000,
+                 f"{payload.get('measure')} px for {payload.get('measure_chars')} characters")
+    mapped = payload.get("libraries", [])
+    inside = all(str(path).startswith(str(folder.resolve())) for path in mapped)
+    report.check("packaged Tcl libraries loaded from the bundle",
+                 bool(mapped) and inside and any("libtcl9tk9.0.so" in path for path in mapped),
+                 f"{mapped}")
+
+
+def glibc_baseline(folder: Path, report: Report) -> None:
+    baseline = (2, 17)
+    violations = []
+    checked = 0
+    for binary in folder.rglob("*"):
+        if not binary.is_file():
+            continue
+        try:
+            with binary.open("rb") as handle:
+                if handle.read(4) != b"\x7fELF":
+                    continue
+        except OSError:
+            continue
+        checked += 1
+        result = subprocess.run(["objdump", "-T", str(binary)], capture_output=True, text=True)
+        versions = [tuple(int(part) for part in match.split("."))
+                    for match in re.findall(r"GLIBC_([0-9.]+)", result.stdout)]
+        if not versions:
+            continue
+        version = max(versions)
+        if version > baseline:
+            violations.append(f"{binary.name}: GLIBC_{'.'.join(map(str, version))}")
+    report.check("GLIBC baseline 2.17", not violations,
+                 "; ".join(violations[:5]) if violations else f"{checked} ELF files")
 
 
 def dependency_closure(folder: Path, executable: Path, report: Report) -> None:

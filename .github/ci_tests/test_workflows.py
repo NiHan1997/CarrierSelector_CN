@@ -202,3 +202,54 @@ class WorkflowPolicyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+class RuntimeActionLinuxTests(unittest.TestCase):
+    def setUp(self):
+        self.action = yaml.safe_load(
+            (ROOT / ".github" / "actions" / "runtime" / "action.yml").read_text(encoding="utf-8"))
+        self.steps = self.action["runs"]["steps"]
+        self.texts = ["\n".join(str(step) for step in [step]) for step in self.steps]
+        self.blob = "\n".join(str(step) for step in self.steps)
+        self.runtime = json.loads((ROOT / ".github" / "runtime.json").read_text(encoding="utf-8"))
+
+    def test_linux_build_is_pinned_and_fed_by_verified_sources(self):
+        linux = self.runtime["tcltk"]["linux"]
+        self.assertEqual(linux["version"], "9.0.4")
+        self.assertRegex(linux["image"], r"@sha256:[0-9a-f]{64}$")
+        for name in ("tcl", "tk"):
+            self.assertRegex(linux[name]["sha256"], r"^[0-9a-f]{64}$")
+            self.assertTrue(linux[name]["url"].endswith(linux[name]["file"]))
+        download = next(step for step in self.steps
+                        if step.get("name") == "Download and verify Tcl/Tk 9.0.4 sources (Linux)")
+        self.assertIn("sha256sum", str(download))
+        build = next(step for step in self.steps
+                     if step.get("name") == "Build Xft Tcl/Tk 9.0.4 in the pinned container (Linux)")
+        self.assertIn("tools/build_tcltk904_linux.sh", str(build))
+        self.assertIn('data["tcltk"]["linux"]["image"]', str(build))
+        self.assertIn("hashFiles('.github/runtime.json', 'tools/build_tcltk904_linux.sh')",
+                      self.blob)
+
+    def test_linux_replaces_libraries_only_after_the_negative_control(self):
+        install = next(step for step in self.steps
+                       if step.get("name") == "Install the Xft Tcl/Tk libraries into the pinned runtime (Linux)")
+        text = install["run"]
+        negative = text.index("--expect x11")
+        first_copy = text.index("libtcl9.0.so \"$LIBDIR/libtcl9.0.so\"")
+        second_copy = text.index("libtcl9tk9.0.so \"$LIBDIR/libtcl9tk9.0.so\"")
+        positive = text.index("--expect xft")
+        self.assertLess(negative, first_copy)
+        self.assertLess(first_copy, second_copy)
+        self.assertLess(second_copy, positive)
+        self.assertIn("GITHUB_ENV", text)
+        self.assertIn("TCL_LIBRARY", text)
+        self.assertIn("TK_LIBRARY", text)
+        verify = next(step for step in self.steps
+                      if step.get("name") == "Verify the Xft Tcl/Tk 9.0.4 build (Linux)")
+        self.assertIn("verify_tcltk904_linux.py", verify["run"])
+
+    def test_linux_font_smoke_is_hard_failure(self):
+        self.assertIn("verify_tk_fonts.py", self.blob)
+        self.assertNotIn("continue-on-error", self.blob)
+        self.assertNotIn("|| true", self.blob.split("verify_tk_fonts.py", 1)[1][:200])

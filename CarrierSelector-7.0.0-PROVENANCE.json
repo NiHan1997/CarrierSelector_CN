@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "e4cd81b92fb9bc2299c51b4b58564ea70ecbef4cc6c1866512c41cb229d1bb76"
+      "release_sha256": "7ca71911c4550478cd7ae43ccfd9a4075505f83c97ad45913f76bf3a67071a25"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
@@ -140,6 +140,10 @@
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"
+    },
+    "tools/build_tcltk904_linux.sh": {
+      "rc5_sha256": null,
+      "release_sha256": "66fbb6db0edc37ea7b64f381a772ff87a6583ab5257c523f74ca9c97d19dfafc"
     }
   },
   "self_hash": null,

@@ -3348,6 +3348,27 @@ def _scroll_self_test():
     root.destroy();return 0
 
 
+def _font_report():
+    """Report the real font system of this process (used by acceptance)."""
+    from tkinter import font as tkfont
+    root=tk.Tk();root.withdraw()
+    try:
+        sample='Очень длинное сообщение о проверке пакета '*30
+        default=tkfont.nametofont('TkDefaultFont',root=root)
+        requested=tkfont.Font(root=root,family=default.actual('family'),size=11,weight='bold')
+        measure=lambda text:sum(default.measure(text[i:i+64]) for i in range(0,len(text),64))
+        libraries=sorted({line.split()[-1] for line in open('/proc/self/maps',encoding='utf-8',errors='replace') if 'libtcl' in line}) if sys.platform=='linux' else []
+        print('FONT_REPORT',json.dumps({'patchlevel':str(root.tk.call('info','patchlevel')),
+            'fontsystem':str(root.tk.eval('::tk::pkgconfig get fontsystem')),
+            'default_family':str(default.actual('family')),
+            'families':sorted(str(x) for x in root.tk.call('font','families'))[:20],
+            'requested':{key:requested.actual(key) for key in ('family','size','weight')},
+            'measure':measure(sample),'measure_chars':len(sample),'libraries':libraries},ensure_ascii=False,sort_keys=True))
+    finally:
+        root.destroy()
+    return 0
+
+
 def _capture_ui(directory,no_device=False):
     import subprocess
     from pathlib import Path
@@ -3414,7 +3435,8 @@ def _capture_ui(directory,no_device=False):
 
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--self-test',action='store_true');parser.add_argument('--profile-ui',action='store_true');parser.add_argument('--no-device',action='store_true');parser.add_argument('--no-device-window',action='store_true');parser.add_argument('--capture-ui',metavar='DIR');parser.add_argument('--scroll-test',action='store_true');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--self-test',action='store_true');parser.add_argument('--profile-ui',action='store_true');parser.add_argument('--no-device',action='store_true');parser.add_argument('--no-device-window',action='store_true');parser.add_argument('--capture-ui',metavar='DIR');parser.add_argument('--scroll-test',action='store_true');parser.add_argument('--font-report',action='store_true');args=parser.parse_args()
+    if args.font_report:return _font_report()
     if args.scroll_test:return _scroll_self_test()
     if args.capture_ui:return _capture_ui(args.capture_ui,args.no_device)
     if args.profile_ui:return _profile_ui(args.no_device)

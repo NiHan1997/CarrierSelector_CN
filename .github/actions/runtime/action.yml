@@ -97,6 +97,101 @@ runs:
         "$PY" .github/scripts/verify_runtime.py
         echo "python=$PY" >> "$GITHUB_OUTPUT"
 
+    - name: Restore the pinned Tcl/Tk 9.0.4 sources (Linux)
+      id: cache-tcltk-linux-src
+      if: runner.os == 'Linux'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk904-src
+        key: tcltk904-src-linux-${{ runner.arch }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Download and verify Tcl/Tk 9.0.4 sources (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/tcltk904-src
+        for name in tcl tk; do
+          read -r FILE URL SHA < <(python3 - "$name" <<'PY'
+        import json, sys
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["tcltk"]["linux"][sys.argv[1]]
+        print(entry["file"], entry["url"], entry["sha256"])
+        PY
+          )
+          if [ ! -f ".runtime/tcltk904-src/$FILE" ]; then
+            curl -fL --retry 3 --retry-delay 5 -o ".runtime/tcltk904-src/$FILE" "$URL"
+          fi
+          ACTUAL=$(sha256sum ".runtime/tcltk904-src/$FILE" | awk '{print $1}')
+          if [ "$ACTUAL" != "$SHA" ]; then
+            echo "$FILE checksum mismatch: $ACTUAL != $SHA" >&2
+            exit 1
+          fi
+        done
+
+    - name: Restore the built Xft Tcl/Tk 9.0.4 (Linux)
+      id: cache-tcltk-linux-build
+      if: runner.os == 'Linux'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk904
+        key: tcltk904-xft-linux-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk904_linux.sh') }}
+
+    - name: Build Xft Tcl/Tk 9.0.4 in the pinned container (Linux)
+      if: runner.os == 'Linux' && steps.cache-tcltk-linux-build.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        IMAGE=$(python3 - <<'PY'
+        import json
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        print(data["tcltk"]["linux"]["image"])
+        PY
+        )
+        rm -rf .runtime/tcltk904
+        mkdir -p .runtime/tcltk904
+        docker run --rm \
+          -e CS_TCLTK_SRC_DIR=/src \
+          -e CS_TCLTK_OUT=/out \
+          -e CS_TCLTK_JOBS="$(nproc)" \
+          -v "$PWD/.runtime/tcltk904-src:/src:ro" \
+          -v "$PWD/.runtime/tcltk904:/out" \
+          -v "$PWD/tools/build_tcltk904_linux.sh:/build.sh:ro" \
+          "$IMAGE" \
+          bash -c 'yum install -y -q libXft-devel libX11-devel libXext-devel libXrender-devel fontconfig-devel zip >/tmp/yum.log 2>&1 && bash /build.sh'
+
+    - name: Verify the Xft Tcl/Tk 9.0.4 build (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 .github/scripts/verify_tcltk904_linux.py --prefix .runtime/tcltk904
+
+    - name: Install the Xft Tcl/Tk libraries into the pinned runtime (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        LIBDIR="$GITHUB_WORKSPACE/.runtime/python/lib"
+        test -f "$LIBDIR/libtcl9.0.so"
+        test -f "$LIBDIR/libtcl9tk9.0.so"
+        if ! command -v xvfb-run >/dev/null 2>&1 || ! fc-list 2>/dev/null | grep -qi dejavu; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb fonts-dejavu-core
+        fi
+        export TCL_LIBRARY="$LIBDIR/tcl9.0"
+        export TK_LIBRARY="$LIBDIR/tk9.0"
+        PY="$GITHUB_WORKSPACE/.runtime/python/bin/python3.14"
+        # Negative control: the stock python-build-standalone libraries must
+        # still report the x11 font system. If they do not, the runtime changed
+        # and this integration has to be re-reviewed before release.
+        xvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect x11
+        cp .runtime/tcltk904/lib/libtcl9.0.so "$LIBDIR/libtcl9.0.so"
+        cp .runtime/tcltk904/lib/libtcl9tk9.0.so "$LIBDIR/libtcl9tk9.0.so"
+        xvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect xft
+        echo "TCL_LIBRARY=$TCL_LIBRARY" >> "$GITHUB_ENV"
+        echo "TK_LIBRARY=$TK_LIBRARY" >> "$GITHUB_ENV"
+
     - name: Restore the pinned Tcl/Tk source archives (macOS)
       id: cache-tcltk-src
       if: runner.os == 'macOS' && inputs.build-tcltk == 'true'

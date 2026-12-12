@@ -183,6 +183,23 @@ class AcceptanceFailFastTests(unittest.TestCase):
             self.assertFalse((work / "zip").exists(), "extraction ran after a checksum failure")
 
 
+class LinuxRuntimeAcceptanceTests(unittest.TestCase):
+    def test_linux_acceptance_inspects_the_packaged_font_system(self):
+        text = (SCRIPTS / "accept_artifact.py").read_text(encoding="utf-8")
+        for marker in ("--font-report", "glibc_baseline(folder, report)",
+                       "linux_tk_fonts(folder, executable, report)",
+                       "GLIBC baseline 2.17", "packaged Tcl libraries loaded from the bundle"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
+
+    def test_runtime_action_carries_the_linux_xft_rebuild(self):
+        text = (ROOT / ".github" / "actions" / "runtime" / "action.yml").read_text(encoding="utf-8")
+        for marker in ("build_tcltk904_linux.sh", "verify_tcltk904_linux.py",
+                       "verify_tk_fonts.py --expect x11", "verify_tk_fonts.py --expect xft"):
+            with self.subTest(marker=marker):
+                self.assertIn(marker, text)
+
+
 class SkipPolicyTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
