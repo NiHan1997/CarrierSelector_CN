@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "77bd5392e853499c80e39c68d9aa3141226b32e5d05d342acc4b75c5faf2901b"
+      "release_sha256": "070b856b264cef92e27ff46ead8ead043c8cb6f7fab785bb15866b6dccbb3367"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
@@ -53,7 +53,7 @@
     },
     "test_gui_polish.py": {
       "rc5_sha256": "ea8cea60a117349acac31ad7a8322b2aed7bbb7fefb7d038d2b6554d5810f758",
-      "release_sha256": "da4f734ab7a367e361dfa28c1e1ae5b70f3853a22848c457065d4c2f0020820f"
+      "release_sha256": "0c2bd90947eba491288ae6dd65097ec2dceec31f7ddd078f63ec627cb8321d37"
     },
     "test_gui_window.py": {
       "rc5_sha256": "108ab5de0ef8328d42d0e1eade3c0ced253ebd554d51a70b5c6fe034d3981379",
@@ -136,7 +136,7 @@
       "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
     },
     "test_gui_adaptive_layout.py": {
-      "release_sha256": "70068b271b4babc77cd7bbd4924127d4fa66a9b5cff27561d1106d9082fea853"
+      "release_sha256": "e713628b2d2710b9109c74867943710cd801604cefe9ef43b5c533b67222c298"
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"

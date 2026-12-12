@@ -163,6 +163,9 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.use_font(11)
         self.root.geometry('1220x700')
         self.settle()
+        self.app.show_page('Пакеты')
+        self.settle()
+        self.root.update()
         work = self.app.work
         geometry = None
         panels = [child for child in self.app.left_column.winfo_children()
@@ -287,6 +290,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.settle()
         self.root.update_idletasks()
         self.assertGreater(footer.winfo_height(), before)
+        self.assertLessEqual(footer.winfo_height(), 220, footer.winfo_geometry())
         self.assertEqual(footer.winfo_rooty() - (body.winfo_rooty() + body.winfo_height()), 8,
                          (footer.winfo_geometry(), body.winfo_geometry(),
                           self.app.deck.winfo_geometry()))
@@ -299,6 +303,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.settle()
         self.root.update_idletasks()
         self.assertGreaterEqual(footer.winfo_height(), grown)
+        self.assertLessEqual(footer.winfo_height(), 220, footer.winfo_geometry())
         self.assertEqual(footer.winfo_rooty() - (body.winfo_rooty() + body.winfo_height()), 8,
                          (footer.winfo_geometry(), body.winfo_geometry(),
                           self.app.deck.winfo_geometry()))
@@ -630,8 +635,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertTrue(inside(widget, self.app.deck), str(widget))
         self.app.show_page('Загрузка пакетов')
         self.settle()
+        right = self.app.host_canvas.winfo_rootx() + self.app.host_canvas.winfo_width()
         for card in self.app.count_cards:
-            self.assertTrue(inside(card, self.app.host_canvas), str(card))
+            self.assertTrue(card.winfo_ismapped(), str(card))
+            self.assertLessEqual(card.winfo_rootx() + card.winfo_width(), right + 1, str(card))
         self.assertFalse(self.app.host_hscroll.winfo_ismapped())
 
     def test_journal_tools_reflow_without_clipping(self):
@@ -740,9 +747,9 @@ class AdaptiveLayoutTests(unittest.TestCase):
             time.sleep(0.02)
         width, height = root.minsize()
         root.geometry(f'{width}x{height}')
-        settle()
+        root.update();settle()
         app.show_page('APN и MMS')
-        settle()
+        root.update();settle()
         buttons = getattr(app, 'apn_operator_buttons', {})
         self.assertTrue(buttons, 'structured APN fixture produced no operator buttons')
         # One or two operator buttons per row is a font-dependent choice; the

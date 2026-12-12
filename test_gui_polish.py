@@ -539,9 +539,8 @@ class CacheInventoryTests(unittest.TestCase):
                 self.assertTrue(any(name.startswith('CS.') and name.endswith('downarrow') for _,name in hits))
             x=next(x for x,name in hits if name.endswith('downarrow'))
             if self._is_aqua(root):
-                # Aqua may post a native menu instead of mapping a Tk listbox.
-                # Verify dispatch through the actual Tk class handler, without
-                # opening a blocking native menu in an unattended test.
+                # Aqua posts a native menu; verify dispatch through the Tk
+                # class handler without opening a blocking native menu.
                 root.tk.call('rename','ttk::combobox::Post','ttk::combobox::CSOriginalPost')
                 try:
                     root.tk.eval('proc ttk::combobox::Post {cb} {set ::cs_posted $cb}')
@@ -551,9 +550,17 @@ class CacheInventoryTests(unittest.TestCase):
                 finally:
                     root.tk.call('rename','ttk::combobox::Post','');root.tk.call('rename','ttk::combobox::CSOriginalPost','ttk::combobox::Post')
                 continue
+            root.deiconify();root.update()
+            combo.focus_force();root.update()
             combo.event_generate('<ButtonPress-1>',x=x,y=combo.winfo_height()//2)
             combo.event_generate('<ButtonRelease-1>',x=x,y=combo.winfo_height()//2)
-            root.update();pop=root.tk.call('ttk::combobox::PopdownWindow',str(combo));self.assertTrue(int(root.tk.call('winfo','ismapped',pop)));root.tk.call('ttk::combobox::Unpost',str(combo));root.update()
+            pop=''
+            for _ in range(20):
+                root.update();time.sleep(0.01)
+                pop=root.tk.call('ttk::combobox::PopdownWindow',str(combo))
+                if int(root.tk.call('winfo','ismapped',pop)):break
+            self.assertTrue(int(root.tk.call('winfo','ismapped',pop)),str(pop))
+            root.tk.call('ttk::combobox::Unpost',str(combo));root.update()
 
     @staticmethod
     def _is_aqua(root):
@@ -1270,9 +1277,9 @@ class JournalFollowTests(unittest.TestCase):
 
     def wheel_up(self,widget):
         if widget.tk.call('tk','windowingsystem')=='x11':
-            widget.event_generate('<Button-4>')
+            widget.event_generate('<Button-4>',x=10,y=10,when='tail')
         else:
-            widget.event_generate('<MouseWheel>',delta=120)
+            widget.event_generate('<MouseWheel>',delta=120,when='tail')
 
     def test_paused_anchor_does_not_drift_when_entries_arrive(self):
         self.add(0,300);self.pause_middle(self.app.live_log)

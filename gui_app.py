@@ -58,7 +58,7 @@ class RoundedPanel(tk.Frame):
         self._bg_photo=None; self._bg_item=None; self._bg_key=None; self._bg_cache={}
         self._draw_pending=False; self._draw_after=None
         self.canvas=tk.Canvas(self, bg=self._outer, highlightthickness=0,
-                              borderwidth=0, takefocus=0)
+                              borderwidth=0, takefocus=0, width=1, height=1)
         # place() coordinates are relative to Frame's content area (inside
         # padx/pady).  Negative offsets make the canvas cover the outer frame.
         self.canvas.place(x=-padding, y=-padding, width=1, height=1)
@@ -252,14 +252,14 @@ class Window:
             names=[str(n) for n in self.root.tk.call('font','names')]
             base_font=tkfont.nametofont('TkDefaultFont',root=self.root).actual()
             family=base_font['family']; size=self.font_size.get()+1
-            # Configure through Tcl: Tk 9.0.4 ignores Font.configure on a
-            # wrapper for an already existing named font.
-            if 'CSHeadingFont' not in names:
-                self.root.tk.call('font','create','CSHeadingFont',
-                                  '-family',family,'-size',size,'-weight','bold')
-            else:
-                self.root.tk.call('font','configure','CSHeadingFont',
-                                  '-family',family,'-size',size,'-weight','bold')
+            # Recreate the named font with its options: Tk 9.0.4 does not
+            # reliably apply Font.configure to an existing Tcl font.
+            try:
+                self.root.tk.call('font','delete','CSHeadingFont')
+            except tk.TclError:
+                pass
+            self.root.tk.call('font','create','CSHeadingFont',
+                              '-family',family,'-size',size,'-weight','bold')
             self._heading_font_owner=tkfont.nametofont('CSHeadingFont',root=self.root)
         except Exception:
             pass
@@ -778,7 +778,9 @@ class Window:
         except tk.TclError:pass
     def _fit_status_text(self,*_args):
         label=self.status_label
-        width=label.winfo_width()-8
+        # Use the fixed status body allocation; the label itself may have
+        # been widened by the previous long text.
+        width=self.status_body.winfo_width()-8
         if width<=0:return
         font=nametofont('TkDefaultFont',root=self.root)
         remaining=' '.join(self.status.get().split())
@@ -826,7 +828,7 @@ class Window:
         top=self.status_bar=self.panel(main,padding=10);top.pack(fill='x',pady=(0,8))
         top.pack_propagate(False)
         self.status_refresh=self.btn(top,'Обновить устройство',self.refresh,guard=True);self.status_refresh.pack(side='right')
-        status_body=ttk.Frame(top,style='Flat.Panel.TFrame');status_body.pack(side='left',fill='both',expand=True,padx=(0,8))
+        status_body=ttk.Frame(top,style='Flat.Panel.TFrame');status_body.pack(side='left',fill='both',expand=True,padx=(0,8));self.status_body=status_body
         self.status_label=ttk.Label(status_body,text=self.status.get(),style='Muted.TLabel',font='TkDefaultFont',width=1,justify='left');self.status_label.pack(fill='x',expand=True)
         self.status_label.bind('<Configure>',self._fit_status_text,add='+')
         self._status_trace=self.status.trace_add('write',self._schedule_status_fit)
@@ -1516,9 +1518,13 @@ class Window:
         self.progress_slot=ttk.Frame(row,style='Flat.Panel.TFrame',width=1,height=28);self.progress_slot.grid(row=0,column=1,sticky='e',padx=(8,0));self.progress_slot.grid_propagate(False)
         self.progress=ttk.Progressbar(self.progress_slot,mode='determinate',length=144)
         self.progress_display=tk.StringVar(master=self.root,value=str(self.progress_text.get()))
-        progress_label=ttk.Label(row,textvariable=self.progress_display,justify='left')
+        linespace=nametofont('TkDefaultFont',root=self.root).metrics('linespace')
+        self.progress_holder=ttk.Frame(row,style='Flat.Panel.TFrame',width=120,height=linespace+6)
+        self.progress_holder.grid_propagate(False)
+        self.progress_holder.pack_propagate(False)
+        progress_label=ttk.Label(self.progress_holder,textvariable=self.progress_display,justify='left')
         self.progress_label=progress_label
-        progress_label.grid(row=0,column=0,sticky='w')
+        progress_label.pack(fill='both',expand=True)
         def fit_progress(event=None):
             try:
                 width=row.winfo_width()
@@ -1545,17 +1551,17 @@ class Window:
                     place(self.download_button,row=0,column=0,columnspan=4,sticky='e',padx=0,pady=0)
                     place(self.progress_slot,row=1,column=0,columnspan=1,sticky='w',padx=0,pady=(6,0))
                     place(self.cancel_button,row=1,column=1,columnspan=3,sticky='e',padx=(8,0),pady=(6,0))
-                    place(progress_label,row=2,column=0,columnspan=4,sticky='ew',padx=0,pady=(4,0))
+                    place(self.progress_holder,row=2,column=0,columnspan=4,sticky='ew',padx=0,pady=(4,0))
                     set_wrap(max(120,width-8))
                 else:
                     place(self.download_button,row=0,column=3,columnspan=1,sticky='e',padx=0,pady=0)
                     place(self.cancel_button,row=0,column=2,columnspan=1,sticky='e',padx=(6,0),pady=0)
                     place(self.progress_slot,row=0,column=1,columnspan=1,sticky='e',padx=(8,0),pady=0)
                     if text+controls>width:
-                        place(progress_label,row=1,column=0,columnspan=4,sticky='ew',padx=0,pady=(6,0))
+                        place(self.progress_holder,row=1,column=0,columnspan=4,sticky='ew',padx=0,pady=(6,0))
                         set_wrap(max(120,width-8))
                     else:
-                        place(progress_label,row=0,column=0,columnspan=1,sticky='w',padx=0,pady=0)
+                        place(self.progress_holder,row=0,column=0,columnspan=1,sticky='ew',padx=0,pady=0)
                         set_wrap(max(120,width-controls-4))
                 # A long status must never grow the pinned panel without a
                 # bound on Tk 9.0.4. Show at most two wrapped lines here; the
@@ -1581,6 +1587,9 @@ class Window:
                         remaining=remaining[end:].lstrip()
                     shown='\n'.join(lines)
                     if str(self.progress_display.get())!=shown:self.progress_display.set(shown)
+                    wanted=max(1,len(lines))*font.metrics('linespace')+6
+                    if int(self.progress_holder.cget('height'))!=wanted:
+                        self.progress_holder.configure(height=wanted)
             except tk.TclError:
                 pass
         self._fit_progress=fit_progress
@@ -1902,9 +1911,12 @@ class Window:
         ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel').pack(anchor='w',pady=(18,4))
         from tkinter import font as tkfont
         family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
-        if 'CSPreviewFont' not in [str(name) for name in self.root.tk.call('font','names')]:
-            self.root.tk.call('font','create','CSPreviewFont',
-                              '-family',family,'-size',size)
+        try:
+            self.root.tk.call('font','delete','CSPreviewFont')
+        except tk.TclError:
+            pass
+        self.root.tk.call('font','create','CSPreviewFont',
+                          '-family',family,'-size',size)
         self._preview_font_owner=tkfont.nametofont('CSPreviewFont',root=self.root)
         self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты',font='CSPreviewFont');self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
         self.font_preview.pack(anchor='w',pady=(0,8))
@@ -1916,8 +1928,11 @@ class Window:
         except (ValueError,tk.TclError):return
         if 8<=n<=self.max_font:
             family=nametofont('TkDefaultFont',root=self.root).actual('family')
-            self.root.tk.call('font','configure','CSPreviewFont',
-                              '-family',family,'-size',n)
+            try:
+                self.root.tk.call('font','configure','CSPreviewFont',
+                                  '-family',family,'-size',n)
+            except tk.TclError:
+                pass
 
     def build_about(self):
         p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True)
