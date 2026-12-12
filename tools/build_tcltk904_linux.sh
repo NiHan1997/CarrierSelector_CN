@@ -89,13 +89,25 @@ cp -R "$PREFIX/." "$OUT/"
 
 tcl_sha="$(sha256sum "$OUT/lib/libtcl9.0.so" | awk '{print $1}')"
 tk_sha="$(sha256sum "$OUT/lib/libtcl9tk9.0.so" | awk '{print $1}')"
-TCL_SCRIPTS="$OUT/lib/tcl9.0"
-[ -d "$TCL_SCRIPTS" ] || TCL_SCRIPTS="$OUT/lib/tcl9/9.0"
-test -f "$TCL_SCRIPTS/init.tcl" || { echo "missing Tcl script library" >&2; exit 1; }
 test -f "$OUT/lib/tk9.0/tk.tcl" || { echo "missing Tk script library" >&2; exit 1; }
-tcl_init_rel="${TCL_SCRIPTS#"$OUT/"}/init.tcl"
-tcl_init_sha="$(sha256sum "$TCL_SCRIPTS/init.tcl" | awk '{print $1}')"
+# Tcl 9.0.4 may install its script library on disk or keep it in the
+# embedded zipfs image; both are self-contained. Record it only when present.
+tcl_init_rel=""
+tcl_init_sha=""
+for candidate in "$OUT/lib/tcl9.0" "$OUT/lib/tcl9/9.0" "$OUT/lib/tcl9"; do
+    if [ -f "$candidate/init.tcl" ]; then
+        tcl_init_rel="${candidate#"$OUT/"}/init.tcl"
+        tcl_init_sha="$(sha256sum "$candidate/init.tcl" | awk '{print $1}')"
+        break
+    fi
+done
+[ -n "$tcl_init_rel" ] || echo "Tcl script library is embedded in libtcl9.0.so (zipfs)"
 tk_tcl_sha="$(sha256sum "$OUT/lib/tk9.0/tk.tcl" | awk '{print $1}')"
+if [ -n "$tcl_init_rel" ]; then
+    scripts_json="$(printf '    "%s": "%s",\n    "%s": "%s"' "$tcl_init_rel" "$tcl_init_sha" "lib/tk9.0/tk.tcl" "$tk_tcl_sha")"
+else
+    scripts_json="$(printf '    "%s": "%s"' "lib/tk9.0/tk.tcl" "$tk_tcl_sha")"
+fi
 cat > "$OUT/manifest.json" <<JSON
 {
   "name": "Tcl/Tk 9.0.4 Linux Xft build",
@@ -112,8 +124,7 @@ cat > "$OUT/manifest.json" <<JSON
     "lib/libtcl9tk9.0.so": "$tk_sha"
   },
   "scripts": {
-    "$tcl_init_rel": "$tcl_init_sha",
-    "lib/tk9.0/tk.tcl": "$tk_tcl_sha"
+    $scripts_json
   }
 }
 JSON

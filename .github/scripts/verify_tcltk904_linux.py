@@ -66,10 +66,10 @@ def main(argv: list[str]) -> int:
         for library in libraries:
             output = subprocess.run(["nm", "-D", "--defined-only", str(library)],
                                     capture_output=True, text=True, check=True).stdout
-            defined.update(row.split()[-1] for row in output.splitlines() if row.split())
+            defined.update(row.split()[-1].split("@")[0] for row in output.splitlines() if row.split())
         undefined = subprocess.run(["nm", "-D", "--undefined-only", str(extension)],
                                    capture_output=True, text=True, check=True).stdout
-        missing = sorted({row.split()[-1] for row in undefined.splitlines() if row.split()}
+        missing = sorted({row.split()[-1].split("@")[0] for row in undefined.splitlines() if row.split()}
                          - defined)
         missing = [symbol for symbol in missing if symbol.startswith(("Tcl_", "Tk_", "_Tcl", "_Tk"))]
         if missing:

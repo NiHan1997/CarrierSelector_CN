@@ -192,6 +192,53 @@ class LinuxRuntimeAcceptanceTests(unittest.TestCase):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
 
+    def _fake_elf(self, folder: Path) -> Path:
+        binary = folder / "libfake.so"
+        binary.write_bytes(b"\x7fELF" + b"\x00" * 60)
+        return binary
+
+    def test_glibc_baseline_rejects_a_failed_inspection(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self._fake_elf(folder)
+            report = accept_artifact.Report("Linux-x64")
+            original = accept_artifact.subprocess.run
+            accept_artifact.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(
+                a[0], 1, "", "objdump: cannot read")
+            try:
+                accept_artifact.glibc_baseline(folder, report)
+            finally:
+                accept_artifact.subprocess.run = original
+            self.assertTrue(report.failed)
+
+    def test_glibc_baseline_rejects_symbols_above_the_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self._fake_elf(folder)
+            report = accept_artifact.Report("Linux-x64")
+            original = accept_artifact.subprocess.run
+            accept_artifact.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(
+                a[0], 0, "GLIBC_2.17\nGLIBC_2.28\n", "")
+            try:
+                accept_artifact.glibc_baseline(folder, report)
+            finally:
+                accept_artifact.subprocess.run = original
+            self.assertTrue(report.failed)
+
+    def test_glibc_baseline_accepts_symbols_within_the_baseline(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self._fake_elf(folder)
+            report = accept_artifact.Report("Linux-x64")
+            original = accept_artifact.subprocess.run
+            accept_artifact.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(
+                a[0], 0, "GLIBC_2.2.5\nGLIBC_2.14\n", "")
+            try:
+                accept_artifact.glibc_baseline(folder, report)
+            finally:
+                accept_artifact.subprocess.run = original
+            self.assertFalse(report.failed)
+
     def test_runtime_action_carries_the_linux_xft_rebuild(self):
         text = (ROOT / ".github" / "actions" / "runtime" / "action.yml").read_text(encoding="utf-8")
         for marker in ("build_tcltk904_linux.sh", "verify_tcltk904_linux.py",

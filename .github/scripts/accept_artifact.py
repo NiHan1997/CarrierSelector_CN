@@ -407,6 +407,9 @@ def glibc_baseline(folder: Path, report: Report) -> None:
             continue
         checked += 1
         result = subprocess.run(["objdump", "-T", str(binary)], capture_output=True, text=True)
+        if result.returncode != 0:
+            violations.append(f"{binary.name}: objdump failed ({result.stderr.strip()[-120:]})")
+            continue
         versions = [tuple(int(part) for part in match.split("."))
                     for match in re.findall(r"GLIBC_([0-9.]+)", result.stdout)]
         if not versions:
