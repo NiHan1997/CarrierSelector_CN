@@ -43,20 +43,31 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.addCleanup(lambda: self.assertEqual(self.errors, []))
 
     def settle(self):
-        # The application keeps self-rescheduling timers (activity animation,
-        # worker drain). On a slow X server an unbounded update() can keep
-        # dispatching newly due callbacks without returning, so drain a
-        # bounded number of ready events instead.
-        for _ in range(400):
-            if not self.root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
-                break
-        for _ in range(25):
-            if not self.root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT):
-                break
-        time.sleep(0.02)
-        for _ in range(100):
-            if not self.root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
-                break
+        # Drain window and idle events until the view geometry and page
+        # scroll are stable; a timeout reports the values that did not
+        # converge instead of asserting on a half-applied layout.
+        deadline=time.monotonic()+5.0
+        last=None
+        stable=0
+        while time.monotonic()<deadline:
+            for _ in range(200):
+                if not self.root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
+                    break
+            for _ in range(50):
+                if not self.root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT):
+                    break
+            time.sleep(0.01)
+            canvas=getattr(self.app,'host_canvas',None)
+            host=getattr(self.app,'page_host',None)
+            if canvas is None or host is None:return
+            region=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion') or '0 0 0 0')))
+            signature=(canvas.winfo_width(),host.winfo_reqwidth(),region,
+                       canvas.xview(),self.app.host_hscroll.winfo_ismapped())
+            if signature==last:stable+=1
+            else:stable=0
+            last=signature
+            if stable>=2:return
+        self.fail(f'settle did not converge: {last}')
 
     def _descendants(self, widget):
         for child in widget.winfo_children():
@@ -669,6 +680,19 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.app.show_page(page)
             self.settle()
             self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+        self.app.font_size.set(18)
+        self.app.configure_style()
+        self.settle()
+        width,height=self.root.minsize()
+        self.root.geometry(f'{width}x{height}')
+        self.settle()
+        self.app.show_page('Настройки')
+        self.settle()
+        self.assertFalse(self.app.host_hscroll.winfo_ismapped(), 'Настройки 18 pt')
+        for widget in self._descendants(self.app.pages['Настройки']):
+            if widget.winfo_ismapped():
+                self.assertTrue(inside(widget, self.app.host_canvas),
+                                (str(widget), widget.winfo_class()))
             self.assertLessEqual(self.app.page_host.winfo_reqwidth(),
                                  self.app.host_canvas.winfo_width() + 1, page)
 
@@ -918,6 +942,19 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.app.show_page(page)
             self.settle()
             self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+        self.app.font_size.set(18)
+        self.app.configure_style()
+        self.settle()
+        width,height=self.root.minsize()
+        self.root.geometry(f'{width}x{height}')
+        self.settle()
+        self.app.show_page('Настройки')
+        self.settle()
+        self.assertFalse(self.app.host_hscroll.winfo_ismapped(), 'Настройки 18 pt')
+        for widget in self._descendants(self.app.pages['Настройки']):
+            if widget.winfo_ismapped():
+                self.assertTrue(inside(widget, self.app.host_canvas),
+                                (str(widget), widget.winfo_class()))
 
 
 if __name__ == '__main__':

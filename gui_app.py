@@ -996,6 +996,8 @@ class Window:
             region=(0,0,width,height)
             if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
                 canvas.configure(scrollregion=region)
+            first,last=canvas.xview()
+            self._page_hscrollbar(first,last)
         except tk.TclError:
             pass
 
@@ -2035,9 +2037,12 @@ class Window:
             try:n=int(self.font_size.get())
             except (ValueError,tk.TclError):n=11
             self.font_size.set(max(8,min(self.max_font,n+delta)))
-        self.btn(font_row,'−',lambda:step(-1),guard=True).pack(side='left',padx=(0,5))
-        self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4);self.font_spin.pack(side='left')
-        self.btn(font_row,'+',lambda:step(1),guard=True).pack(side='left',padx=5)
+        minus=self.btn(font_row,'−',lambda:step(-1),guard=True)
+        minus.configure(width=2);minus.pack(side='left',padx=(0,5))
+        plus=self.btn(font_row,'+',lambda:step(1),guard=True)
+        plus.configure(width=2);plus.pack(side='left',padx=5)
+        self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4)
+        self.font_spin.pack(side='left',before=plus)
         ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel').pack(anchor='w',pady=(18,4))
         from tkinter import font as tkfont
         family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
