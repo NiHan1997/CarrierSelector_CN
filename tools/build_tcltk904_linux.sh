@@ -87,37 +87,32 @@ mkdir -p "$OUT"
 find "$OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 cp -R "$PREFIX/." "$OUT/"
 
-python3 - "$OUT" "$TCL_URL" "$TK_URL" "$TCL_SHA256" "$TK_SHA256" "$PREFIX" <<'PY'
-import hashlib, json, sys
-from pathlib import Path
-out, tcl_url, tk_url, tcl_sha, tk_sha, prefix = sys.argv[1:]
-root = Path(out)
-
-def digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-manifest = {
-    "name": "Tcl/Tk 9.0.4 Linux Xft build",
-    "prefix": prefix,
-    "tcl": {"url": tcl_url, "sha256": tcl_sha, "version": "9.0.4"},
-    "tk": {"url": tk_url, "sha256": tk_sha, "version": "9.0.4"},
-    "configure": {
-        "tcl": ["--enable-shared", "--disable-symbols"],
-        "tk": ["--enable-shared", "--disable-symbols", "--enable-xft"],
-    },
-    "glibc_baseline": "2.17",
-    "libraries": {
-        "lib/libtcl9.0.so": digest(root / "lib" / "libtcl9.0.so"),
-        "lib/libtcl9tk9.0.so": digest(root / "lib" / "libtcl9tk9.0.so"),
-    },
-    "scripts": {
-        "lib/tcl9.0/init.tcl": digest(root / "lib" / "tcl9.0" / "init.tcl"),
-        "lib/tk9.0/tk.tcl": digest(root / "lib" / "tk9.0" / "tk.tcl"),
-    },
+tcl_sha="$(sha256sum "$OUT/lib/libtcl9.0.so" | awk '{print $1}')"
+tk_sha="$(sha256sum "$OUT/lib/libtcl9tk9.0.so" | awk '{print $1}')"
+tcl_init_sha="$(sha256sum "$OUT/lib/tcl9.0/init.tcl" | awk '{print $1}')"
+tk_tcl_sha="$(sha256sum "$OUT/lib/tk9.0/tk.tcl" | awk '{print $1}')"
+cat > "$OUT/manifest.json" <<JSON
+{
+  "name": "Tcl/Tk 9.0.4 Linux Xft build",
+  "prefix": "$PREFIX",
+  "tcl": {"url": "$TCL_URL", "sha256": "$TCL_SHA256", "version": "9.0.4"},
+  "tk": {"url": "$TK_URL", "sha256": "$TK_SHA256", "version": "9.0.4"},
+  "configure": {
+    "tcl": ["--enable-shared", "--disable-symbols"],
+    "tk": ["--enable-shared", "--disable-symbols", "--enable-xft"]
+  },
+  "glibc_baseline": "2.17",
+  "libraries": {
+    "lib/libtcl9.0.so": "$tcl_sha",
+    "lib/libtcl9tk9.0.so": "$tk_sha"
+  },
+  "scripts": {
+    "lib/tcl9.0/init.tcl": "$tcl_init_sha",
+    "lib/tk9.0/tk.tcl": "$tk_tcl_sha"
+  }
 }
-(root / "manifest.json").write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-print("manifest written")
-PY
+JSON
+echo "manifest written"
 
 echo "== built $OUT"
 sha256sum "$OUT/lib/libtcl9.0.so" "$OUT/lib/libtcl9tk9.0.so"
