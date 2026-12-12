@@ -89,9 +89,10 @@ cp -R "$PREFIX/." "$OUT/"
 
 tcl_sha="$(sha256sum "$OUT/lib/libtcl9.0.so" | awk '{print $1}')"
 tk_sha="$(sha256sum "$OUT/lib/libtcl9tk9.0.so" | awk '{print $1}')"
-test -f "$OUT/lib/tk9.0/tk.tcl" || { echo "missing Tk script library" >&2; exit 1; }
-# Tcl 9.0.4 may install its script library on disk or keep it in the
-# embedded zipfs image; both are self-contained. Record it only when present.
+echo "--- installed lib tree:"; ls "$OUT/lib"
+# Tcl/Tk 9.0.4 builds with zipfs may keep the script libraries inside the
+# shared objects and install no .tcl files on disk. Hash the files that do
+# exist; the runtime smoke proves the script system either way.
 tcl_init_rel=""
 tcl_init_sha=""
 for candidate in "$OUT/lib/tcl9.0" "$OUT/lib/tcl9/9.0" "$OUT/lib/tcl9"; do
@@ -101,33 +102,38 @@ for candidate in "$OUT/lib/tcl9.0" "$OUT/lib/tcl9/9.0" "$OUT/lib/tcl9"; do
         break
     fi
 done
-[ -n "$tcl_init_rel" ] || echo "Tcl script library is embedded in libtcl9.0.so (zipfs)"
-tk_tcl_sha="$(sha256sum "$OUT/lib/tk9.0/tk.tcl" | awk '{print $1}')"
-if [ -n "$tcl_init_rel" ]; then
-    scripts_json="$(printf '    "%s": "%s",\n    "%s": "%s"' "$tcl_init_rel" "$tcl_init_sha" "lib/tk9.0/tk.tcl" "$tk_tcl_sha")"
+tk_tcl_sha=""
+if [ -f "$OUT/lib/tk9.0/tk.tcl" ]; then
+    tk_tcl_sha="$(sha256sum "$OUT/lib/tk9.0/tk.tcl" | awk '{print $1}')"
 else
-    scripts_json="$(printf '    "%s": "%s"' "lib/tk9.0/tk.tcl" "$tk_tcl_sha")"
+    echo "Tk script library is embedded in libtcl9tk9.0.so (zipfs)"
 fi
-cat > "$OUT/manifest.json" <<JSON
 {
-  "name": "Tcl/Tk 9.0.4 Linux Xft build",
-  "prefix": "$PREFIX",
-  "tcl": {"url": "$TCL_URL", "sha256": "$TCL_SHA256", "version": "9.0.4"},
-  "tk": {"url": "$TK_URL", "sha256": "$TK_SHA256", "version": "9.0.4"},
-  "configure": {
-    "tcl": ["--enable-shared", "--disable-symbols"],
-    "tk": ["--enable-shared", "--disable-symbols", "--enable-xft"]
-  },
-  "glibc_baseline": "2.17",
-  "libraries": {
-    "lib/libtcl9.0.so": "$tcl_sha",
-    "lib/libtcl9tk9.0.so": "$tk_sha"
-  },
-  "scripts": {
-    $scripts_json
-  }
-}
-JSON
+    printf '{\n'
+    printf '  "name": "Tcl/Tk 9.0.4 Linux Xft build",\n'
+    printf '  "prefix": "%s",\n' "$PREFIX"
+    printf '  "tcl": {"url": "%s", "sha256": "%s", "version": "9.0.4"},\n' "$TCL_URL" "$TCL_SHA256"
+    printf '  "tk": {"url": "%s", "sha256": "%s", "version": "9.0.4"},\n' "$TK_URL" "$TK_SHA256"
+    printf '  "configure": {\n'
+    printf '    "tcl": ["--enable-shared", "--disable-symbols"],\n'
+    printf '    "tk": ["--enable-shared", "--disable-symbols", "--enable-xft"]\n'
+    printf '  },\n'
+    printf '  "glibc_baseline": "2.17",\n'
+    printf '  "libraries": {\n'
+    printf '    "lib/libtcl9.0.so": "%s",\n' "$tcl_sha"
+    printf '    "lib/libtcl9tk9.0.so": "%s"\n' "$tk_sha"
+    printf '  },\n'
+    printf '  "scripts": {\n'
+    separator=""
+    if [ -n "$tcl_init_rel" ]; then
+        printf '%s    "%s": "%s"' "$separator" "$tcl_init_rel" "$tcl_init_sha"
+        separator=$',\n'
+    fi
+    if [ -n "$tk_tcl_sha" ]; then
+        printf '%s    "%s": "%s"' "$separator" "lib/tk9.0/tk.tcl" "$tk_tcl_sha"
+    fi
+    printf '\n  }\n}\n'
+} > "$OUT/manifest.json"
 echo "manifest written"
 
 echo "== built $OUT"
