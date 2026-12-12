@@ -118,9 +118,9 @@ class PackageGeometryTests(unittest.TestCase):
             # owner request.
             self.assertEqual(a.style.lookup('Catalog.Treeview.Heading','background'),
                              a.style.lookup('Catalog.Treeview','background'))
-            self.assertEqual(str(a.style.lookup('Catalog.Treeview.Heading','font')),'CSHeadingFont')
-            from tkinter.font import nametofont
-            self.assertEqual(nametofont('CSHeadingFont',root=a.root).actual('weight'),'bold')
+            self.assertEqual(str(a.style.lookup('Catalog.Treeview.Heading','font')),
+                             str(a._heading_font_owner.name))
+            self.assertEqual(a._heading_font_owner.actual('weight'),'bold')
             rules=[rule for rule in getattr(a,'_heading_rules',()) if rule.winfo_ismapped()]
             self.assertTrue(rules)
             rule=rules[0]

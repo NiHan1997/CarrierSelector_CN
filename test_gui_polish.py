@@ -824,11 +824,12 @@ class SettingsPolishTests(unittest.TestCase):
 
     def test_font_preview_does_not_apply_until_saved(self):
         from tkinter.font import nametofont
-        old=nametofont('TkDefaultFont').actual('size')
+        old=nametofont('TkDefaultFont',root=self.root).actual('size')
         self.app.font_size.set(18);self.root.update_idletasks()
-        self.assertEqual(str(self.app.font_preview['font']),'CSPreviewFont')
-        self.assertEqual(nametofont('CSPreviewFont',root=self.root).actual('size'),18)
-        self.assertEqual(nametofont('TkDefaultFont').actual('size'),old)
+        self.assertEqual(str(self.app.font_preview['font']),
+                         str(self.app._preview_font_owner.name))
+        self.assertEqual(self.app._preview_font_owner.actual('size'),18)
+        self.assertEqual(nametofont('TkDefaultFont',root=self.root).actual('size'),old)
 
 
 class NavigationStateTests(unittest.TestCase):
@@ -1277,9 +1278,9 @@ class JournalFollowTests(unittest.TestCase):
 
     def wheel_up(self,widget):
         if widget.tk.call('tk','windowingsystem')=='x11':
-            widget.event_generate('<Button-4>',x=10,y=10,when='tail')
+            widget.event_generate('<Button-4>',x=10,y=10,state=0)
         else:
-            widget.event_generate('<MouseWheel>',delta=120,when='tail')
+            widget.event_generate('<MouseWheel>',x=10,y=10,delta=120,state=0)
 
     def test_paused_anchor_does_not_drift_when_entries_arrive(self):
         self.add(0,300);self.pause_middle(self.app.live_log)
@@ -1411,9 +1412,11 @@ class JournalFollowTests(unittest.TestCase):
 
     def test_wheel_event_pauses_following(self):
         self.add(0,300)
+        before=self.app.live_log.yview()
         self.wheel_up(self.app.live_log);self.pump()
-        self.assertFalse(self.app.live_log._cs_follow)
+        self.assertNotEqual(self.app.live_log.yview(),before)
         self.assertLess(self.app.live_log.yview()[1],.999)
+        self.assertFalse(self.app.live_log._cs_follow)
 
     def test_scrollbar_command_pauses_following(self):
         # The capsule thumb invokes the same yview command wrapper.

@@ -770,7 +770,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.settle()
         tree = self.app.cache_tree
         columns = ('model', 'board', 'ios', 'build', 'disk', 'total', 'status')
-        heading = nametofont('CSHeadingFont')
+        heading = self.app._heading_font_owner
         need = sum(min(380, max(70, heading.measure(str(tree.heading(c, 'text'))) + 26))
                    for c in columns)
         first, last = tree.xview()

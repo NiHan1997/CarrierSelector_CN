@@ -171,12 +171,12 @@ class Window:
         self.busy=False; self.mode=''; self.current_page='Пакеты'; self.view=None
         self.autoload=autoload; self.usb_ids=None; self.usb_probe=False; self.usb_epoch=0; self.next_retry=0.0; self.needs_refresh=False
         self.download_started=0.0; self.operation_label=''; self.pending_confirm=None; self.confirm_frame=None; self.confirm_reply=None; self.records=[]; self.choice_maps={s:{} for s in SLOTS}; self.rowmap={}; self.log=[]
-        self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(value='Не запущена'); self.rounded_panels=[]
+        self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(master=self.root,value='Не запущена'); self.rounded_panels=[]
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
-        self.status=tk.StringVar(value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(value='')
-        self.theme_mode='system'; self.theme=tk.StringVar(value='light'); self.font_size=tk.IntVar(value=11)
+        self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
+        self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light'); self.font_size=tk.IntVar(master=self.root,value=11)
         self._next_theme_probe=0.0; self._theme_probe_epoch=0; self._theme_probe_pending=False
         # Keep the scaled layout inside the available screen work area.  The
         # layout needs roughly 40 px of extra height and 22 px of extra width
@@ -247,26 +247,22 @@ class Window:
         s.map('Active.Nav.TButton',background=[('disabled',p['field'])],foreground=[('disabled',p['muted'])])
         s.map('Primary.TButton',foreground=[('disabled',p['muted'])])
         s.map('Danger.TButton',foreground=[('disabled',p['muted'])])
+        heading_font='TkHeadingFont'
         try:
             from tkinter import font as tkfont
-            names=[str(n) for n in self.root.tk.call('font','names')]
             base_font=tkfont.nametofont('TkDefaultFont',root=self.root).actual()
             family=base_font['family']; size=self.font_size.get()+1
-            # Recreate the named font with its options: Tk 9.0.4 does not
-            # reliably apply Font.configure to an existing Tcl font.
-            try:
-                self.root.tk.call('font','delete','CSHeadingFont')
-            except tk.TclError:
-                pass
-            self.root.tk.call('font','create','CSHeadingFont',
-                              '-family',family,'-size',size,'-weight','bold')
-            self._heading_font_owner=tkfont.nametofont('CSHeadingFont',root=self.root)
+            # An owned automatic font name avoids Tk 9.0.4's handling of
+            # reconfigured existing named fonts.
+            owner=tkfont.Font(root=self.root,family=family,size=size,weight='bold')
+            self._heading_font_owner=owner
+            heading_font=str(owner.name)
         except Exception:
             pass
         s.configure('Treeview',background=p['field'],fieldbackground=p['field'],foreground=p['fg'],rowheight=max(34,self.font_size.get()*7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
         s.configure('Catalog.Treeview',rowheight=max(28,nametofont('TkDefaultFont',root=self.root).metrics('linespace')+10))
-        s.map('Treeview',background=[('selected',p['selection'])],foreground=[('selected',p['fg'])]);s.map('Treeview.Heading',background=[('active',p['field']),('pressed',p['field'])],foreground=[('active',p['fg']),('pressed',p['fg'])]);s.configure('Treeview.Heading',background=p['field'],foreground=p['fg'],font='CSHeadingFont',padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
-        s.configure('Catalog.Treeview.Heading',background=p['field'],foreground=p['fg'],font='CSHeadingFont',padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
+        s.map('Treeview',background=[('selected',p['selection'])],foreground=[('selected',p['fg'])]);s.map('Treeview.Heading',background=[('active',p['field']),('pressed',p['field'])],foreground=[('active',p['fg']),('pressed',p['fg'])]);s.configure('Treeview.Heading',background=p['field'],foreground=p['fg'],font=heading_font,padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
+        s.configure('Catalog.Treeview.Heading',background=p['field'],foreground=p['fg'],font=heading_font,padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
         s.map('Catalog.Treeview.Heading',background=[('active',p['field']),('pressed',p['field'])])
         s.configure('TCombobox',fieldbackground=p['field'],background=p['field'],foreground=p['fg'],padding=4,arrowcolor=p['fg'])
         s.map('TCombobox',fieldbackground=[('readonly',p['field']),('disabled',p['panel'])],foreground=[('readonly',p['fg']),('disabled',p['muted'])])
@@ -770,6 +766,15 @@ class Window:
         try:self.host_canvas.bind('<Configure>',
             lambda _e,c=context,f=fit:(c is None or c==self.current_page) and f(),add='+')
         except tk.TclError:pass
+    def _measure_text(self,text,limit=None):
+        """Measure in short chunks; Tk 9.0.4 misreports very long strings."""
+        font=nametofont('TkDefaultFont',root=self.root)
+        total=0
+        for start in range(0,len(text),64):
+            total+=font.measure(text[start:start+64])
+            if limit is not None and total>limit:
+                break
+        return total
     def _schedule_status_fit(self,*_args):
         # Run once immediately and once after geometry settles: a label that
         # is still 1 px wide must not accept an untruncated status message.
@@ -785,15 +790,17 @@ class Window:
         font=nametofont('TkDefaultFont',root=self.root)
         remaining=' '.join(self.status.get().split())
         lines=[]
+        def fits(text,limit):
+            return self._measure_text(text,limit)<=limit
         def prefix(text,limit):
             lo,hi=0,len(text)
             while lo<hi:
                 mid=(lo+hi+1)//2
-                if font.measure(text[:mid])<=limit:lo=mid
+                if self._measure_text(text[:mid])<=limit:lo=mid
                 else:hi=mid-1
             return lo
         for index in range(2):
-            if font.measure(remaining)<=width:
+            if fits(remaining,width):
                 lines.append(remaining);break
             suffix='…' if index==1 else ''
             end=prefix(remaining,max(0,width-font.measure(suffix)))
@@ -1279,13 +1286,13 @@ class Window:
         table=self.panel(top);table.pack(fill='both',expand=True)
         header=ttk.Frame(table,style='Flat.Panel.TFrame');header.pack(fill='x');self.page_title(header,'Каталог операторских пакетов').pack(side='left')
         filters=ttk.Frame(table,style='Flat.Panel.TFrame');filters.pack(fill='x',pady=(7,4))
-        self.query=tk.StringVar();self.filter_mode=tk.StringVar(value='Рекомендации');self.filter_slot=tk.StringVar(value='SIM 1')
+        self.query=tk.StringVar(master=self.root);self.filter_mode=tk.StringVar(master=self.root,value='Рекомендации');self.filter_slot=tk.StringVar(master=self.root,value='SIM 1')
         search_label=ttk.Label(filters,text='Поиск пакетов',style='Muted.TLabel')
         search_entry=ttk.Entry(filters,textvariable=self.query,width=12)
         search_clear=self.btn(filters,'Очистить',lambda:self.query.set(''))
         filters.columnconfigure(1,weight=1)
         def fit_search(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Пакеты'].winfo_width()-32
             need=(search_label.winfo_reqwidth()+search_entry.winfo_reqwidth()
                   +search_clear.winfo_reqwidth()+20)
             if width<need:
@@ -1306,7 +1313,7 @@ class Window:
         mode_frame.grid(row=0,column=0,sticky='w')
         slot_frame.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_filters(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Пакеты'].winfo_width()-32
             needed=mode_frame.winfo_reqwidth()+slot_frame.winfo_reqwidth()+40
             info=slot_frame.grid_info()
             if width<needed:
@@ -1370,7 +1377,7 @@ class Window:
             f=ttk.Frame(line,style='Flat.Panel.TFrame');f.pack(side='left',fill='x',expand=True,
                                                             padx=(0,8) if i==1 else (8,0))
             ttk.Label(f,text=f'SIM {i}',style='Muted.TLabel').pack(side='left',padx=(0,5))
-            v=tk.StringVar(value=UNCHANGED);self.plan_vars[slot]=v
+            v=tk.StringVar(master=self.root,value=UNCHANGED);self.plan_vars[slot]=v
             w=ttk.Combobox(f,textvariable=v,values=[UNCHANGED],state='disabled',width=18)
             w.pack(side='left',fill='x',expand=True);self.plan_boxes[slot]=w
             self.watch(v,lambda *a:self.update_controls())
@@ -1436,7 +1443,7 @@ class Window:
         p=self.page('Загрузка пакетов');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'Загрузка пакетов').pack(anchor='w')
         desc=ttk.Label(f,text='Загружаются только оригинальные пакеты Apple. Телефон не изменяется. Выберите точную модель, плату и сборку; полный IPSW не скачивается.',wraplength=550);self._adaptive_wrap(desc,f,source=self.host_canvas);desc.pack(anchor='w',pady=6)
         grid=ttk.Frame(f,style='Flat.Panel.TFrame');grid.pack(fill='x',pady=3);grid.columnconfigure(1,weight=1)
-        self.model_var=tk.StringVar();self.board_var=tk.StringVar();self.firmware_var=tk.StringVar()
+        self.model_var=tk.StringVar(master=self.root);self.board_var=tk.StringVar(master=self.root);self.firmware_var=tk.StringVar(master=self.root)
         self.models={m:b for m,b in self.engine.device_models()};self.firmware_map={}
         pairs=[]
         for i,(label,var,width) in enumerate((('Модель (ProductType)',self.model_var,20),
@@ -1457,7 +1464,7 @@ class Window:
             # A long caption plus a 20-character field cannot share one row on
             # a narrow page; stack the field under its caption instead of
             # forcing the whole page into horizontal scrolling.
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
             stacked=any(tag.winfo_reqwidth()+field.winfo_reqwidth()+16>width for tag,field in pairs)
             for i,(tag,field) in enumerate(pairs):
                 if stacked:
@@ -1475,7 +1482,7 @@ class Window:
         list_button.grid(row=0,column=0,sticky='w',padx=(0,5))
         current_button.grid(row=0,column=1,sticky='w',padx=0)
         def fit_buttons(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
             need=list_button.winfo_reqwidth()+current_button.winfo_reqwidth()+16
             info=current_button.grid_info()
             if width<need:
@@ -1485,17 +1492,17 @@ class Window:
                 current_button.grid_configure(row=0,column=1,sticky='w',padx=0,pady=0)
         buttons.bind('<Configure>',fit_buttons,add='+');self._on_viewport(fit_buttons);fit_buttons()
         self.btn(f,'Проверить кеш прошивки',self.check_target_cache,guard=True).pack(anchor='w',pady=(4,0))
-        self.target_cache_text=tk.StringVar(value='Кеш выбранной прошивки не проверен')
+        self.target_cache_text=tk.StringVar(master=self.root,value='Кеш выбранной прошивки не проверен')
         counts=ttk.Frame(f,style='Flat.Panel.TFrame');counts.pack(fill='x',pady=(5,2))
         self.target_counts={};count_cards=[]
         for i,(key,label) in enumerate((('total','Всего пакетов'),('cached','Проверено'),('missing','Не загружено'),('errors','Ошибки'))):
             card=RoundedPanel(counts,self.palette,padding=8,radius=12,fill_key='field',outer_key='panel');card.grid(row=0,column=i,sticky='nsew',padx=2);self.rounded_panels.append(card);count_cards.append(card)
-            value=tk.StringVar(value='—');self.target_counts[key]=value
+            value=tk.StringVar(master=self.root,value='—');self.target_counts[key]=value
             ttk.Label(card,textvariable=value,style='Reset.TLabel',font='TkHeadingFont').pack(anchor='center')
             ttk.Label(card,text=label,style='Reset.TLabel',wraplength=150,justify='center').pack(anchor='center')
         self.count_cards=count_cards
         def fit_counts(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
             needed=max(card.winfo_reqwidth() for card in count_cards)*4+16
             columns=4 if width>=needed else 2
             for column in range(4):counts.columnconfigure(column,weight=0,uniform='')
@@ -1533,7 +1540,7 @@ class Window:
                 cancel=self.cancel_button.winfo_reqwidth()
                 start=self.download_button.winfo_reqwidth()
                 controls=slot+cancel+start+24
-                text=nametofont('TkDefaultFont',root=self.root).measure(str(self.progress_text.get()))
+                text=self._measure_text(str(self.progress_text.get()),width)
                 def place(widget,**kw):
                     info=widget.grid_info()
                     same=(int(info.get('row',0)),int(info.get('column',0)),
@@ -1571,15 +1578,17 @@ class Window:
                     font=nametofont('TkDefaultFont',root=self.root)
                     remaining=' '.join(str(self.progress_text.get()).split())
                     lines=[]
+                    def fits(text,limit):
+                        return self._measure_text(text,limit)<=limit
                     for index in range(2):
-                        if font.measure(remaining)<=wrap:
+                        if fits(remaining,wrap):
                             lines.append(remaining);remaining='';break
                         suffix='…' if index==1 else ''
                         limit=max(1,wrap-font.measure(suffix))
                         lo,hi=0,len(remaining)
                         while lo<hi:
                             mid=(lo+hi+1)//2
-                            if font.measure(remaining[:mid])<=limit:lo=mid
+                            if self._measure_text(remaining[:mid])<=limit:lo=mid
                             else:hi=mid-1
                         end=lo;boundary=remaining.rfind(' ',0,end+1)
                         if boundary>0:end=boundary
@@ -1610,7 +1619,7 @@ class Window:
         refresh_button.grid(row=0,column=0,sticky='w',padx=0)
         folder_button.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_cache_tools(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Управление кешем'].winfo_width()-32
             need=refresh_button.winfo_reqwidth()+folder_button.winfo_reqwidth()+16
             info=folder_button.grid_info()
             if width<need:
@@ -1690,7 +1699,7 @@ class Window:
             window=self_ref(); target=tree_ref()
             if window is None or target is None:return None
             try:
-                linespace=nametofont('CSHeadingFont',root=window.root).metrics('linespace')
+                linespace=window._heading_font_owner.metrics('linespace')
                 rows=target.get_children()
                 if rows:
                     box=target.bbox(rows[0])
@@ -1734,8 +1743,7 @@ class Window:
         try:
             if event.width<50:
                 return
-            from tkinter.font import nametofont
-            font=nametofont('CSHeadingFont',root=self.root)
+            font=self._heading_font_owner
             body=[self.cache_tree.item(i,'values') for i in self.cache_tree.get_children()]
             order=('model','board','ios','build','disk','total','status')
             need={}
@@ -1797,7 +1805,7 @@ class Window:
                 country='Беларусь' if title.startswith('Беларусь — ') else 'Россия';groups[country][title.removeprefix('Беларусь — ')]=block
             elif any(groups.values()):suffix.append(block)
             else:prefix.append(block)
-        country=tk.StringVar(value='Россия');operator=tk.StringVar()
+        country=tk.StringVar(master=self.root,value='Россия');operator=tk.StringVar(master=self.root)
         if any(groups.values()):
             countries=ttk.Frame(f,style='Flat.Panel.TFrame');countries.pack(fill='x',pady=(0,4))
             self.apn_country_buttons=self.choice_buttons(countries,country,(('Россия','Россия'),('Беларусь','Беларусь')))
@@ -1811,9 +1819,13 @@ class Window:
         def fit_ops(event=None):
             buttons=list(getattr(self,'apn_operator_buttons',{}).values())
             if not buttons:return
-            width=self.host_canvas.winfo_width()-16
+            canvas_width=self.page_canvases['APN и MMS'].winfo_width()
+            width=(ops.winfo_width() if ops.winfo_width()>20 else canvas_width)-16
             widest=max(button.winfo_reqwidth() for button in buttons)
-            two_columns=widest*2+8<=width
+            # Include the grid padding of both columns and the frame margins;
+            # 8 px was enough for the old fonts but clipped the second column
+            # on Windows at 18 pt.
+            two_columns=widest*2+32<=width
             for i,button in enumerate(buttons):
                 if two_columns:
                     button.grid_configure(row=i//2,column=i%2,columnspan=1,padx=2,pady=2)
@@ -1852,7 +1864,7 @@ class Window:
         copy_button.grid(row=0,column=1,sticky='w',padx=(0,6))
         folder_button.grid(row=0,column=2,sticky='w')
         def fit_tools(event=None):
-            width=self.host_canvas.winfo_width()-16
+            width=self.page_canvases['Журнал операций'].winfo_width()-16
             needed=(saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()
                     +folder_button.winfo_reqwidth()+40)
             first_row=saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()+20
@@ -1877,7 +1889,7 @@ class Window:
         p=self.page('Настройки');f=self.panel(p);f.pack(fill='both',expand=True)
         self.page_title(f,'Настройки оформления').pack(anchor='w')
         self.theme_labels={'system':'Системная','dark':'Тёмная','light':'Светлая'}
-        self.theme_choice=tk.StringVar(value=self.theme_labels[self.theme_mode])
+        self.theme_choice=tk.StringVar(master=self.root,value=self.theme_labels[self.theme_mode])
         ttk.Label(f,text='Тема').pack(anchor='w',pady=(15,4))
         theme_row=ttk.Frame(f,style='Flat.Panel.TFrame');theme_row.pack(fill='x')
         self.theme_buttons=self.choice_buttons(theme_row,self.theme_choice,tuple((self.theme_labels[k],self.theme_labels[k]) for k in ('system','light','dark')))
@@ -1887,7 +1899,7 @@ class Window:
             button.grid(row=0,column=i,sticky='ew',padx=(0 if i==0 else 4,0))
             theme_row.columnconfigure(i,weight=1,uniform='theme')
         def fit_theme(event=None):
-            width=self.host_canvas.winfo_width()-32
+            width=self.page_canvases['Журнал операций'].winfo_width()-32
             need=sum(button.winfo_reqwidth() for button in theme_list)+8
             stacked=width<need
             for i,button in enumerate(theme_list):
@@ -1911,14 +1923,8 @@ class Window:
         ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel').pack(anchor='w',pady=(18,4))
         from tkinter import font as tkfont
         family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
-        try:
-            self.root.tk.call('font','delete','CSPreviewFont')
-        except tk.TclError:
-            pass
-        self.root.tk.call('font','create','CSPreviewFont',
-                          '-family',family,'-size',size)
-        self._preview_font_owner=tkfont.nametofont('CSPreviewFont',root=self.root)
-        self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты',font='CSPreviewFont');self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
+        self._preview_font_owner=tkfont.Font(root=self.root,family=family,size=size)
+        self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты',font=str(self._preview_font_owner.name));self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
         self.font_preview.pack(anchor='w',pady=(0,8))
         self.watch(self.font_size,self.update_font_preview)
         self.update_font_preview()
@@ -1928,11 +1934,7 @@ class Window:
         except (ValueError,tk.TclError):return
         if 8<=n<=self.max_font:
             family=nametofont('TkDefaultFont',root=self.root).actual('family')
-            try:
-                self.root.tk.call('font','configure','CSPreviewFont',
-                                  '-family',family,'-size',n)
-            except tk.TclError:
-                pass
+            self._preview_font_owner.configure(family=family,size=n)
 
     def build_about(self):
         p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True)
@@ -2685,7 +2687,7 @@ class Window:
                           justify='left').pack(anchor='w',padx=(24,0),pady=(2,0))
             details=card.get('details') or []
             if details:
-                textvar=tk.StringVar(value='\n'.join(details))
+                textvar=tk.StringVar(master=self.root,value='\n'.join(details))
                 detail_holder=RoundedPanel(box,self.palette,padding=6,radius=12,fill_key='field',outer_key='panel')
                 self.rounded_panels.append(detail_holder)
                 detail=tk.Text(detail_holder,height=3,wrap='word',relief='flat',borderwidth=0,font='TkTextFont',
