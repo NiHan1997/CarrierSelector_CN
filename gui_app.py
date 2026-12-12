@@ -144,6 +144,7 @@ class RoundedPanel(tk.Frame):
         except tk.TclError:
             pass
     def set_outline(self, key=None):
+        if key==self._outline_key:return
         self._outline_key=key
         self._draw()
     def apply_palette(self, palette):
@@ -803,28 +804,26 @@ class Window:
         source.bind('<Configure>',fit,add='+')
         fit()
         return label
-    def _schedule_viewport_fit(self):
-        # Font changes and page switches must re-evaluate every reflow on the
-        # active page once, after Tk has applied the new metrics.
-        if getattr(self,'_viewport_fit_job',None) is not None:return
+    def _schedule_reflow(self):
+        # One coalesced idle pass for the active page; _reflow_active() keeps
+        # the per-page signature cache, so identical geometry costs nothing.
+        if getattr(self,'_reflow_job',None) is not None:return
         def run():
-            self._viewport_fit_job=None
-            for context,fit in list(self._viewport_fits):
-                if context is None or context==self.current_page:
-                    try:fit()
-                    except tk.TclError:pass
-        try:self._viewport_fit_job=self.root.after_idle(run)
+            self._reflow_job=None
+            try:self._reflow_active()
+            except tk.TclError:pass
+        try:self._reflow_job=self.root.after_idle(run)
         except tk.TclError:pass
 
     def _on_viewport(self,fit):
-        # Reflow decisions also depend on the viewport width, which can change
-        # while the reflowed frame keeps its own allocated size. The page
-        # context lets activation reflow only the page that becomes visible.
+        # Reflow decisions depend on the width of the page's own canvas, not
+        # on the frame being reflowed (its request is what we are correcting).
         context=getattr(self,'_page_context',None)
         self._viewport_fits.append((context,fit))
-        try:self.host_canvas.bind('<Configure>',
-            lambda _e,c=context,f=fit:(c is None or c==self.current_page) and f(),add='+')
-        except tk.TclError:pass
+        try:
+            canvas=self.page_canvases.get(context) if context else self.host_canvas
+            (canvas or self.host_canvas).bind('<Configure>',lambda _e:self._schedule_reflow(),add='+')
+        except (tk.TclError,AttributeError):pass
     def _measure_text(self,text,limit=None):
         """Measure in short chunks; Tk 9.0.4 misreports very long strings."""
         font=nametofont('TkDefaultFont',root=self.root)
@@ -1227,7 +1226,7 @@ class Window:
         self._active_shell=self.shells[name]
         self._move_focus_out(previous)
         self._active_shell.lift()
-        self._reflow_active()
+        self._schedule_reflow()
 
     def _reflow_active(self):
         signature=(self.host_canvas.winfo_width(),int(self.font_size.get()),self.theme.get())
@@ -1295,7 +1294,7 @@ class Window:
         try:self.host_canvas.xview_moveto(0)
         except tk.TclError:pass
         if name=='Журнал операций':self.update_log()
-        self._schedule_viewport_fit()
+        self._schedule_reflow()
         if name=='Управление кешем':
             self.update_cache_summary()
             if self.autoload:
@@ -1913,8 +1912,9 @@ class Window:
             # Decide from the unwrapped requests captured at creation, so
             # wrapping and unwrapping on successive Configure events cannot
             # oscillate between layouts.
-            requests=getattr(self,'apn_operator_requests',{})
-            widest=max(requests.get(name,button.winfo_reqwidth()) for name,button in named)
+            # Clam adds padding and a minimum width; the margin keeps the
+            # two-column choice conservative at any font size.
+            widest=max(font.measure(name) for name,_ in named)+40
             two_columns=widest*2+16<=width
             budget=max(60,width-12)
             for i,(name,button) in enumerate(named):
@@ -1937,9 +1937,9 @@ class Window:
             for i,name in enumerate(choices):
                 button=self.btn(ops,name,lambda n=name:operator.set(n))
                 button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2);self.apn_operator_buttons[name]=button
-            self.apn_operator_requests={name:button.winfo_reqwidth() for name,button in self.apn_operator_buttons.items()}
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
+            self._fit_signature.pop('APN и MMS',None)
             fit_ops()
             # Buttons created after startup must obey the same focus gate.
             self._install_focus_gate()
@@ -1966,24 +1966,27 @@ class Window:
                 copy_button:'Копировать',
                 folder_button:'Открыть папку журналов'}
         def fit_tools(event=None):
-            width=self.fit_width(event,tools,'Журнал операций',24)
+            width=self.fit_width(event,tools,'Журнал операций',26)
             if width<=20:return
-            # The page panel and the button padding consume 26 + 18 px.
-            budget=max(60,width-20)
+            # The page panel consumes 26 px; reserve the button padding.
+            budget=max(60,width-18)
             for button,text in labels.items():
                 label=self.wrapped_label(text,budget,font)
                 if str(button.cget('text'))!=label:
                     button.configure(text=label)
             need=(saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()
-                  +folder_button.winfo_reqwidth()+40)
-            first_row=saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()+20
-            if width>=need:targets=[(0,0),(0,1),(0,2)]
-            elif width>=first_row:targets=[(0,0),(0,1),(1,0)]
-            else:targets=[(0,0),(1,0),(2,0)]
-            for button,(row,column) in zip((saved_button,copy_button,folder_button),targets):
+                  +folder_button.winfo_reqwidth()+12)
+            first_row=saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()+6
+            if width>=need:targets=[(0,0,1),(0,1,1),(0,2,1)]
+            elif width>=first_row:targets=[(0,0,1),(0,1,1),(1,0,2)]
+            else:targets=[(0,0,1),(1,0,1),(2,0,1)]
+            for button,(row,column,columnspan) in zip((saved_button,copy_button,folder_button),targets):
                 info=button.grid_info()
-                if (int(info.get('row',0)),int(info.get('column',0)))!=(row,column):
-                    button.grid_configure(row=row,column=column,sticky='w',
+                current=(int(info.get('row',0)),int(info.get('column',0)),
+                         int(info.get('columnspan',1)))
+                if current!=(row,column,columnspan):
+                    button.grid_configure(row=row,column=column,columnspan=columnspan,
+                                          sticky='w',
                                           padx=(0,6) if (row==0 and column<2) else 0,
                                           pady=0 if row==0 else (4,0))
         tools.bind('<Configure>',fit_tools,add='+');self._on_viewport(fit_tools)
@@ -2247,7 +2250,8 @@ class Window:
         icon={'waiting':'●','running':'●','success':'●','error':'●','cancelled':'●'}.get(state,'●')
         self.status.set(f'{icon} {message}')
         if hasattr(self,'status_label'):
-            self.status_label.configure(style=f'Operation.{state}.TLabel' if state in STATUS_COLORS[self.theme.get()] else 'Muted.TLabel')
+            style=f'Operation.{state}.TLabel' if state in STATUS_COLORS[self.theme.get()] else 'Muted.TLabel'
+            if str(self.status_label.cget('style'))!=style:self.status_label.configure(style=style)
 
     def cancel_pending_confirmation(self,reason):
         if self.pending_confirm is None:return False
@@ -2711,6 +2715,7 @@ class Window:
 
     def render_rows(self):
         if not hasattr(self,'tree'):return
+        self._fit_signature.pop('Пакеты',None)
         self.tree.delete(*self.tree.get_children());self.rowmap={}
         self._mark_active_sim()
         self.assign_button.configure(text='Выбрать пакет для '+self.filter_slot.get())
@@ -3254,47 +3259,66 @@ class Window:
             except tk.TclError:pass
         self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
 
+    def _set_state(self,widget,state):
+        try:
+            if widget.winfo_exists() and str(widget.cget('state'))!=state:
+                widget.configure(state=state)
+        except tk.TclError:pass
+
+    def _set_style(self,widget,style):
+        try:
+            if widget.winfo_exists() and str(widget.cget('style'))!=style:
+                widget.configure(style=style)
+        except tk.TclError:pass
+
     def update_controls(self):
         if not hasattr(self,'bind_button'):return
         blocked=self.busy or self.pending_confirm is not None
         nav_blocked=self.pending_confirm is not None or (self.busy and self.mode=='write')
         if not blocked:self._unblock_visual_controls()
-        for b in self.nav.values():b.configure(state='disabled' if nav_blocked else 'normal')
+        nav_state='disabled' if nav_blocked else 'normal'
+        for b in self.nav.values():self._set_state(b,nav_state)
+        combos=(getattr(self,'firmware_combo',None),getattr(self,'model_combo',None),getattr(self,'board_combo',None))
         for w in self.controls:
-            if w.winfo_exists():w.configure(state='disabled' if blocked else ('readonly' if w in (getattr(self,'firmware_combo',None),getattr(self,'model_combo',None),getattr(self,'board_combo',None)) else 'normal'))
+            self._set_state(w,'disabled' if blocked else ('readonly' if w in combos else 'normal'))
         ready=bool(not blocked and self.view and self.view.get('catalog_ready',True))
-        for s,w in self.plan_boxes.items():w.configure(state='readonly' if ready and self.view['lines'].get(s,{}).get('usable') else 'disabled')
-        self.bind_button.configure(state='normal' if ready and self.selected_choices() else 'disabled')
+        for slot,w in self.plan_boxes.items():
+            self._set_state(w,'readonly' if ready and self.view['lines'].get(slot,{}).get('usable') else 'disabled')
+        self._set_state(self.bind_button,'normal' if ready and self.selected_choices() else 'disabled')
         for i,slot in enumerate(SLOTS,1):
-            self.slot_buttons[f'SIM {i}'].configure(state='disabled' if blocked or not (self.view and self.view['lines'].get(slot)) else 'normal')
-        self.assign_button.configure(state='normal' if ready and self.view['lines'].get('kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo',{}).get('usable') else 'disabled')
+            self._set_state(self.slot_buttons[f'SIM {i}'],
+                            'disabled' if blocked or not (self.view and self.view['lines'].get(slot)) else 'normal')
+        current_slot='kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo'
+        self._set_state(self.assign_button,
+                        'normal' if ready and self.view['lines'].get(current_slot,{}).get('usable') else 'disabled')
         for opts,checks,b in getattr(self,'actions',{}).values():
-            for s,w in checks.items():
-                enabled=bool(ready and self.view['lines'].get(s,{}).get('usable'))
-                w.configure(state='normal' if enabled else 'disabled')
-                selected=bool(enabled and opts[s].get())
-                self.reset_cards[s].set_outline('blue' if selected else None)
-                w.configure(style='FieldPrimary.TButton' if selected else 'Field.TButton')
-                self.reset_labels[s].configure(style='Selected.Reset.TLabel' if selected else 'Reset.TLabel')
-            b.configure(state='normal' if ready and any(opts[s].get() and self.view['lines'].get(s,{}).get('usable') for s in SLOTS) else 'disabled')
+            for slot,w in checks.items():
+                enabled=bool(ready and self.view['lines'].get(slot,{}).get('usable'))
+                self._set_state(w,'normal' if enabled else 'disabled')
+                selected=bool(enabled and opts[slot].get())
+                self.reset_cards[slot].set_outline('blue' if selected else None)
+                self._set_style(w,'FieldPrimary.TButton' if selected else 'Field.TButton')
+                self._set_style(self.reset_labels[slot],'Selected.Reset.TLabel' if selected else 'Reset.TLabel')
+            self._set_state(b,'normal' if ready and any(opts[s].get() and self.view['lines'].get(s,{}).get('usable') for s in SLOTS) else 'disabled')
         if hasattr(self,'delete_cache_button'):
             selection=self.cache_tree.selection() if hasattr(self,'cache_tree') else ()
-            self.delete_cache_button.configure(state='normal' if not blocked and len(selection)==1 and selection[0] in self.cache_rows else 'disabled')
+            self._set_state(self.delete_cache_button,
+                            'normal' if not blocked and len(selection)==1 and selection[0] in self.cache_rows else 'disabled')
         if hasattr(self,'download_button'):
             downloading=self.busy and self.mode=='download'
-            self.download_button.configure(state='normal' if not blocked and self.firmware_var.get() in self.firmware_map else 'disabled');self.cancel_button.configure(state='normal' if downloading else 'disabled')
+            self._set_state(self.download_button,
+                            'normal' if not blocked and self.firmware_var.get() in self.firmware_map else 'disabled')
+            self._set_state(self.cancel_button,'normal' if downloading else 'disabled')
             if downloading:
                 if int(self.progress_slot.cget('width'))!=160:self.progress_slot.configure(width=160)
                 if not self.progress.winfo_manager():self.progress.pack(fill='x',expand=True,padx=(8,0))
             else:
                 if self.progress.winfo_manager():self.progress.pack_forget()
                 if int(self.progress_slot.cget('width'))!=1:self.progress_slot.configure(width=1)
-            # The slot width changes without resizing the row, so the fitted
-            # footer layout must be recomputed explicitly.
             try:self._fit_progress()
             except (AttributeError,tk.TclError):pass
         if blocked:self._block_visual_controls()
-        for b in self.nav.values():b.configure(state='disabled' if nav_blocked else 'normal')
+
     def _cancel_timer(self,name):
         token=getattr(self,name,None)
         setattr(self,name,None)
