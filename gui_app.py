@@ -1107,13 +1107,15 @@ class Window:
 
     def _on_scroll_event(self, event, horizontal_override=False):
         num=getattr(event,'num',None)
-        horizontal=bool(horizontal_override or num in (6,7) or self._shift_down(event))
+        # Tk 9 reports wheel buttons as 8..11 for synthetic <Button-4..7> and
+        # remapped X11 wheel events; both ranges mean the same four directions.
+        horizontal=bool(horizontal_override or num in (6,7,10,11) or self._shift_down(event))
         ctl,axis=self._scroll_target(getattr(event,'widget',None),horizontal)
         if ctl is None:
             return None
-        if num in (4,6):
+        if num in (4,8,6,10):
             amount=-1
-        elif num in (5,7):
+        elif num in (5,9,7,11):
             amount=1
         else:
             delta=getattr(event,'delta',0) or 0
