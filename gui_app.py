@@ -624,6 +624,16 @@ class Window:
         self.watch(var,sync);sync()
         return buttons
 
+    def fit_width(self,event,frame,page,pad):
+        # Configure events carry the allocated width even before the page
+        # canvas has settled; fall back to the canvas and then the frame.
+        width=int(getattr(event,'width',0) or 0) if event is not None else 0
+        if width<=20:
+            width=self.page_canvases[page].winfo_width()
+        if width<=20:
+            width=frame.winfo_width()
+        return width-pad
+
     def wrapped_label(self,text,max_width,font):
         # ttk buttons cannot wrap text; fold long operator names at spaces so
         # a single button never forces the page wider than its viewport.
@@ -1321,7 +1331,7 @@ class Window:
         search_clear=self.btn(filters,'Очистить',lambda:self.query.set(''))
         filters.columnconfigure(1,weight=1)
         def fit_search(event=None):
-            width=self.page_canvases['Пакеты'].winfo_width()-32
+            width=self.fit_width(event,filters,'Пакеты',32)
             need=(search_label.winfo_reqwidth()+search_entry.winfo_reqwidth()
                   +search_clear.winfo_reqwidth()+20)
             if width<need:
@@ -1346,7 +1356,7 @@ class Window:
         mode_frame.grid(row=0,column=0,sticky='w')
         slot_frame.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_filters(event=None):
-            width=self.page_canvases['Пакеты'].winfo_width()-32
+            width=self.fit_width(event,filters2,'Пакеты',32)
             self.fit_choice_row(mode_frame,self.mode_buttons,width)
             needed=mode_frame.winfo_reqwidth()+slot_frame.winfo_reqwidth()+40
             info=slot_frame.grid_info()
@@ -1853,9 +1863,8 @@ class Window:
         def fit_ops(event=None):
             buttons=list(getattr(self,'apn_operator_buttons',{}).values())
             if not buttons:return
-            canvas_width=self.page_canvases['APN и MMS'].winfo_width()
-            if canvas_width<=20:return
-            width=canvas_width-16
+            width=self.fit_width(event,ops,'APN и MMS',16)
+            if width<=20:return
             font=nametofont('TkDefaultFont',root=self.root)
             named=list(self.apn_operator_buttons.items())
             if not named:return
@@ -1909,7 +1918,7 @@ class Window:
         copy_button.grid(row=0,column=1,sticky='w',padx=(0,6))
         folder_button.grid(row=0,column=2,sticky='w')
         def fit_log_tools(event=None):
-            width=self.page_canvases['Журнал операций'].winfo_width()-32
+            width=self.fit_width(event,tools,'Журнал операций',32)
             if width<=20:return
             cells=[saved_button,copy_button,folder_button]
             need=sum(cell.winfo_reqwidth() for cell in cells)+12

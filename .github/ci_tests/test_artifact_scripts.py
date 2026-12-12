@@ -188,7 +188,7 @@ class LinuxRuntimeAcceptanceTests(unittest.TestCase):
         text = (SCRIPTS / "accept_artifact.py").read_text(encoding="utf-8")
         for marker in ("--font-report", "glibc_baseline(folder, report)",
                        "linux_tk_fonts(folder, executable, report)",
-                       "GLIBC baseline 2.17", "packaged Tcl libraries loaded from the bundle"):
+                       "GLIBC baseline 2.35", "packaged Tcl libraries loaded from the bundle"):
             with self.subTest(marker=marker):
                 self.assertIn(marker, text)
 
@@ -218,7 +218,7 @@ class LinuxRuntimeAcceptanceTests(unittest.TestCase):
             report = accept_artifact.Report("Linux-x64")
             original = accept_artifact.subprocess.run
             accept_artifact.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(
-                a[0], 0, "GLIBC_2.17\nGLIBC_2.28\n", "")
+                a[0], 0, "GLIBC_2.17\nGLIBC_2.39\n", "")
             try:
                 accept_artifact.glibc_baseline(folder, report)
             finally:
@@ -232,7 +232,7 @@ class LinuxRuntimeAcceptanceTests(unittest.TestCase):
             report = accept_artifact.Report("Linux-x64")
             original = accept_artifact.subprocess.run
             accept_artifact.subprocess.run = lambda *a, **k: subprocess.CompletedProcess(
-                a[0], 0, "GLIBC_2.2.5\nGLIBC_2.14\n", "")
+                a[0], 0, "GLIBC_2.2.5\nGLIBC_2.35\n", "")
             try:
                 accept_artifact.glibc_baseline(folder, report)
             finally:

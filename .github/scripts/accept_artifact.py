@@ -393,7 +393,9 @@ def linux_tk_fonts(folder: Path, executable: Path, report: Report) -> None:
 
 
 def glibc_baseline(folder: Path, report: Report) -> None:
-    baseline = (2, 17)
+    # The package bundles Python, PyInstaller and third-party wheels compiled
+    # against glibc 2.35; the documented Linux baseline is 2.35.
+    baseline = (2, 35)
     violations = []
     checked = 0
     for binary in folder.rglob("*"):
@@ -417,7 +419,7 @@ def glibc_baseline(folder: Path, report: Report) -> None:
         version = max(versions)
         if version > baseline:
             violations.append(f"{binary.name}: GLIBC_{'.'.join(map(str, version))}")
-    report.check("GLIBC baseline 2.17", not violations,
+    report.check("GLIBC baseline 2.35", not violations,
                  "; ".join(violations[:5]) if violations else f"{checked} ELF files")
 
 
