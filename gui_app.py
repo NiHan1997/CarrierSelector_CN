@@ -1420,11 +1420,28 @@ class Window:
         self.note_canvas.bind('<Configure>',fit_note,add='+')
         self.row_note.bind('<Configure>',lambda e:self.note_canvas.configure(scrollregion=self.note_canvas.bbox('all')),add='+')
         self.assign_button=self.btn(table,'Выбрать пакет для SIM 1',self.assign_current,primary=True,guard=True);self.assign_button.pack(anchor='e',pady=(4,0),side='bottom',before=note)
+        font=nametofont('TkDefaultFont',root=self.root)
+        def fit_assign(event=None):
+            width=self.fit_width(event,table,'Пакеты',20)
+            if width<=20:return
+            base='Выбрать пакет для '+self.filter_slot.get()
+            label=self.wrapped_label(base,max(60,width-18),font)
+            if str(self.assign_button.cget('text'))!=label:
+                self.assign_button.configure(text=label)
+        table.bind('<Configure>',fit_assign,add='+');self._on_viewport(fit_assign);fit_assign()
+        self._fit_assign=fit_assign
         controls=self.panel(self.package_footer,padding=8);controls.pack(fill='x')
         head=ttk.Frame(controls,style='Flat.Panel.TFrame');head.pack(fill='x')
         self.title(head,'План установки').pack(side='left')
         self.bind_button=self.btn(head,'Привязать выбранные пакеты',self.bind_packages,primary=True)
         self.bind_button.pack(side='right')
+        def fit_footer_head(event=None):
+            width=self.fit_width(event,head,'Пакеты',20)
+            if width<=20:return
+            label=self.wrapped_label('Привязать выбранные пакеты',max(60,width-60),font)
+            if str(self.bind_button.cget('text'))!=label:
+                self.bind_button.configure(text=label)
+        head.bind('<Configure>',fit_footer_head,add='+');self._on_viewport(fit_footer_head);fit_footer_head()
         line=ttk.Frame(controls,style='Flat.Panel.TFrame');line.pack(fill='x',pady=(5,0))
         self.plan_vars={};self.plan_boxes={}
         for i,slot in enumerate(SLOTS,1):
@@ -1936,7 +1953,7 @@ class Window:
         def fit_tools(event=None):
             width=self.fit_width(event,tools,'Журнал операций',24)
             if width<=20:return
-            budget=max(60,width-8)
+            budget=max(60,width-14)
             for button,text in labels.items():
                 label=self.wrapped_label(text,budget,font)
                 if str(button.cget('text'))!=label:
@@ -2681,6 +2698,7 @@ class Window:
         self.tree.delete(*self.tree.get_children());self.rowmap={}
         self._mark_active_sim()
         self.assign_button.configure(text='Выбрать пакет для '+self.filter_slot.get())
+        if hasattr(self,'_fit_assign'):self._fit_assign()
         if hasattr(self,'bind_button'):self.update_controls()
         if not self.view:self.table_summary.configure(text='Нет актуального каталога');self.row_note.configure(text='');return
         slot='kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo';mode=self.filter_mode.get();q=self.engine.core.normalized_search(self.query.get()).split()
