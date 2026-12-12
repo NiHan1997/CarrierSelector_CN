@@ -45,7 +45,10 @@
    или архив для Windows/Linux, отвергает служебные файлы и считает SHA-256.
 5. **Приёмка.** `accept_artifact.py` проверяет именно упакованный файл:
    контрольную сумму, состав, версию, архитектуру, подпись macOS, встроенный
-   self-test (и scroll-test на macOS) и делает скриншоты интерфейса. Захват окна работает на
+   self-test (и scroll-test на macOS) и делает скриншоты интерфейса. На Linux
+   дополнительно требуются линковка libXft/libfontconfig, отчёт шрифтов
+   упакованного процесса (`xft`, DejaVu, 11 pt, bold, измерение длинной
+   строки) и потолок GLIBC для всех ELF файлов пакета. Захват окна работает на
    всех платформах: macOS — `screencapture`, Linux — `xdotool` + ImageMagick,
    Windows — PowerShell и `CopyFromScreen`; приложение запускается из чужого
    каталога с изолированными HOME/APPDATA/XDG.

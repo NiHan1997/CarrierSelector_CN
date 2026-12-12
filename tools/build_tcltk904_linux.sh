@@ -82,8 +82,9 @@ for lib in "$TCL_LIB" "$TK_LIB"; do
     fi
 done
 
-rm -rf "$OUT"
+# $OUT may be a container mount point and cannot be removed itself.
 mkdir -p "$OUT"
+find "$OUT" -mindepth 1 -maxdepth 1 -exec rm -rf {} +
 cp -R "$PREFIX/." "$OUT/"
 
 python3 - "$OUT" "$TCL_URL" "$TK_URL" "$TCL_SHA256" "$TK_SHA256" "$PREFIX" <<'PY'
