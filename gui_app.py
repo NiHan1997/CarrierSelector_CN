@@ -635,6 +635,7 @@ class Window:
         # ttk buttons cannot wrap text; fold long labels at spaces (and inside
         # a single word when it alone exceeds the budget) so one button never
         # forces the page wider than its viewport.
+        max_width=int(max_width*0.9)
         words=[]
         for word in str(text).split():
             while word and font.measure(word)>max_width:
@@ -802,6 +803,19 @@ class Window:
         source.bind('<Configure>',fit,add='+')
         fit()
         return label
+    def _schedule_viewport_fit(self):
+        # Font changes and page switches must re-evaluate every reflow on the
+        # active page once, after Tk has applied the new metrics.
+        if getattr(self,'_viewport_fit_job',None) is not None:return
+        def run():
+            self._viewport_fit_job=None
+            for context,fit in list(self._viewport_fits):
+                if context is None or context==self.current_page:
+                    try:fit()
+                    except tk.TclError:pass
+        try:self._viewport_fit_job=self.root.after_idle(run)
+        except tk.TclError:pass
+
     def _on_viewport(self,fit):
         # Reflow decisions also depend on the viewport width, which can change
         # while the reflowed frame keeps its own allocated size. The page
@@ -1281,6 +1295,7 @@ class Window:
         try:self.host_canvas.xview_moveto(0)
         except tk.TclError:pass
         if name=='Журнал операций':self.update_log()
+        self._schedule_viewport_fit()
         if name=='Управление кешем':
             self.update_cache_summary()
             if self.autoload:
