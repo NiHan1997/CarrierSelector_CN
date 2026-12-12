@@ -175,9 +175,8 @@ class Window:
         self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(master=self.root,value='Не запущена'); self.rounded_panels=[]
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
-        self._building=True; self._page_scroll_job=None; self._page_scroll_running=False
-        self._page_scroll_active=False; self._page_scroll_fault=False
-        self._page_scroll_pass=0; self._page_scroll_last=None; self._page_scroll_stable=0
+        self._building=True; self._page_scroll_job=None; self._page_scroll_correction=None
+        self._page_scroll_running=False
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
         self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
         self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light'); self.font_size=tk.IntVar(master=self.root,value=11)
@@ -972,70 +971,36 @@ class Window:
                 and not getattr(self,'_closing',True)
                 and not getattr(self,'_destroyed',False))
 
-    def _page_layout_state(self):
-        return (self.current_page,
-                self._fit_signature.get(self.current_page),
-                tuple((canvas.winfo_width(),canvas.winfo_height(),
-                       host.winfo_width(),host.winfo_height(),
-                       host.winfo_reqwidth(),host.winfo_reqheight(),
-                       canvas.cget('scrollregion'),canvas.xview(),canvas.yview(),
-                       self.page_hscrolls[name].winfo_manager(),
-                       self.page_vscrolls[name].winfo_manager())
-                      for name,canvas in self.page_canvases.items()
-                      for host in (self.page_hosts[name],)))
-
     def _sync_page_scroll(self):
-        if not self._layout_ready() or self._page_scroll_fault:
-            return
-        if not self._page_scroll_active:
-            self._page_scroll_active=True
-            self._page_scroll_pass=0
-            self._page_scroll_last=None
-            self._page_scroll_stable=0
-        if self._page_scroll_running:
-            return
-        if self._page_scroll_job is None:
-            self._page_scroll_job=self.root.after_idle(self._apply_page_scroll)
-
-    def _apply_page_scroll(self):
+        # One apply per change and at most one correction pass; no event loop
+        # processing and no feedback loop over widget requests.
         if not self._layout_ready() or self._page_scroll_running:
             return
-        self._page_scroll_job=None
-        if self._page_scroll_fault:
+        if self._page_scroll_job is None:
+            self._page_scroll_job=self.root.after_idle(self._apply_active_page)
+
+    def _apply_active_page(self, correction=False):
+        if correction:self._page_scroll_correction=None
+        else:self._page_scroll_job=None
+        if not self._layout_ready() or self._page_scroll_running:
             return
         self._page_scroll_running=True
         try:
-            before=self._page_layout_state()
-            self._reflow_active()
-            if not self._layout_ready():
-                return
-            for name,canvas in self.page_canvases.items():
-                self._apply_canvas_scroll(canvas,self.page_hosts[name],
-                                          self.page_host_windows[name])
-            after=self._page_layout_state()
+            page=self.current_page
+            canvas=self.page_canvases.get(page)
+            if canvas is None:return
+            for context,fit in list(self._viewport_fits):
+                if context is None or context==page:
+                    fit()
+            self._apply_canvas_scroll(canvas,self.page_hosts[page],
+                                      self.page_host_windows[page])
         except tk.TclError:
-            if self._layout_ready():
-                self._page_scroll_fault=True
-                self._page_scroll_active=False
-                raise
             return
         finally:
-            if not getattr(self,'_destroyed',False):
-                self._page_scroll_running=False
-        if not self._layout_ready():
-            return
-        self._page_scroll_pass+=1
-        unchanged=before==after==self._page_scroll_last
-        self._page_scroll_stable=self._page_scroll_stable+1 if unchanged else 0
-        self._page_scroll_last=after
-        if self._page_scroll_stable>=2:
-            self._page_scroll_active=False
-            return
-        if self._page_scroll_pass>=32:
-            self._page_scroll_active=False
-            self._page_scroll_fault=True
-            raise RuntimeError('Page layout did not converge after 32 idle passes')
-        self._sync_page_scroll()
+            self._page_scroll_running=False
+        if not correction and self._layout_ready() and self._page_scroll_correction is None:
+            self._page_scroll_correction=self.root.after_idle(
+                lambda:self._apply_active_page(True))
 
     def _install_wheel_bindings(self, widget):
         sequences=['<MouseWheel>','<Shift-MouseWheel>',
@@ -3393,12 +3358,12 @@ class Window:
         if event is not None and root is not None and event.widget is not root:return
         if getattr(self,'_closing',False):return
         self._closing=True
-        job=getattr(self,'_page_scroll_job',None)
-        if job is not None:
-            try:self.root.after_cancel(job)
-            except tk.TclError:pass
-            self._page_scroll_job=None
-        self._page_scroll_active=False
+        for attr in ('_page_scroll_job','_page_scroll_correction'):
+            job=getattr(self,attr,None)
+            if job is not None:
+                try:self.root.after_cancel(job)
+                except tk.TclError:pass
+                setattr(self,attr,None)
         if getattr(self,'_status_trace',None) is not None:
             self.status.trace_remove('write',self._status_trace);self._status_trace=None
         for var,token in self._ui_traces:
