@@ -175,6 +175,9 @@ class Window:
         self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(master=self.root,value='Не запущена'); self.rounded_panels=[]
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
+        self._building=True; self._page_scroll_job=None; self._page_scroll_running=False
+        self._page_scroll_active=False; self._page_scroll_fault=False
+        self._page_scroll_pass=0; self._page_scroll_last=None; self._page_scroll_stable=0
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
         self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
         self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light'); self.font_size=tk.IntVar(master=self.root,value=11)
@@ -209,16 +212,18 @@ class Window:
         root.geometry(f'{min(self._avail_w,1380+scale*22)}x{min(self._avail_h,840+scale*40)}')
         root.minsize(min(1024,self._avail_w),min(640,self._avail_h))
         root.protocol('WM_DELETE_WINDOW',self.close)
-        self.configure_style()
-        self.build()
-        self.show_page('Пакеты')
-        self.drain_timer=root.after(40,self.drain)
-        self.usb_timer=root.after(150,self.poll_usb) if autoload else None
         # Stop Tcl callbacks before child widgets are destroyed, including when
         # a caller destroys the root directly rather than using WM_DELETE_WINDOW.
         self._destroy_root=root.destroy
         root.destroy=self._destroy_with_cleanup
         root.bind('<Destroy>',self.stop_timers,add='+')
+        self.configure_style()
+        self.build()
+        self.show_page('Пакеты')
+        self.drain_timer=root.after(40,self.drain)
+        self.usb_timer=root.after(150,self.poll_usb) if autoload else None
+        self._building=False
+        self._sync_page_scroll()
 
     def configure_style(self):
         p=THEMES[self.theme.get()]; self.palette=p
@@ -961,52 +966,76 @@ class Window:
         except (tk.TclError,ValueError):
             pass
 
+    def _layout_ready(self):
+        return (getattr(self,'root',None) is not None
+                and not getattr(self,'_building',True)
+                and not getattr(self,'_closing',True)
+                and not getattr(self,'_destroyed',False))
+
+    def _page_layout_state(self):
+        return (self.current_page,
+                self._fit_signature.get(self.current_page),
+                tuple((canvas.winfo_width(),canvas.winfo_height(),
+                       host.winfo_width(),host.winfo_height(),
+                       host.winfo_reqwidth(),host.winfo_reqheight(),
+                       canvas.cget('scrollregion'),canvas.xview(),canvas.yview(),
+                       self.page_hscrolls[name].winfo_manager(),
+                       self.page_vscrolls[name].winfo_manager())
+                      for name,canvas in self.page_canvases.items()
+                      for host in (self.page_hosts[name],)))
+
     def _sync_page_scroll(self):
-        if (self._closing or not hasattr(self,'page_host')
-                or not self.page_host.winfo_exists()):
+        if not self._layout_ready() or self._page_scroll_fault:
             return
-        if getattr(self,'_page_scroll_running',False):
-            self._page_scroll_dirty=True
+        if not self._page_scroll_active:
+            self._page_scroll_active=True
+            self._page_scroll_pass=0
+            self._page_scroll_last=None
+            self._page_scroll_stable=0
+        if self._page_scroll_running:
             return
-        if getattr(self,'_page_scroll_job',None) is None:
+        if self._page_scroll_job is None:
             self._page_scroll_job=self.root.after_idle(self._apply_page_scroll)
 
     def _apply_page_scroll(self):
-        self._page_scroll_job=None
-        if self._closing:
+        if not self._layout_ready() or self._page_scroll_running:
             return
-        if getattr(self,'_page_scroll_running',False):
-            self._page_scroll_dirty=True
+        self._page_scroll_job=None
+        if self._page_scroll_fault:
             return
         self._page_scroll_running=True
         try:
-            pages=tuple(
-                (canvas,self.page_hosts[name],self.page_host_windows[name],
-                 self.page_hscrolls[name],self.page_vscrolls[name])
-                for name,canvas in self.page_canvases.items())
-            def state():
-                return tuple((canvas.winfo_width(),canvas.winfo_height(),
-                              host.winfo_reqwidth(),host.winfo_reqheight(),
-                              horizontal.winfo_manager(),vertical.winfo_manager())
-                             for canvas,host,_,horizontal,vertical in pages)
-            while not self._closing:
-                self._page_scroll_dirty=False
-                self.root.update_idletasks()
-                self._reflow_active()
-                self.root.update_idletasks()
-                before=state()
-                for canvas,host,window,_,_ in pages:
-                    self._apply_canvas_scroll(canvas,host,window)
-                self.root.update_idletasks()
-                signature=(self.host_canvas.winfo_width(),
-                           int(self.font_size.get()),self.theme.get())
-                if (not self._page_scroll_dirty and state()==before
-                        and self._fit_signature.get(self.current_page)==signature):
-                    break
+            before=self._page_layout_state()
+            self._reflow_active()
+            if not self._layout_ready():
+                return
+            for name,canvas in self.page_canvases.items():
+                self._apply_canvas_scroll(canvas,self.page_hosts[name],
+                                          self.page_host_windows[name])
+            after=self._page_layout_state()
         except tk.TclError:
-            pass
+            if self._layout_ready():
+                self._page_scroll_fault=True
+                self._page_scroll_active=False
+                raise
+            return
         finally:
-            self._page_scroll_running=False
+            if not getattr(self,'_destroyed',False):
+                self._page_scroll_running=False
+        if not self._layout_ready():
+            return
+        self._page_scroll_pass+=1
+        unchanged=before==after==self._page_scroll_last
+        self._page_scroll_stable=self._page_scroll_stable+1 if unchanged else 0
+        self._page_scroll_last=after
+        if self._page_scroll_stable>=2:
+            self._page_scroll_active=False
+            return
+        if self._page_scroll_pass>=32:
+            self._page_scroll_active=False
+            self._page_scroll_fault=True
+            raise RuntimeError('Page layout did not converge after 32 idle passes')
+        self._sync_page_scroll()
 
     def _install_wheel_bindings(self, widget):
         sequences=['<MouseWheel>','<Shift-MouseWheel>',
@@ -1255,6 +1284,8 @@ class Window:
         self._fit_signature[self.current_page]=signature
 
     def _scrollbar_for(self,scrollbar,canvas,first,last):
+        if not self._layout_ready():
+            return
         try:
             scrollbar.set(first,last)
             if float(first)<=0.0 and float(last)>=1.0:
@@ -1518,7 +1549,7 @@ class Window:
         p=self.page(name);f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'Сброс привязок').pack(anchor='w')
         text='Штатное удаление привязок выбранных SIM. Это не сброс iPhone и не удаление данных.'
         intro=ttk.Label(f,text=text,wraplength=550);self._adaptive_wrap(intro,f,source=self.host_canvas);intro.pack(anchor='w',pady=6)
-        opts={s:tk.BooleanVar(value=False) for s in SLOTS};checks={};self.reset_labels={};self.reset_cards={}
+        opts={s:tk.BooleanVar(master=self.root,value=False) for s in SLOTS};checks={};self.reset_labels={};self.reset_cards={}
         hint=ttk.Label(f,text='Нажмите на карточки SIM, привязки которых нужно сбросить.',style='Muted.TLabel',wraplength=550);self._adaptive_wrap(hint,f,source=self.host_canvas);hint.pack(anchor='w')
         for i,s in enumerate(SLOTS,1):
             card=RoundedPanel(f,self.palette,padding=8,radius=12,fill_key='field',outer_key='panel');card.pack(fill='x',pady=4);self.rounded_panels.append(card);self.reset_cards[s]=card
@@ -2569,7 +2600,7 @@ class Window:
         self.btn(buttons,action,lambda:finish(True),primary=True,danger=danger).pack(side='right')
         cancel=self.btn(buttons,'Отмена',lambda:finish(False));cancel.pack(side='right',padx=8)
         if transcript and summary!=transcript.strip():
-            expanded=tk.BooleanVar(value=False)
+            expanded=tk.BooleanVar(master=self.root,value=False)
             def toggle():
                 expanded.set(not expanded.get());self.set_text(t,transcript.strip() if expanded.get() else summary);t.see('1.0')
                 detail.configure(text='Скрыть подробности' if expanded.get() else 'Подробности проверки')
@@ -2785,7 +2816,7 @@ class Window:
             box=ttk.Frame(f,style='Flat.Panel.TFrame',padding=(9,7));box.pack(fill='x',pady=3)
             selectable=bool(card.get('selectable'))
             if selectable and on_confirm is not None:
-                var=tk.BooleanVar(value=True)
+                var=tk.BooleanVar(master=self.root,value=True)
                 button=ttk.Button(box,text=card.get('title','SIM'),style='Primary.TButton')
                 def toggle_selection(v=var,b=button):
                     v.set(not v.get());b.configure(style='Primary.TButton' if v.get() else 'TButton')
@@ -3345,6 +3376,12 @@ class Window:
         if event is not None and root is not None and event.widget is not root:return
         if getattr(self,'_closing',False):return
         self._closing=True
+        job=getattr(self,'_page_scroll_job',None)
+        if job is not None:
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+            self._page_scroll_job=None
+        self._page_scroll_active=False
         if getattr(self,'_status_trace',None) is not None:
             self.status.trace_remove('write',self._status_trace);self._status_trace=None
         for var,token in self._ui_traces:
@@ -3362,7 +3399,7 @@ class Window:
             if kind=='ask':
                 _,_,done,answer=data
                 if not done.is_set():answer.append(False);done.set()
-        for name in ('drain_timer','usb_timer','_page_scroll_job'):
+        for name in ('drain_timer','usb_timer'):
             self._cancel_timer(name)
 
     def _abort_confirmation(self):
