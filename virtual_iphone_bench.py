@@ -44,14 +44,16 @@ def _guard_getaddrinfo(host, port, *args, **kwargs):
 
 def _guard_connect(sock, address, *args, **kwargs):
     host = address[0] if isinstance(address, tuple) else address
-    if sock.family == socket.AF_UNIX or _is_loopback(host):
+    af_unix = getattr(socket, "AF_UNIX", None)
+    if (af_unix is not None and sock.family == af_unix) or _is_loopback(host):
         return _ORIGINAL_CONNECT(sock, address, *args, **kwargs)
     raise OSError("Virtual bench: external socket connections are disabled")
 
 
 def _guard_connect_ex(sock, address, *args, **kwargs):
     host = address[0] if isinstance(address, tuple) else address
-    if sock.family == socket.AF_UNIX or _is_loopback(host):
+    af_unix = getattr(socket, "AF_UNIX", None)
+    if (af_unix is not None and sock.family == af_unix) or _is_loopback(host):
         return _ORIGINAL_CONNECT_EX(sock, address, *args, **kwargs)
     raise OSError("Virtual bench: external socket connections are disabled")
 

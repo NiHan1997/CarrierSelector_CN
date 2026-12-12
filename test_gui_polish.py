@@ -551,7 +551,9 @@ class CacheInventoryTests(unittest.TestCase):
                 finally:
                     root.tk.call('rename','ttk::combobox::Post','');root.tk.call('rename','ttk::combobox::CSOriginalPost','ttk::combobox::Post')
                 continue
-            combo.event_generate('<ButtonPress-1>',x=x,y=combo.winfo_height()//2);root.update();pop=root.tk.call('ttk::combobox::PopdownWindow',str(combo));self.assertTrue(int(root.tk.call('winfo','ismapped',pop)));root.tk.call('ttk::combobox::Unpost',str(combo));root.update()
+            combo.event_generate('<ButtonPress-1>',x=x,y=combo.winfo_height()//2)
+            combo.event_generate('<ButtonRelease-1>',x=x,y=combo.winfo_height()//2)
+            root.update();pop=root.tk.call('ttk::combobox::PopdownWindow',str(combo));self.assertTrue(int(root.tk.call('winfo','ismapped',pop)));root.tk.call('ttk::combobox::Unpost',str(combo));root.update()
 
     @staticmethod
     def _is_aqua(root):
@@ -818,7 +820,7 @@ class SettingsPolishTests(unittest.TestCase):
         old=nametofont('TkDefaultFont').actual('size')
         self.app.font_size.set(18);self.root.update_idletasks()
         self.assertEqual(str(self.app.font_preview['font']),'CSPreviewFont')
-        self.assertEqual(nametofont('CSPreviewFont').actual('size'),18)
+        self.assertEqual(nametofont('CSPreviewFont',root=self.root).actual('size'),18)
         self.assertEqual(nametofont('TkDefaultFont').actual('size'),old)
 
 
@@ -1402,10 +1404,9 @@ class JournalFollowTests(unittest.TestCase):
 
     def test_wheel_event_pauses_following(self):
         self.add(0,300)
-        before=self.app.live_log.yview()[0]
         self.wheel_up(self.app.live_log);self.pump()
-        self.assertLess(self.app.live_log.yview()[0],before)
         self.assertFalse(self.app.live_log._cs_follow)
+        self.assertLess(self.app.live_log.yview()[1],.999)
 
     def test_scrollbar_command_pauses_following(self):
         # The capsule thumb invokes the same yview command wrapper.

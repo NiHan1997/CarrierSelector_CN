@@ -55,7 +55,8 @@ class RC4PresentationTests(unittest.TestCase):
                 a.drain();self.root.update()
                 displayed=str(a.status_label.cget('text'))
                 self.assertTrue(displayed.endswith('…'),
-                                (displayed[:120], a.status_label.winfo_width()))
+                                (len(displayed), displayed[-60:], a.status_label.winfo_width(),
+                                 font.measure(displayed)))
                 self.assertTrue(all(font.measure(line)<=a.status_label.winfo_width()-4 for line in displayed.splitlines()))
                 self.assertIn('Очень длинное сообщение', ''.join(a.log))
                 self.assertEqual(self.geometry(),before)
@@ -306,7 +307,7 @@ class RC4PresentationTests(unittest.TestCase):
         return next((bar,canvas) for bar,canvas in a.scrollbar_targets.items()
                     if str(bar).startswith(str(card)+'.') and canvas.winfo_class()=='Canvas')
 
-    def _assert_confirmation_visible(self, overflowing=False):
+    def _assert_confirmation_visible(self, overflowing=None):
         a=self.app;self.root.update();card=a.confirm_frame
         self.assertIsInstance(card,RoundedPanel)
         self.assertEqual(int(card.cget('highlightthickness')),0)
@@ -314,6 +315,9 @@ class RC4PresentationTests(unittest.TestCase):
         self.assertLessEqual(card.winfo_height(),a.host.winfo_height())
         self.assertLessEqual(card.winfo_width(),a.host.winfo_width())
         bar,canvas=self._confirm_scrollbar()
+        box=canvas.bbox('all')
+        actual=bool(box and box[3]-box[1]>canvas.winfo_height()+1)
+        if overflowing is None:overflowing=actual
         self.assertEqual(bool(bar.winfo_ismapped()),overflowing)
         if overflowing:self.assertLess(canvas.yview()[1],1)
         else:
@@ -337,16 +341,16 @@ class RC4PresentationTests(unittest.TestCase):
                 with self.subTest(theme=theme,operation=operation):
                     answer=[];done=threading.Event()
                     a.confirm_dialog(operation,'Краткий план',done,answer)
-                    self._assert_confirmation_visible()
+                    self._assert_confirmation_visible(False)
                     a.pending_confirm(False);self.assertEqual(answer,[False])
             for action in ('Обновить привязки','Откатить обновление'):
                 with self.subTest(theme=theme,action=action):
                     answer=[]
                     a.confirm_sim_cards(action,'Выберите SIM',[{'title':'SIM 1','status':'Доступно','selectable':True,'update_index':1}],answer.append,on_confirm=lambda _:None)
-                    self._assert_confirmation_visible()
+                    self._assert_confirmation_visible(False)
                     a.pending_confirm(False);self.assertEqual(answer,[False])
             answer=[];a.confirm_inline('Удалить комплект кеша','Проверьте выбранное действие','Проверка',answer.append)
-            self._assert_confirmation_visible();a.pending_confirm(False);self.assertEqual(answer,[False])
+            self._assert_confirmation_visible(False);a.pending_confirm(False);self.assertEqual(answer,[False])
 
     def test_long_confirmation_scroll_is_real_and_footer_stays_visible(self):
         a=self.app
