@@ -812,10 +812,15 @@ class Window:
             self._reflow_job=None
             try:
                 self._reflow_active()
-                # A fit can shrink the page request; the canvas keeps its
-                # old scrollregion until it is recomputed, which would leave
-                # a horizontal scrollbar mapped over content that now fits.
-                self._sync_page_scroll()
+                # Apply the new page size synchronously: the fits changed the
+                # page request, and a queued idle pass may land after the
+                # tests (or a user) already look at the scrollbar.
+                job=getattr(self,'_page_scroll_job',None)
+                if job is not None:
+                    try:self.root.after_cancel(job)
+                    except tk.TclError:pass
+                    self._page_scroll_job=None
+                self._apply_page_scroll()
             except tk.TclError:pass
         try:self._reflow_job=self.root.after_idle(run)
         except tk.TclError:pass
