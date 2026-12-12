@@ -805,19 +805,7 @@ class Window:
         fit()
         return label
     def _schedule_reflow(self):
-        # One coalesced idle pass for the active page; _reflow_active() keeps
-        # the per-page signature cache, so identical geometry costs nothing.
-        if getattr(self,'_reflow_job',None) is not None:return
-        def run():
-            self._reflow_job=None
-            try:
-                self._reflow_active()
-                # Tk recalculates requested sizes after the fits return, so
-                # the page size is applied by a short timer, not inline.
-                self._sync_page_scroll()
-            except tk.TclError:pass
-        try:self._reflow_job=self.root.after_idle(run)
-        except tk.TclError:pass
+        self._sync_page_scroll()
 
     def _on_viewport(self,fit):
         # Reflow decisions depend on the width of the page's own canvas, not
@@ -974,31 +962,51 @@ class Window:
             pass
 
     def _sync_page_scroll(self):
-        if self._closing or not hasattr(self,'page_host') or not self.page_host.winfo_exists():
+        if (self._closing or not hasattr(self,'page_host')
+                or not self.page_host.winfo_exists()):
+            return
+        if getattr(self,'_page_scroll_running',False):
+            self._page_scroll_dirty=True
             return
         if getattr(self,'_page_scroll_job',None) is None:
-            self._page_scroll_job=self.root.after(1,self._apply_page_scroll)
+            self._page_scroll_job=self.root.after_idle(self._apply_page_scroll)
 
     def _apply_page_scroll(self):
         self._page_scroll_job=None
-        # Configure can fire while geometry is being recalculated. Do not
-        # re-enter the idle event loop or issue redundant geometry requests.
+        if self._closing:
+            return
+        if getattr(self,'_page_scroll_running',False):
+            self._page_scroll_dirty=True
+            return
+        self._page_scroll_running=True
         try:
-            canvas=self.host_canvas
-            item=self.page_host_window
-            width=max(1,canvas.winfo_width(),self.page_host.winfo_reqwidth())
-            height=max(1,canvas.winfo_height(),self.page_host.winfo_reqheight())
-            if float(canvas.itemcget(item,'width'))!=width:
-                canvas.itemconfigure(item,width=width)
-            if float(canvas.itemcget(item,'height'))!=height:
-                canvas.itemconfigure(item,height=height)
-            region=(0,0,width,height)
-            if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
-                canvas.configure(scrollregion=region)
-            first,last=canvas.xview()
-            self._page_hscrollbar(first,last)
+            pages=tuple(
+                (canvas,self.page_hosts[name],self.page_host_windows[name],
+                 self.page_hscrolls[name],self.page_vscrolls[name])
+                for name,canvas in self.page_canvases.items())
+            def state():
+                return tuple((canvas.winfo_width(),canvas.winfo_height(),
+                              host.winfo_reqwidth(),host.winfo_reqheight(),
+                              horizontal.winfo_manager(),vertical.winfo_manager())
+                             for canvas,host,_,horizontal,vertical in pages)
+            while not self._closing:
+                self._page_scroll_dirty=False
+                self.root.update_idletasks()
+                self._reflow_active()
+                self.root.update_idletasks()
+                before=state()
+                for canvas,host,window,_,_ in pages:
+                    self._apply_canvas_scroll(canvas,host,window)
+                self.root.update_idletasks()
+                signature=(self.host_canvas.winfo_width(),
+                           int(self.font_size.get()),self.theme.get())
+                if (not self._page_scroll_dirty and state()==before
+                        and self._fit_signature.get(self.current_page)==signature):
+                    break
         except tk.TclError:
             pass
+        finally:
+            self._page_scroll_running=False
 
     def _install_wheel_bindings(self, widget):
         sequences=['<MouseWheel>','<Shift-MouseWheel>',
@@ -1255,20 +1263,10 @@ class Window:
         except (tk.TclError,ValueError):pass
 
     def _sync_canvas_scroll(self,canvas,page_host,window):
-        if self._closing or not canvas.winfo_exists(): return
-        # Coalesce to idle: a Configure handler can run before Tk has applied
-        # the geometry that a scrollbar appearing/disappearing causes, which
-        # would otherwise keep the scrollbar oscillating in mapped state.
-        if getattr(canvas,'_cs_sync_job',None) is not None:return
-        try:
-            canvas._cs_sync_job=canvas.after(1,
-                lambda:self._apply_canvas_scroll(canvas,page_host,window,retry=True))
-        except tk.TclError:pass
+        self._sync_page_scroll()
 
-    def _apply_canvas_scroll(self,canvas,page_host,window,retry=False):
-        try:canvas._cs_sync_job=None
-        except tk.TclError:pass
-        if self._closing or not canvas.winfo_exists(): return
+    def _apply_canvas_scroll(self,canvas,page_host,window):
+        if self._closing or not canvas.winfo_exists():return
         try:
             width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth() if page_host is not None else 1)
             height=max(1,canvas.winfo_height(),page_host.winfo_reqheight() if page_host is not None else 1)
@@ -1278,18 +1276,11 @@ class Window:
             region=(0,0,width,height)
             if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
                 canvas.configure(scrollregion=region)
-            # A region change does not emit xscrollcommand when the visible
-            # fraction is unchanged, so refresh both scrollbars here.
             name=next((n for n,c in self.page_canvases.items() if c is canvas),None)
             if name is not None:
                 hscroll=self.page_hscrolls.get(name); vscroll=self.page_vscrolls.get(name)
                 if hscroll is not None:self._scrollbar_for(hscroll,canvas,*canvas.xview())
                 if vscroll is not None:self._scrollbar_for(vscroll,canvas,*canvas.yview())
-            if retry:
-                # ttk may still be recomputing requested sizes during this
-                # idle pass; verify once more after that work has run.
-                canvas._cs_sync_job=canvas.after_idle(
-                    lambda:self._apply_canvas_scroll(canvas,page_host,window,retry=False))
         except tk.TclError:pass
 
     def _key_scroll_for(self,canvas,amount):
@@ -2005,6 +1996,7 @@ class Window:
                                           sticky='w',
                                           padx=(0,6) if (row==0 and column<2) else 0,
                                           pady=0 if row==0 else (4,0))
+            self._sync_page_scroll()
         tools.bind('<Configure>',fit_tools,add='+');self._on_viewport(fit_tools)
         fit_tools()
         a,self.log_text=self.text_area(f);a.pack(fill='both',expand=True,pady=(4,0))
