@@ -89,7 +89,12 @@ cp -R "$PREFIX/." "$OUT/"
 
 tcl_sha="$(sha256sum "$OUT/lib/libtcl9.0.so" | awk '{print $1}')"
 tk_sha="$(sha256sum "$OUT/lib/libtcl9tk9.0.so" | awk '{print $1}')"
-tcl_init_sha="$(sha256sum "$OUT/lib/tcl9.0/init.tcl" | awk '{print $1}')"
+TCL_SCRIPTS="$OUT/lib/tcl9.0"
+[ -d "$TCL_SCRIPTS" ] || TCL_SCRIPTS="$OUT/lib/tcl9/9.0"
+test -f "$TCL_SCRIPTS/init.tcl" || { echo "missing Tcl script library" >&2; exit 1; }
+test -f "$OUT/lib/tk9.0/tk.tcl" || { echo "missing Tk script library" >&2; exit 1; }
+tcl_init_rel="${TCL_SCRIPTS#"$OUT/"}/init.tcl"
+tcl_init_sha="$(sha256sum "$TCL_SCRIPTS/init.tcl" | awk '{print $1}')"
 tk_tcl_sha="$(sha256sum "$OUT/lib/tk9.0/tk.tcl" | awk '{print $1}')"
 cat > "$OUT/manifest.json" <<JSON
 {
@@ -107,7 +112,7 @@ cat > "$OUT/manifest.json" <<JSON
     "lib/libtcl9tk9.0.so": "$tk_sha"
   },
   "scripts": {
-    "lib/tcl9.0/init.tcl": "$tcl_init_sha",
+    "$tcl_init_rel": "$tcl_init_sha",
     "lib/tk9.0/tk.tcl": "$tk_tcl_sha"
   }
 }

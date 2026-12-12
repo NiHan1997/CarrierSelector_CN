@@ -165,7 +165,9 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        python3 .github/scripts/verify_tcltk904_linux.py --prefix .runtime/tcltk904
+        TKINTER=$(ls .runtime/python/lib/python3.14/lib-dynload/_tkinter*.so | head -1)
+        test -n "$TKINTER"
+        python3 .github/scripts/verify_tcltk904_linux.py --prefix .runtime/tcltk904 --tkinter "$TKINTER"
 
     - name: Install the Xft Tcl/Tk libraries into the pinned runtime (Linux)
       if: runner.os == 'Linux'
