@@ -56,8 +56,10 @@ def main(argv: list[str]) -> int:
     for library in libraries:
         soname = subprocess.run(["readelf", "-d", str(library)], capture_output=True, text=True,
                                 check=True).stdout
-        if f"SONAME" not in soname or f"[{library.name}]" not in soname:
-            fail(f"{library.name} does not carry its own SONAME")
+        soname_lines = [line.strip() for line in soname.splitlines() if "SONAME" in line]
+        if not soname_lines or f"[{library.name}]" not in soname:
+            fail(f"{library.name} SONAME mismatch: {soname_lines or 'none'}")
+        print(f"verify_tcltk904_linux: {library.name} SONAME OK")
     if args.tkinter:
         extension = Path(args.tkinter).resolve()
         if not extension.is_file():
