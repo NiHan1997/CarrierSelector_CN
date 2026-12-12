@@ -812,15 +812,9 @@ class Window:
             self._reflow_job=None
             try:
                 self._reflow_active()
-                # Apply the new page size synchronously: the fits changed the
-                # page request, and a queued idle pass may land after the
-                # tests (or a user) already look at the scrollbar.
-                job=getattr(self,'_page_scroll_job',None)
-                if job is not None:
-                    try:self.root.after_cancel(job)
-                    except tk.TclError:pass
-                    self._page_scroll_job=None
-                self._apply_page_scroll()
+                # Tk recalculates requested sizes after the fits return, so
+                # the page size is applied by a short timer, not inline.
+                self._sync_page_scroll()
             except tk.TclError:pass
         try:self._reflow_job=self.root.after_idle(run)
         except tk.TclError:pass
@@ -983,7 +977,7 @@ class Window:
         if self._closing or not hasattr(self,'page_host') or not self.page_host.winfo_exists():
             return
         if getattr(self,'_page_scroll_job',None) is None:
-            self._page_scroll_job=self.root.after_idle(self._apply_page_scroll)
+            self._page_scroll_job=self.root.after(1,self._apply_page_scroll)
 
     def _apply_page_scroll(self):
         self._page_scroll_job=None
@@ -1267,7 +1261,7 @@ class Window:
         # would otherwise keep the scrollbar oscillating in mapped state.
         if getattr(canvas,'_cs_sync_job',None) is not None:return
         try:
-            canvas._cs_sync_job=canvas.after_idle(
+            canvas._cs_sync_job=canvas.after(1,
                 lambda:self._apply_canvas_scroll(canvas,page_host,window,retry=True))
         except tk.TclError:pass
 
