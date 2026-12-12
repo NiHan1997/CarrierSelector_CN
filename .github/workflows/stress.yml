@@ -63,7 +63,7 @@ jobs:
           build-tcltk: ${{ matrix.tcltk }}
       - name: Install virtual display packages (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb
+        run: sudo apt-get update && sudo apt-get install -y xvfb fonts-dejavu-core
       - name: Install dependencies
         shell: bash
         env:

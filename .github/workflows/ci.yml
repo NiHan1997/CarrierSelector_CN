@@ -99,7 +99,7 @@ jobs:
 
       - name: Install virtual display packages (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y xvfb imagemagick xdotool
+        run: sudo apt-get update && sudo apt-get install -y xvfb imagemagick xdotool fonts-dejavu-core
 
       - name: Install build dependencies
         shell: bash
@@ -278,7 +278,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = "Linux" ]; then
-            sudo apt-get update && sudo apt-get install -y xvfb
+            sudo apt-get update && sudo apt-get install -y xvfb fonts-dejavu-core
           fi
           "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
       - name: Measure click, tab, dialog and update latency
@@ -331,7 +331,7 @@ jobs:
           PY: ${{ steps.runtime.outputs.python }}
         run: |
           set -euo pipefail
-          sudo apt-get update && sudo apt-get install -y xvfb
+          sudo apt-get update && sudo apt-get install -y xvfb fonts-dejavu-core
           "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt \
             pyinstaller==6.22.3 coverage==7.18.0
       - name: Run both suites under coverage
