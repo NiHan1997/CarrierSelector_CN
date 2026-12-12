@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 build-output/
 .DS_Store
+# Branding layout for the DMG must survive a clean checkout.
+!.github/dmg/.DS_Store

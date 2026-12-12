@@ -96,18 +96,30 @@ class WorkflowPolicyTests(unittest.TestCase):
         rows = data["jobs"]["stress"]["strategy"]["matrix"]["include"]
         self.assertEqual({row["label"] for row in rows}, LABELS)
         self.assertGreaterEqual(data["jobs"]["stress"]["timeout-minutes"], 120)
+        # A release branch push must run the full stress on its commit; a tag
+        # then reuses that evidence instead of triggering another build.
+        triggers = data.get("on", data.get(True))  # PyYAML 1.1 parses "on" as True
+        self.assertEqual(triggers["push"]["branches"], ["release/**"])
 
-    def test_release_needs_every_gate_and_only_creates_a_draft(self):
+    def test_release_reuses_the_verified_commit_and_only_creates_a_draft(self):
         data = load("release.yml")
         draft = data["jobs"]["draft"]
-        self.assertEqual(set(draft["needs"]), {"ci", "stress"})
+        self.assertNotIn("needs", draft)
         self.assertIn("ref_type == 'tag'", draft["if"])
         self.assertEqual(draft["permissions"]["contents"], "write")
+        self.assertEqual(draft["permissions"]["actions"], "read")
         self.assertEqual(draft["environment"]["name"], "release-draft")
         text = (WORKFLOWS / "release.yml").read_text(encoding="utf-8")
+        self.assertIn("release_gate.py", text)
         self.assertIn("prepare_release.py", text)
         self.assertIn("draft_release.py", text)
         self.assertNotIn("gh release", text)
+        # A tag must not rebuild or retest what the release branch already
+        # verified: the draft only reuses runs of the same commit.
+        self.assertNotIn("workflow_call", text)
+        self.assertNotIn(".github/workflows/ci.yml", text)
+        self.assertNotIn(".github/workflows/stress.yml", text)
+        self.assertNotIn("build_native.py", text)
 
     def test_retry_requires_capacity_proof_and_attempt_cap(self):
         data = load("retry.yml")
@@ -145,18 +157,32 @@ class WorkflowPolicyTests(unittest.TestCase):
 
     def test_responsiveness_gates_are_wired(self):
         data = load("ci.yml")
-        names = set(data["jobs"])
-        self.assertIn("responsiveness", names)
-        self.assertIn("responsiveness-macos", names)
+        self.assertIn("responsiveness", data["jobs"])
+        rows = data["jobs"]["responsiveness"]["strategy"]["matrix"]["include"]
+        self.assertEqual({row["label"] for row in rows}, LABELS)
+        self.assertEqual({row["artifact"] for row in rows},
+                         {"responsiveness-macos", "responsiveness-macos-intel",
+                          "responsiveness-windows", "responsiveness-linux"})
         text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
         self.assertIn(".github/scripts/measure_responsiveness.py", text)
         self.assertIn("--mode ci", text)
+        # Both x86_64 desktop platforms are measured, not only Linux/ARM.
+        self.assertIn("macos-x86_64", text)
+        self.assertIn("windows-x64", text)
         config = json.loads((ROOT / ".github" / "responsiveness.json").read_text())
         reference = config["reference"]
         self.assertEqual(reference["feedback_ms"], 50)
         self.assertEqual(reference["ordinary_tabs_ms"], 100)
         self.assertEqual(set(reference["heavy_tabs_ms"]), {"Пакеты", "APN и MMS", "О программе"})
+        self.assertEqual(set(reference["heavy_tabs_ms"].values()), {100})
         self.assertGreater(config["ci"]["factor"], 1)
+        script = (ROOT / ".github" / "scripts" / "measure_responsiveness.py").read_text()
+        self.assertIn("for source in pages:", script)
+        self.assertIn("for target in pages:", script)
+        self.assertIn("first_visits", script)
+        self.assertIn("post_invalidation", script)
+        self.assertIn("next((value for value in candidates if value != previous), None)", script)
+        self.assertIn("last_font[other] = layout_font", script)
 
     def test_local_composite_action_paths_exist(self):
         for path in WORKFLOWS.glob("*.yml"):

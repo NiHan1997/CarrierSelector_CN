@@ -58,6 +58,14 @@ def measure(samples: int) -> dict:
         root.geometry("1220x700+20+20")
         settle(root)
         pages = list(app.pages)
+        # First activation after startup: shells are pre-built, so this must
+        # already display real content quickly.
+        first_visits: dict[str, float] = {}
+        for name in pages:
+            started = time.perf_counter()
+            app.show_page(name)
+            settle(root)
+            first_visits[name] = time.perf_counter() - started
         for _ in range(2):
             for name in pages:
                 app.show_page(name)
@@ -75,15 +83,24 @@ def measure(samples: int) -> dict:
 
         app._set_nav_style = styled
 
-        tab: dict[str, list[float]] = {name: [] for name in pages}
+        # Every directed pair: the slow path depends on the source page's
+        # body height and canvas scrollbar state, not on the destination alone.
+        transitions: dict[tuple[str, str], list[float]] = {}
         for _ in range(samples):
-            for name in pages:
-                app.show_page("Журнал операций")
-                settle(root)
-                started = time.perf_counter()
-                app.show_page(name)
-                settle(root)
-                tab[name].append(time.perf_counter() - started)
+            for source in pages:
+                for target in pages:
+                    if source == target:
+                        continue
+                    app.show_page(source)
+                    settle(root)
+                    started = time.perf_counter()
+                    app.show_page(target)
+                    settle(root)
+                    transitions.setdefault((source, target), []).append(
+                        time.perf_counter() - started)
+        tab: dict[str, list[float]] = {name: [] for name in pages}
+        for (source, target), values in transitions.items():
+            tab[target].extend(values)
 
         clicks: list[float] = []
         feedback: list[float] = []
@@ -100,7 +117,58 @@ def measure(samples: int) -> dict:
                 feedback.append(state["at"] - start)
         app._set_nav_style = original_style
 
+        # Each page's *first* activation after a real invalidation must be
+        # measured cold: change the font while a different page is active,
+        # then time the target activation. Alternate two sizes so every
+        # target sees a genuinely different font from its previous layout.
+        original_font = int(app.font_size.get())
+        candidates = []
+        for offset in (1, -1, 2, -2):
+            value = original_font + offset
+            if 8 <= value <= app.max_font and value not in candidates:
+                candidates.append(value)
+        original_theme = app.theme.get()
+        post_invalidation: dict[str, float] = {}
+        # Remember the font/theme each page was actually laid out with. The
+        # invalidation for a target must differ from that page's last layout,
+        # and it also lays out the "other" page, so both are recorded.
+        last_font = {name: original_font for name in pages}
+        last_theme = {name: original_theme for name in pages}
+        for name in pages:
+            other = "RESET" if name != "RESET" else "Пакеты"
+            app.show_page(other)
+            settle(root)
+            previous = last_font[name]
+            choice = next((value for value in candidates if value != previous), None)
+            if choice is not None:
+                app.font_size.set(choice)
+                layout_font = choice
+                layout_theme = app.theme.get()
+            else:
+                previous_theme = last_theme[name]
+                layout_theme = "light" if previous_theme != "light" else "dark"
+                app.theme.set(layout_theme)
+                layout_font = app.font_size.get()
+            app.configure_style()
+            settle(root)
+            last_font[other] = layout_font
+            last_theme[other] = layout_theme
+            started = time.perf_counter()
+            app.show_page(name)
+            settle(root)
+            post_invalidation[name] = time.perf_counter() - started
+            last_font[name] = layout_font
+            last_theme[name] = layout_theme
+        app.font_size.set(original_font)
+        app.theme.set(original_theme)
+        app.configure_style()
+        settle(root)
+
         dialogs: list[float] = []
+        # Measure the confirmation on a fixed page so the result does not
+        # depend on which page the invalidation loop happened to leave active.
+        app.show_page("Пакеты")
+        settle(root)
         for _ in range(max(5, samples // 3)):
             started = time.perf_counter()
             app.confirm_inline("Очистить кеш", "Проверка отклика", "", lambda value: None)
@@ -126,8 +194,15 @@ def measure(samples: int) -> dict:
                     "p95": ms(percentile(values, 0.95)),
                     "max": ms(max(values))}
 
+        transition_summary = {
+            f"{source}→{target}": summary(values)
+            for (source, target), values in transitions.items()
+        }
         return {
             "tabs": {name: summary(values) for name, values in tab.items()},
+            "transitions": transition_summary,
+            "first_visits": {name: ms(value) for name, value in first_visits.items()},
+            "post_invalidation": {name: ms(value) for name, value in post_invalidation.items()},
             "click": summary(clicks),
             "feedback_proxy": summary(feedback),
             "dialogs": summary(dialogs),
@@ -162,6 +237,17 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         budget = heavy_budget.get(name, ordinary_budget)
         if values["median"] > budget:
             failures.append(f"{name}: median {values['median']} ms > {budget} ms")
+    for key, values in report["transitions"].items():
+        destination = key.split("→", 1)[1]
+        budget = heavy_budget.get(destination, ordinary_budget)
+        if values["median"] > budget:
+            failures.append(f"transition {key}: median {values['median']} ms > {budget} ms")
+    # First visits include the first paint of a page's content and are
+    # reported as startup preparation, not gated as navigation.
+    for name, value in report["post_invalidation"].items():
+        budget = heavy_budget.get(name, ordinary_budget)
+        if value > budget:
+            failures.append(f"post_invalidation {name}: {value} ms > {budget} ms")
     # The full click includes the page switch; its target is the feedback
     # proxy below, so the total is reported but not gated against 100 ms.
     if report["feedback_proxy"]["p95"] > feedback_budget:
@@ -202,6 +288,15 @@ def main(argv: list[str]) -> int:
     for name, values in report["tabs"].items():
         budget = budgets["heavy_tabs_ms"].get(name, budgets["ordinary_tabs_ms"])
         lines.append(f"| {name} | {values['median']} | {values['p95']} | {values['max']} | {budget:.0f} |")
+    worst = sorted(report["transitions"].items(),
+                   key=lambda item: item[1]["median"], reverse=True)[:5]
+    lines += ["", "| slowest transition | median | max |", "|---|---|---|"]
+    for key, values in worst:
+        lines.append(f"| {key} | {values['median']} | {values['max']} |")
+    lines += ["", "first visits: " + ", ".join(
+                  f"{name} {value} ms" for name, value in report["first_visits"].items())]
+    lines.append("after invalidation: " + ", ".join(
+        f"{name} {value} ms" for name, value in report["post_invalidation"].items()))
     lines += ["", f"click p95 {report['click']['p95']} ms; feedback proxy p95 "
                   f"{report['feedback_proxy']['p95']} ms; dialog median "
                   f"{report['dialogs']['median']} ms; stall "

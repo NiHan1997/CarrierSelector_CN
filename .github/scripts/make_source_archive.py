@@ -34,6 +34,9 @@ def fail(message: str) -> None:
 
 
 def allowed(relative: Path) -> bool:
+    # Branding layout must survive a clean checkout and a source unpack.
+    if relative.as_posix() == '.github/dmg/.DS_Store':
+        return True
     if any(part in EXCLUDED_DIRS for part in relative.parts):
         return False
     name = relative.name
@@ -96,6 +99,8 @@ def verify(archive_path: Path) -> None:
                     fail(f"provenance hash mismatch after unpack: {relative}")
             if any(path.name.startswith("._") for path in root.rglob("*")):
                 fail("AppleDouble file appeared after a clean unpack")
+            if not (root / ".github" / "dmg" / ".DS_Store").is_file():
+                fail("DMG branding .DS_Store missing after clean unpack")
     print(f"make_source_archive: OK ({rows} inputs verified after clean unpack)")
 
 

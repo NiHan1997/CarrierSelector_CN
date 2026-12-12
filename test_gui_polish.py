@@ -158,7 +158,6 @@ class PolishTests(unittest.TestCase):
         try:
             self.root.update_idletasks()
             self.assertEqual(self.app.operation_state,'running')
-            self.assertEqual(self.app.activity_track.itemcget(self.app.activity_segment,'state'),'normal')
             self.assertEqual(str(self.app.nav['RESET']['state']),'disabled')
             self.app.show_page('Настройки');self.assertEqual(self.app.current_page,'Пакеты')
         finally:

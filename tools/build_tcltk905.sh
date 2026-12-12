@@ -165,6 +165,9 @@ for lib in "$OUT/lib/libtcl9.0.dylib" "$OUT/lib/libtcl9tk9.0.dylib"; do
     elif [ "$match_rc" -gt 1 ]; then
         echo "path scanner failed for $lib (status $match_rc)" >&2; exit 1
     fi
+    # Apple's linker only ad-hoc signs arm64 output; Intel output arrives
+    # unsigned, so sign every build before the verification below.
+    codesign --force --sign - "$lib"
     codesign --verify --strict "$lib"
 done
 set +e

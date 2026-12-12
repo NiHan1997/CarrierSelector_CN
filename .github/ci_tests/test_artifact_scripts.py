@@ -153,6 +153,13 @@ class PackagingLayoutTests(unittest.TestCase):
         self.assertIn("CarrierSelector/README.txt", names)
         self.assertFalse(any("7.0.0" in name for name in names))
 
+    def test_dmg_branding_assets_survive_a_clean_checkout(self):
+        assets = ROOT / ".github" / "dmg"
+        self.assertTrue((assets / ".DS_Store").is_file())
+        self.assertTrue((assets / ".background.tiff").is_file())
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("!.github/dmg/.DS_Store", ignore)
+
     def test_macos_bundle_name_is_constant(self):
         self.assertEqual(package_artifact.DMG_APP, "CarrierSelector.app")
 

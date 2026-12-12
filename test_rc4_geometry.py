@@ -105,7 +105,7 @@ class PackageGeometryTests(unittest.TestCase):
                 self.assertEqual(answers,[False])
 
 
-    def test_catalog_headings_align_and_are_marked_by_font_and_rule(self):
+    def test_catalog_headings_align_and_are_marked_by_bold_font(self):
         a=self.app
         for theme in ('dark','light'):
             a.theme.set(theme);a.configure_style();self.settle()
@@ -114,7 +114,8 @@ class PackageGeometryTests(unittest.TestCase):
                 self.assertEqual(str(a.tree.column(col,'anchor')),'w',col)
             # The heading cannot use a different fill: its square corners
             # would show inside the rounded table container. It is marked by
-            # the bold heading font and the rule drawn under the header.
+            # the bold heading font only; the decorative rule was removed by
+            # owner request.
             self.assertEqual(a.style.lookup('Catalog.Treeview.Heading','background'),
                              a.style.lookup('Catalog.Treeview','background'))
             self.assertEqual(str(a.style.lookup('Catalog.Treeview.Heading','font')),'CSHeadingFont')
@@ -124,26 +125,36 @@ class PackageGeometryTests(unittest.TestCase):
             self.assertTrue(rules)
             rule=rules[0]
             tree=a.tree
-            heading=getattr(tree,'_cs_heading_height',None)
-            linespace=nametofont('CSHeadingFont',root=a.root).metrics('linespace')
-            self.assertIsNotNone(heading)
-            self.assertGreaterEqual(heading,linespace+8)
-            self.assertLessEqual(heading,linespace+40)
-            # Measure the native heading boundary from the first real row,
-            # independently of the value the implementation cached.
             rows=tree.get_children()
             self.assertTrue(rows)
             box=tree.bbox(rows[0])
             self.assertTrue(box)
             native=box[1]
-            self.assertEqual(heading,native)
-            self.assertGreaterEqual(native,linespace+4)
             self.assertGreaterEqual(rule.winfo_rooty(),tree.winfo_rooty()+native-2)
             self.assertLessEqual(rule.winfo_rooty(),tree.winfo_rooty()+native+2)
-            self.assertGreaterEqual(rule.winfo_rootx(),tree.winfo_rootx())
-            self.assertLessEqual(rule.winfo_rootx()+rule.winfo_width(),
-                                 tree.winfo_rootx()+tree.winfo_width())
+            # The line is static: resizing the window must not move it.
+            static_y=rule.winfo_rooty()-tree.winfo_rooty()
+            self.root.geometry('1200x780')
+            self.settle()
+            self.assertEqual(rule.winfo_rooty()-tree.winfo_rooty(),static_y)
+            self.root.geometry('1360x860')
+            self.settle()
+            self.assertEqual(rule.winfo_rooty()-tree.winfo_rooty(),static_y)
             self.assertEqual(a.style.lookup('Catalog.Treeview.Heading','foreground'),a.palette['fg'])
+            # The cache table uses the same static rule and must measure its
+            # own native heading boundary once rows exist.
+            cache_rule=rules[1]
+            cache_tree=a.cache_tree
+            if not cache_tree.get_children():
+                cache_tree.insert('','end',values=('Model','Board','27.2','21A','1','1','ok'))
+            a._refresh_heading_rules()
+            self.settle()
+            cache_box=cache_tree.bbox(cache_tree.get_children()[0])
+            self.assertTrue(cache_box)
+            self.assertGreaterEqual(cache_rule.winfo_rooty(),
+                                    cache_tree.winfo_rooty()+cache_box[1]-2)
+            self.assertLessEqual(cache_rule.winfo_rooty(),
+                                 cache_tree.winfo_rooty()+cache_box[1]+2)
 
     def test_catalog_columns_share_available_width(self):
         a=self.app

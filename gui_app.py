@@ -35,6 +35,10 @@ STATUS_COLORS={
  'dark':{'waiting':'#ffc857','running':'#6cc7ff','success':'#74e2a5','error':'#ff8791','cancelled':'#b8c6d6'},
  'light':{'waiting':'#8a5a00','running':'#0b5f9e','success':'#146c43','error':'#b42336','cancelled':'#4f5f70'},
 }
+FOCUS_CLASSES=frozenset({
+ 'TButton','TCheckbutton','TRadiobutton','TCombobox','TEntry','TSpinbox',
+ 'TScale','Treeview','Text','Canvas','Listbox','TNotebook',
+})
 
 class RoundedPanel(tk.Frame):
     """Native panel with a cheap Canvas rounded background.
@@ -170,7 +174,7 @@ class Window:
         self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(value='Не запущена'); self.rounded_panels=[]
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
-        self._ui_traces=[]; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
+        self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
         self.status=tk.StringVar(value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(value='')
         self.theme_mode='system'; self.theme=tk.StringVar(value='light'); self.font_size=tk.IntVar(value=11)
         self._next_theme_probe=0.0; self._theme_probe_epoch=0; self._theme_probe_pending=False
@@ -288,7 +292,6 @@ class Window:
         if hasattr(self,'device_canvas'):self.device_canvas.configure(bg=p['panel'])
         if hasattr(self,'note_canvas'):self.note_canvas.configure(bg=p['panel'])
         if hasattr(self,'live_log'):self.live_log.tag_configure('muted',foreground=p['muted'])
-        if hasattr(self,'activity_track'):self._draw_activity()
         for panel in getattr(self,'rounded_panels',[]):
             if panel.winfo_exists():panel.apply_palette(p)
         for b,info in getattr(self,'nav_corners',{}).items():
@@ -385,13 +388,186 @@ class Window:
         button.configure(style=style)
         self._refresh_nav_corners(button)
 
-    def _fit_device(self):
-        if not hasattr(self,'left_column'):return
+    def _device_column_width(self):
         # The device column grows much slower than the font: at 18 pt a
         # proportional width would take 130 px away from every page.
-        width=max(260,280+max(0,self.font_size.get()-11)*8)
-        self.left_column.configure(width=width)
+        return max(260,280+max(0,self.font_size.get()-11)*8)
+
+    def _fit_device(self):
+        if not hasattr(self,'left_area'):return
+        width=self._device_column_width()
+        self.left_area.configure(width=width)
         self.device_label.configure(wraplength=max(120,width-104))
+
+    def _inside_widget(self,widget,ancestor):
+        while widget is not None:
+            if widget is ancestor:return True
+            widget=widget.master
+        return False
+
+    def _shell_of(self,widget):
+        shells={id(shell):shell for shell in getattr(self,'shells',{}).values()}
+        while widget is not None:
+            found=shells.get(id(widget))
+            if found is not None:return found
+            widget=getattr(widget,'master',None)
+        return None
+
+    def _install_focus_gate(self):
+        # A single Tcl predicate keeps keyboard traversal inside the active
+        # shell (and inside a modal confirmation), while preserving each
+        # widget's own takefocus semantics otherwise.
+        if getattr(self,'_takefocus_cmd',None) is None:
+            self._takefocus_cmd=self.root.register(self._takefocus_allowed)
+        originals=getattr(self,'_takefocus_originals',None)
+        if originals is None:
+            originals={};self._takefocus_originals=originals
+        stack=[self.root]
+        while stack:
+            widget=stack.pop()
+            try:stack.extend(widget.winfo_children())
+            except tk.TclError:continue
+            if widget in originals:continue
+            try:
+                if widget.winfo_class() not in FOCUS_CLASSES:continue
+                original=str(widget.cget('takefocus'))
+            except tk.TclError:continue
+            if original=='0':continue
+            originals[widget]=original
+            try:widget.configure(takefocus=self._takefocus_cmd)
+            except tk.TclError:pass
+
+    def _forget_focus_gate(self,widget):
+        originals=getattr(self,'_takefocus_originals',None)
+        if not originals:return
+        stack=[widget]
+        while stack:
+            current=stack.pop()
+            originals.pop(current,None)
+            try:stack.extend(current.winfo_children())
+            except tk.TclError:pass
+
+    def _takefocus_allowed(self,path):
+        try:widget=self.root.nametowidget(path)
+        except (KeyError,tk.TclError):return 0
+        if self.pending_confirm is not None:
+            return 1 if self._inside_widget(widget,self.confirm_frame) else 0
+        shell=self._shell_of(widget)
+        if shell is not None and shell is not getattr(self,'_active_shell',None):
+            return 0
+        original=self._takefocus_originals.get(widget,'')
+        if original not in ('','0','1'):
+            try:
+                result=self.root.tk.call('uplevel','#0',original,widget._w)
+                return 1 if str(result).strip().lower() not in ('','0','false','no') else 0
+            except tk.TclError:pass
+        try:
+            if widget.winfo_class() in ('TButton','TCheckbutton','TRadiobutton','TCombobox',
+                                        'TEntry','TSpinbox','TScale','TNotebook'):
+                if widget.cget('state')=='disabled':return 0
+            return 1 if widget.winfo_viewable() else 0
+        except tk.TclError:return 0
+
+    def _focusable_controls(self,frame):
+        found=[];stack=[frame]
+        while stack:
+            widget=stack.pop(0)
+            try:children=widget.winfo_children()
+            except tk.TclError:continue
+            for child in children:
+                try:
+                    if child.winfo_class() in FOCUS_CLASSES and child.winfo_viewable():
+                        disabled=('state' in child.keys() and child.cget('state')=='disabled')
+                        if str(child.cget('takefocus'))!='0' and not disabled:
+                            found.append(child)
+                except (tk.TclError,TypeError):pass
+                stack.append(child)
+        return found
+
+    def _remember_focus(self):
+        try:self._pre_confirm_focus=self.root.focus_get()
+        except tk.TclError:self._pre_confirm_focus=None
+
+    def _restore_focus(self):
+        focus=getattr(self,'_pre_confirm_focus',None)
+        self._pre_confirm_focus=None
+        if focus is not None:
+            try:
+                if focus.winfo_exists() and focus.winfo_viewable():
+                    focus.focus_set();return
+            except tk.TclError:pass
+        button=self.nav.get(self.current_page)
+        if button is not None:
+            try:button.focus_set()
+            except tk.TclError:pass
+
+    def _restore_footer(self):
+        footer=getattr(self,'_hidden_footer',None)
+        self._hidden_footer=None
+        if footer is None:return
+        try:
+            body=getattr(self,'page_bodies',{}).get(self.current_page)
+            if footer.winfo_exists() and not footer.winfo_manager():
+                footer.pack(side='bottom',fill='x',pady=(8,0),before=body)
+        except tk.TclError:
+            pass
+
+    def _confirmation_tab(self,backward):
+        if self.pending_confirm is None or self.confirm_frame is None:return None
+        widgets=self._focusable_controls(self.confirm_frame)
+        if not widgets:return 'break'
+        try:current=self.root.focus_get()
+        except tk.TclError:current=None
+        try:index=widgets.index(current)
+        except ValueError:index=None
+        if index is None:target=widgets[-1] if backward else widgets[0]
+        else:target=widgets[(index+(-1 if backward else 1))%len(widgets)]
+        try:target.focus_set()
+        except tk.TclError:pass
+        return 'break'
+
+    def _move_focus_out(self,shell):
+        if shell is None:return
+        try:focus=self.root.focus_get()
+        except tk.TclError:focus=None
+        if focus is None or self._shell_of(focus) is not shell:return
+        button=self.nav.get(self.current_page)
+        if button is not None:
+            try:button.focus_set()
+            except tk.TclError:pass
+
+    def _on_focus_reveal(self,event):
+        if self.pending_confirm is not None:return
+        widget=getattr(event,'widget',None)
+        if widget is None:return
+        shell=self._shell_of(widget)
+        if shell is None or shell is not getattr(self,'_active_shell',None):return
+        page_host=None;current=widget
+        while current is not None and current is not shell:
+            if current in getattr(self,'page_hosts',{}).values():
+                page_host=current;break
+            current=current.master
+        if page_host is None:return
+        canvas=None
+        for name,host in self.page_hosts.items():
+            if host is page_host:canvas=self.page_canvases[name];break
+        if canvas is None:return
+        try:
+            top=widget.winfo_rooty()-page_host.winfo_rooty()
+            bottom=top+max(1,widget.winfo_height())
+            height=max(1,page_host.winfo_height(),page_host.winfo_reqheight())
+            first,last=canvas.yview()
+            span=(last-first)*height
+            visible_top=first*height
+            visible_bottom=last*height
+            if top>=visible_top and bottom<=visible_bottom:return
+            if top<visible_top:
+                fraction=(top-8)/height
+            else:
+                fraction=(bottom-span+8)/height
+            target=max(0.0,min(max(0.0,1.0-(last-first)),fraction))
+            canvas.yview_moveto(target)
+        except tk.TclError:pass
 
     def _fit_sim(self,slot,width):
         for label in (self.sim_titles[slot],self.sim_labels[slot]):
@@ -584,8 +760,12 @@ class Window:
         return label
     def _on_viewport(self,fit):
         # Reflow decisions also depend on the viewport width, which can change
-        # while the reflowed frame keeps its own allocated size.
-        try:self.host_canvas.bind('<Configure>',lambda _e:fit(),add='+')
+        # while the reflowed frame keeps its own allocated size. The page
+        # context lets activation reflow only the page that becomes visible.
+        context=getattr(self,'_page_context',None)
+        self._viewport_fits.append((context,fit))
+        try:self.host_canvas.bind('<Configure>',
+            lambda _e,c=context,f=fit:(c is None or c==self.current_page) and f(),add='+')
         except tk.TclError:pass
     def _fit_status_text(self,*_args):
         label=self.status_label
@@ -639,37 +819,38 @@ class Window:
         self.status_refresh=self.btn(top,'Обновить устройство',self.refresh,guard=True);self.status_refresh.pack(side='right')
         status_body=ttk.Frame(top,style='Flat.Panel.TFrame');status_body.pack(side='left',fill='both',expand=True,padx=(0,8))
         self.status_label=ttk.Label(status_body,text=self.status.get(),style='Muted.TLabel',font='TkDefaultFont',width=1,justify='left');self.status_label.pack(fill='x',expand=True)
-        self.activity_track=tk.Canvas(status_body,height=5,bg=self.palette['panel'],highlightthickness=0,borderwidth=0)
-        self.activity_track.pack(fill='x');self.activity_segment=self.activity_track.create_line(0,2,1,2,width=5,capstyle='round',fill=self.palette['blue'])
-        self.activity_track.itemconfigure(self.activity_segment,state='hidden')
         self.status_label.bind('<Configure>',self._fit_status_text,add='+')
         self._status_trace=self.status.trace_add('write',self._fit_status_text)
         self._fit_status_bar()
-        self.package_footer=ttk.Frame(main)
-        # Pinned action bars: controls stay visible while the page work area
-        # shrinks with the window; only the active page's bar is packed.
-        self.page_footer_frames={name:ttk.Frame(main)
-                                 for name in ('RESET','Загрузка пакетов','Управление кешем','APN и MMS')}
-        self.body=ttk.Frame(main);self.body.pack(fill='both',expand=True)
-        self.build_device_journal(self.body)
-        self.host=ttk.Frame(self.body);self.host.pack(side='left',fill='both',expand=True)
-        self.host.rowconfigure(0,weight=1);self.host.columnconfigure(0,weight=1)
-        self.host_canvas=tk.Canvas(self.host,bg=self.palette['bg'],highlightthickness=0,borderwidth=0,takefocus=1)
-        self.host_scroll=ttk.Scrollbar(self.host,orient='vertical',command=self.host_canvas.yview)
-        self.host_hscroll=ttk.Scrollbar(self.host,orient='horizontal',command=self.host_canvas.xview)
-        self.host_canvas.grid(row=0,column=0,sticky='nsew');self.host_scroll.grid(row=0,column=1,sticky='ns');self.host_hscroll.grid(row=1,column=0,sticky='ew')
-        self.scrollbar_targets[self.host_scroll]=self.host_canvas;self.scrollbar_targets[self.host_hscroll]=self.host_canvas
-        self.host_canvas.configure(yscrollcommand=self._page_scrollbar,xscrollcommand=self._page_hscrollbar)
-        self.host_canvas.bind('<Prior>',lambda e:self._key_scroll(-1))
-        self.host_canvas.bind('<Next>',lambda e:self._key_scroll(1))
-        self.host_canvas.bind('<Home>',lambda e:self._key_scroll(-100))
-        self.host_canvas.bind('<End>',lambda e:self._key_scroll(100))
-        self.page_host=ttk.Frame(self.host_canvas,style='Flat.Panel.TFrame')
-        self.page_host_window=self.host_canvas.create_window(0,0,window=self.page_host,anchor='nw')
-        self.page_host.bind('<Configure>',lambda e:self._sync_page_scroll(),add='+')
-        self.host_canvas.bind('<Configure>',lambda e:self._sync_page_scroll(),add='+')
-        self._register_scroll(self.host_canvas,'y','x')
-        self.build_packages(); self.build_action('RESET');self.build_download();self.build_cache();self.build_help();self.build_log();self.build_settings();self.build_about();self._fit_device()
+        # One layout mechanism for all tabs: the device/journal column is a
+        # permanent left column spanning the whole work area, independent of
+        # the active page; the right deck holds the eight persistent shells
+        # (page body plus its own bottom panel).
+        self.work=ttk.Frame(main);self.work.pack(fill='both',expand=True)
+        self.left_area=ttk.Frame(self.work,width=288);self.left_area.pack(side='left',fill='y')
+        self.left_area.pack_propagate(False)
+        self.deck=ttk.Frame(self.work);self.deck.pack(side='left',fill='both',expand=True,padx=(8,0))
+        self.build_device_journal(self.left_area)
+        self.shells={};self.page_canvases={};self.page_hosts={}
+        self.page_host_windows={};self.page_vscrolls={};self.page_hscrolls={}
+        self.page_bodies={};self.page_footer_frames={}
+        self._page_builders={
+            'Пакеты':self.build_packages,
+            'RESET':lambda:self.build_action('RESET'),
+            'Загрузка пакетов':self.build_download,
+            'Управление кешем':self.build_cache,
+            'APN и MMS':self.build_help,
+            'Журнал операций':self.build_log,
+            'Настройки':self.build_settings,
+            'О программе':self.build_about,
+        }
+        self._make_shells()
+        for name,builder in self._page_builders.items():
+            self._enter_shell(name)
+            builder()
+        self._install_focus_gate()
+        self.root.bind_all('<FocusIn>',self._on_focus_reveal,add='+')
+        self._fit_device()
         self.update_controls()
         self._install_wheel_bindings(self.root)
         self.root.bind_all('<MouseWheel>',self._global_wheel,add='+')
@@ -904,25 +1085,129 @@ class Window:
         except tk.TclError:return None
 
     def page(self,name):
-        p=ttk.Frame(self.page_host);self.pages[name]=p;return p
+        p=ttk.Frame(self.page_host);self.pages[name]=p
+        p.pack(fill='both',expand=True)
+        return p
     def show_page(self,name):
         # Only a modal confirmation owns navigation. Background read/fetch/
         # download/cache work and safe writes do not make tabs unavailable.
         if self.pending_confirm is not None or (self.busy and self.mode=='write'):return
         self._display_page(name)
+    def _make_shells(self):
+        footer_pages=('Пакеты','RESET','Загрузка пакетов','Управление кешем','APN и MMS')
+        for name in self._page_builders:
+            shell=ttk.Frame(self.deck)
+            shell.place(x=0,y=0,relwidth=1,relheight=1)
+            footer=ttk.Frame(shell)
+            if name in footer_pages:
+                # Bottom panels live only in the right work area and keep the
+                # approved 8 px gap above them.
+                footer.pack(side='bottom',fill='x',pady=(8,0))
+                if name=='Пакеты': self.package_footer=footer
+                else: self.page_footer_frames[name]=footer
+            body=ttk.Frame(shell);body.pack(fill='both',expand=True)
+            host=ttk.Frame(body);host.pack(fill='both',expand=True)
+            host.rowconfigure(0,weight=1);host.columnconfigure(0,weight=1)
+            canvas=tk.Canvas(host,bg=self.palette['bg'],highlightthickness=0,borderwidth=0,takefocus=1)
+            vscroll=ttk.Scrollbar(host,orient='vertical',command=canvas.yview)
+            hscroll=ttk.Scrollbar(host,orient='horizontal',command=canvas.xview)
+            canvas.grid(row=0,column=0,sticky='nsew');vscroll.grid(row=0,column=1,sticky='ns');hscroll.grid(row=1,column=0,sticky='ew')
+            page_host=ttk.Frame(canvas,style='Flat.Panel.TFrame')
+            window=canvas.create_window(0,0,window=page_host,anchor='nw')
+            self.scrollbar_targets[vscroll]=canvas;self.scrollbar_targets[hscroll]=canvas
+            canvas.configure(
+                yscrollcommand=lambda f,l,s=vscroll,c=canvas:self._scrollbar_for(s,c,f,l),
+                xscrollcommand=lambda f,l,s=hscroll,c=canvas:self._scrollbar_for(s,c,f,l))
+            for sequence,amount in (('<Prior>',-1),('<Next>',1),('<Home>',-100),('<End>',100)):
+                canvas.bind(sequence,lambda e,a=amount,c=canvas:self._key_scroll_for(c,a))
+            page_host.bind('<Configure>',lambda e,c=canvas,ph=page_host,w=window:self._sync_canvas_scroll(c,ph,w),add='+')
+            canvas.bind('<Configure>',lambda e,c=canvas,ph=page_host,w=window:self._sync_canvas_scroll(c,ph,w),add='+')
+            self._register_scroll(canvas,'y','x')
+            self.shells[name]=shell;self.page_bodies[name]=body
+            self.page_hosts[name]=page_host;self.page_host_windows[name]=window
+            self.page_canvases[name]=canvas;self.page_vscrolls[name]=vscroll
+            self.page_hscrolls[name]=hscroll
+
+    def _footer_for(self,name):
+        if name=='Пакеты':return getattr(self,'package_footer',None)
+        return getattr(self,'page_footer_frames',{}).get(name)
+
+    def _enter_shell(self,name):
+        self.host_canvas=self.page_canvases[name]
+        self.page_host=self.page_hosts[name]
+        self.page_host_window=self.page_host_windows[name]
+        self.host_scroll=self.page_vscrolls[name]
+        self.host_hscroll=self.page_hscrolls[name]
+        self.host=self.page_canvases[name].master
+        self.body=self.page_bodies[name]
+        self._page_context=name
+
+    def _set_active_shell(self,name):
+        previous=getattr(self,'_active_shell',None)
+        self._enter_shell(name)
+        self._active_shell=self.shells[name]
+        self._move_focus_out(previous)
+        self._active_shell.lift()
+        self._reflow_active()
+
+    def _reflow_active(self):
+        signature=(self.host_canvas.winfo_width(),int(self.font_size.get()),self.theme.get())
+        if self._fit_signature.get(self.current_page)==signature: return
+        for context,fit in self._viewport_fits:
+            if context is None or context==self.current_page:
+                try:fit()
+                except tk.TclError:pass
+        self._fit_signature[self.current_page]=signature
+
+    def _scrollbar_for(self,scrollbar,canvas,first,last):
+        try:
+            scrollbar.set(first,last)
+            if float(first)<=0.0 and float(last)>=1.0:
+                if scrollbar.winfo_manager():scrollbar.grid_remove()
+            elif not scrollbar.winfo_manager():scrollbar.grid()
+        except (tk.TclError,ValueError):pass
+
+    def _sync_canvas_scroll(self,canvas,page_host,window):
+        if self._closing or not canvas.winfo_exists(): return
+        # Coalesce to idle: a Configure handler can run before Tk has applied
+        # the geometry that a scrollbar appearing/disappearing causes, which
+        # would otherwise keep the scrollbar oscillating in mapped state.
+        if getattr(canvas,'_cs_sync_job',None) is not None:return
+        try:
+            canvas._cs_sync_job=canvas.after_idle(
+                lambda:self._apply_canvas_scroll(canvas,page_host,window,retry=True))
+        except tk.TclError:pass
+
+    def _apply_canvas_scroll(self,canvas,page_host,window,retry=False):
+        try:canvas._cs_sync_job=None
+        except tk.TclError:pass
+        if self._closing or not canvas.winfo_exists(): return
+        try:
+            width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth() if page_host is not None else 1)
+            height=max(1,canvas.winfo_height(),page_host.winfo_reqheight() if page_host is not None else 1)
+            if window is not None:
+                if float(canvas.itemcget(window,'width'))!=width:canvas.itemconfigure(window,width=width)
+                if float(canvas.itemcget(window,'height'))!=height:canvas.itemconfigure(window,height=height)
+            region=(0,0,width,height)
+            if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
+                canvas.configure(scrollregion=region)
+            if retry:
+                # ttk may still be recomputing requested sizes during this
+                # idle pass; verify once more after that work has run.
+                canvas._cs_sync_job=canvas.after_idle(
+                    lambda:self._apply_canvas_scroll(canvas,page_host,window,retry=False))
+        except tk.TclError:pass
+
+    def _key_scroll_for(self,canvas,amount):
+        try:canvas.yview_scroll(amount,'units');return 'break'
+        except tk.TclError:return None
+
     def _display_page(self,name):
         self.current_page=name
         # Apply the selected tab before the page work; the event loop paints
         # it as soon as the handler yields.
         for n,b in self.nav.items():self._set_nav_style(b,n==name)
-        for p in self.pages.values():p.pack_forget()
-        self.pages[name].pack(fill='both',expand=True)
-        for frame in self.page_footer_frames.values():frame.pack_forget()
-        if name=='Пакеты':self.package_footer.pack(side='bottom',fill='x',before=self.body,pady=(8,0))
-        else:
-            self.package_footer.pack_forget()
-            if name in self.page_footer_frames:
-                self.page_footer_frames[name].pack(side='bottom',fill='x',before=self.body,pady=(8,0))
+        self._set_active_shell(name)
         self.update_log()
         self._sync_page_scroll()
         # Re-evaluate the scrollbar over a fresh page: forcing xview to the
@@ -930,23 +1215,25 @@ class Window:
         # scrollbar mapped although the new page fits.
         try:self.host_canvas.xview_moveto(0)
         except tk.TclError:pass
-        self._refresh_heading_rules()
         if name=='Журнал операций':self.update_log()
         if name=='Управление кешем':
             self.update_cache_summary()
             if self.autoload:
                 # Disk inventory can be slow; show the page first and refresh
-                # on the next idle turn without blocking the switch.
-                self.set_operation_state('running','Обновление инвентаря кеша')
-                self.root.after_idle(self._refresh_cache_after_switch)
+                # on the next idle turn without blocking the switch. An active
+                # operation owns the status until it finishes.
+                if self.busy or self.pending_confirm is not None:
+                    self.cache_inventory_pending=True
+                else:
+                    self.set_operation_state('running','Обновление инвентаря кеша')
+                    self.root.after_idle(self._refresh_cache_after_switch)
     def _refresh_cache_after_switch(self):
         if self.current_page!='Управление кешем' or not self.autoload:return
-        try:self.refresh_cache_inventory()
-        finally:self.set_operation_state('idle','')
+        self.refresh_cache_inventory()
     def build_device_journal(self,parent):
-        left=ttk.Frame(parent);left.pack(side='left',fill='y',padx=(0,8));self.left_column=left
-        left.configure(width=280);left.pack_propagate(False)
-        device_card=self.panel(left,padding=7);device_card.pack(fill='x',pady=(0,6));self.device_card=device_card
+        left=ttk.Frame(parent);self.left_column=left
+        left.pack(fill='both',expand=True)
+        device_card=self.panel(left,padding=7);device_card.pack(fill='x',pady=(0,8));self.device_card=device_card
         self.device_canvas=tk.Canvas(device_card,bg=self.palette['panel'],highlightthickness=0,borderwidth=0,height=150)
         self.device_canvas.pack(fill='both',expand=True)
         device=ttk.Frame(self.device_canvas,style='Flat.Panel.TFrame')
@@ -1082,7 +1369,9 @@ class Window:
         self.footer_buttons.append(self.btn(secondary,'Скачать все пакеты…',lambda:self.show_page('Загрузка пакетов')))
         self.update_bindings_button=self.btn(secondary,'Обновить привязки…',self.update_bindings,guard=True);self.footer_buttons.append(self.update_bindings_button)
         self.rollback_bindings_button=self.btn(secondary,'Откатить обновление…',self.rollback_bindings,guard=True);self.footer_buttons.append(self.rollback_bindings_button)
-        for button in self.footer_buttons:button.pack(side='left',padx=(0,6))
+        for index,button in enumerate(self.footer_buttons):
+            button.grid(row=0,column=index,sticky='ew',padx=(0 if index==0 else 8,0))
+            secondary.columnconfigure(index,weight=1,uniform='plan-actions')
 
     @staticmethod
     def auto_scroll(widget,first,last):
@@ -1261,7 +1550,9 @@ class Window:
             except tk.TclError:
                 pass
         self._fit_progress=fit_progress
-        self._progress_trace=self.progress_text.trace_add('write',lambda *a:fit_progress())
+        def progress_changed(*_args):
+            fit_progress()
+        self._progress_trace=self.progress_text.trace_add('write',progress_changed)
         row.bind('<Configure>',fit_progress,add='+')
         fit_progress()
         self.controls.extend((self.model_combo,self.board_combo,self.firmware_combo))
@@ -1301,11 +1592,23 @@ class Window:
             wrap=max(160,width)
             if int(float(tip.cget('wraplength') or 0))!=wrap:
                 tip.configure(wraplength=wrap)
-            if width-need < nametofont('TkDefaultFont').measure(tip.cget('text'))+20:
+            clear_info=self.clear_cache_button.grid_info()
+            if width<need:
+                # Even the buttons alone do not fit side by side: stack them
+                # and put the hint between the rows.
+                if int(clear_info.get('row',0))!=2:
+                    self.clear_cache_button.grid_configure(row=2,column=0,columnspan=3,
+                                                           sticky='e',pady=(6,0))
                 if int(info.get('row',0))!=1:
                     tip.grid_configure(row=1,column=0,columnspan=3,sticky='w',padx=0,pady=(6,0))
-            elif int(info.get('row',0))!=0:
-                tip.grid_configure(row=0,column=1,columnspan=1,sticky='w',padx=10,pady=0)
+            else:
+                if int(clear_info.get('row',0))!=0:
+                    self.clear_cache_button.grid_configure(row=0,column=2,sticky='e',pady=0)
+                if width-need < nametofont('TkDefaultFont').measure(tip.cget('text'))+20:
+                    if int(info.get('row',0))!=1:
+                        tip.grid_configure(row=1,column=0,columnspan=3,sticky='w',padx=0,pady=(6,0))
+                elif int(info.get('row',0))!=0:
+                    tip.grid_configure(row=0,column=1,columnspan=1,sticky='w',padx=10,pady=0)
         delete_tools.bind('<Configure>',fit_cache_tip,add='+')
         tip.grid(row=0,column=1,sticky='w',padx=10)
         fit_cache_tip()
@@ -1317,6 +1620,7 @@ class Window:
         cols=('model','board','ios','build','disk','total','status')
         self.cache_tree=ttk.Treeview(wrap,columns=cols,show='headings',selectmode='browse')
         self.cache_tree.bind('<<TreeviewSelect>>',lambda e:self.update_controls())
+        self._heading_rule(wrap,self.cache_tree)
         for col,label,w in zip(cols,('Модель / ProductType','Плата','iOS','Сборка','На диске','В каталоге','Состояние'),(215,75,65,90,80,85,200)):
             self.cache_tree.heading(col,text=label);self.cache_tree.column(col,width=w,minwidth=55,stretch=col in ('model','status'))
         sb=ttk.Scrollbar(wrap,orient='vertical',command=self.cache_tree.yview)
@@ -1325,84 +1629,64 @@ class Window:
         self.cache_tree.grid(row=0,column=0,sticky='nsew');sb.grid(row=0,column=1,sticky='ns');hs.grid(row=1,column=0,sticky='ew');wrap.columnconfigure(0,weight=1);wrap.rowconfigure(0,weight=1)
         self._cache_weights=dict(zip(cols,(215,75,65,90,80,85,200)))
         self.cache_tree.bind('<Configure>',self.fit_cache_columns,add='+')
-        self._heading_rule(wrap,self.cache_tree)
         self.scrollbar_targets[sb]=self.cache_tree;self.scrollbar_targets[hs]=self.cache_tree
         self._register_scroll(self.cache_tree,'y','x')
     def _heading_rule(self, wrap, tree):
+        # Static 1 px line under the table heading. Its y is measured once per
+        # font/theme and never recalculated during resize; only the width
+        # follows the table, so the line cannot drift with the geometry.
         rule=tk.Frame(wrap,bg=self.palette['line'],height=1)
         rules=getattr(self,'_heading_rules',None)
         if rules is None:
             rules=[];self._heading_rules=rules
         rules.append(rule)
-        cache={}
-
-        def heading_height():
-            # Heading height depends on the theme engine (clam on Linux, Aqua
-            # on macOS) and differs from font linespace + padding. Measure the
-            # first row offset instead of guessing it.
-            style_name=tree.cget('style') or 'Treeview'
-            padding=str(self.style.lookup(style_name+'.Heading','padding'))
-            key=(self.font_size.get(),self.theme.get(),style_name,padding)
-            if key in cache:
-                return cache[key]
-            linespace=nametofont('CSHeadingFont',root=self.root).metrics('linespace')
-            height=None
-            try:
-                rows=tree.get_children()
-                if rows:
-                    box=tree.bbox(rows[0])
-                    # No nested update_idletasks here: this runs inside
-                    # <Configure>, and re-entering idle processing there
-                    # stalls the GUI under resize storms.
-                    if box and box[1]>=linespace:
-                        height=int(box[1]); cache[key]=height
-            except tk.TclError:
-                height=None
-            if height is None:
-                height=linespace+18
-            return height
-
+        state={'y':None,'measured':False}
         self_ref=weakref.ref(self); tree_ref=weakref.ref(tree)
 
-        def place(_event=None):
-            # Weak references keep the rule free of a Window<->widget cycle:
-            # destroyed windows must be collectible without extra GC passes.
+        def measure_y():
             window=self_ref(); target=tree_ref()
-            if window is None or target is None:
-                return
+            if window is None or target is None:return None
             try:
-                height=heading_height()
-                target._cs_heading_height=height
-                rule.place(in_=target,x=10,y=height-1,width=max(1,target.winfo_width()-20))
+                linespace=nametofont('CSHeadingFont',root=window.root).metrics('linespace')
+                rows=target.get_children()
+                if rows:
+                    box=target.bbox(rows[0])
+                    if box and box[1]>=linespace:return int(box[1]),True
+                return linespace+18,False
+            except tk.TclError:
+                return None
+
+        def place(_event=None,remeasure=False):
+            window=self_ref(); target=tree_ref()
+            if window is None or target is None:return
+            try:
+                if remeasure or not state['measured']:
+                    state['y'],state['measured']=measure_y() or (None,False)
+                if state['y'] is None:return
+                rule.place(in_=target,x=10,y=max(0,state['y']-1))
+                rule.place_configure(width=max(1,target.winfo_width()-20))
                 rule.lift()
             except tk.TclError:
                 pass
         tree.bind('<Configure>',place,add='+')
         wrap.bind('<Configure>',place,add='+')
-        rule._cs_place=place
+        rule._cs_place=lambda:place(remeasure=True)
         def cancel(event=None):
-            if event is not None and event.widget is not rule:
-                return
-            pending=getattr(rule,'_cs_place_after',None)
-            if pending is not None:
-                try:rule.after_cancel(pending)
-                except tk.TclError:pass
-                rule._cs_place_after=None
+            if event is not None and event.widget is not rule:return
+            try:rules.remove(rule)
+            except ValueError:pass
         rule.bind('<Destroy>',cancel,add='+')
         place()
-        return rule
+
     def _refresh_heading_rules(self):
-        for rule in getattr(self,'_heading_rules',()):
-            try:rule.configure(bg=self.palette['line'])
-            except tk.TclError:pass
-            place=getattr(rule,'_cs_place',None)
-            if place is not None:
-                pending=getattr(rule,'_cs_place_after',None)
-                if pending is not None:
-                    try:rule.after_cancel(pending)
-                    except tk.TclError:pass
-                try:rule._cs_place_after=rule.after_idle(place)
-                except tk.TclError:rule._cs_place_after=None
+        for rule in list(getattr(self,'_heading_rules',())):
+            try:
+                rule.configure(bg=self.palette['line'])
+                place=getattr(rule,'_cs_place',None)
+                if place is not None:place()
+            except tk.TclError:
+                pass
+
     def fit_cache_columns(self, event):
         try:
             if event.width<50:
@@ -1442,6 +1726,8 @@ class Window:
         self.fit_cache_columns(_W())
         self.update_controls()
         self.inventory_summary.configure(text=f"Комплектов: {len(rows)} · пакетов на диске: {sum(r['count'] for r in rows)}" if rows else 'Скачанных комплектов в кеше нет.')
+        try:self.root.after_idle(self._refresh_heading_rules)
+        except tk.TclError:pass
     def delete_selected_cache(self):
         if self.busy or self.pending_confirm is not None:return
         selected=self.cache_tree.selection()
@@ -1491,7 +1777,9 @@ class Window:
                 else:
                     button.grid_configure(row=i,column=0,columnspan=2,padx=2,pady=2)
         def select_country(*_):
-            for child in ops.winfo_children():child.destroy()
+            for child in ops.winfo_children():
+                self._forget_focus_gate(child)
+                child.destroy()
             self.apn_operator_buttons={}
             choices=groups[country.get()]
             for i,name in enumerate(choices):
@@ -1500,6 +1788,8 @@ class Window:
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
             fit_ops()
+            # Buttons created after startup must obey the same focus gate.
+            self._install_focus_gate()
         if any(groups.values()):ops.bind('<Configure>',fit_ops,add='+');self._on_viewport(fit_ops)
         def select_operator(*_):
             for name,b in getattr(self,'apn_operator_buttons',{}).items():b.configure(style='Primary.TButton' if name==operator.get() else 'TButton')
@@ -1635,7 +1925,7 @@ class Window:
             if self.operation_state not in ('success','error','cancelled'):
                 self.status_label.configure(style='Muted.TLabel')
                 self.status.set(label+'…')
-        self.log.append(self.timestamp(label+' · начало операции'));self.update_log();self._draw_activity()
+        self.log.append(self.timestamp(label+' · начало операции'));self.update_log()
         self.update_controls()
         def worker():
             try:
@@ -1670,7 +1960,6 @@ class Window:
         if self._closing:return
         try:
             self._drain_events()
-            self._draw_activity()
             if self.autoload:
                 self._refresh_system_theme()
         except Exception as exc:
@@ -1770,21 +2059,9 @@ class Window:
                     if callback:
                         try:callback(result)
                         except Exception as exc:self.notice('Интерфейс',str(exc))
-                self.log.append(self.timestamp(label+(' · ошибка: '+str(error) if error else ' · операция завершена')));self.update_controls();self.update_log();self._draw_activity()
+                self.log.append(self.timestamp(label+(' · ошибка: '+str(error) if error else ' · операция завершена')));self.update_controls();self.update_log()
                 if self.cache_inventory_pending and self.current_page=='Управление кешем':self.refresh_cache_inventory()
         if log_changed:self.update_log()
-    def _draw_activity(self):
-        if not hasattr(self,'activity_track'):return
-        if self.activity_track.cget('bg')!=self.palette['panel']:self.activity_track.configure(bg=self.palette['panel'])
-        active=self.busy and self.pending_confirm is None and self.operation_state!='waiting'
-        if not active:
-            if self.activity_track.itemcget(self.activity_segment,'state')!='hidden':self.activity_track.itemconfigure(self.activity_segment,state='hidden')
-            return
-        width=max(1,self.activity_track.winfo_width());segment=max(1,width*.28)
-        phase=(time.monotonic()%1.8)/1.8;pos=(1-abs(2*phase-1))*(width-segment)
-        self.activity_track.coords(self.activity_segment,pos,2,pos+segment,2)
-        self.activity_track.itemconfigure(self.activity_segment,state='normal',fill=self.state_color('waiting') if getattr(self,'awaiting_unlock',False) else self.palette['blue'])
-
     def state_color(self,state):
         return STATUS_COLORS.get(self.theme.get(),STATUS_COLORS['dark']).get(state,self.palette['line'])
 
@@ -1802,7 +2079,6 @@ class Window:
         self.operation_state=state;self.awaiting_unlock=False;message=self._user_text(message).replace('\n',' · ')
         icon={'waiting':'●','running':'●','success':'●','error':'●','cancelled':'●'}.get(state,'●')
         self.status.set(f'{icon} {message}')
-        if hasattr(self,'activity_track'):self._draw_activity()
         if hasattr(self,'status_label'):
             self.status_label.configure(style=f'Operation.{state}.TLabel' if state in STATUS_COLORS[self.theme.get()] else 'Muted.TLabel')
 
@@ -1976,7 +2252,13 @@ class Window:
             frame._cs_fitting=False
 
     def _confirmation_shell(self):
-        self.package_footer.pack_forget()
+        # Hide the page's own bottom panel; the permanent left column is not
+        # affected and the work area above the panel expands.
+        footer=self._footer_for(self.current_page)
+        self._hidden_footer=footer if footer is not None and footer.winfo_manager() else None
+        if self._hidden_footer is not None:
+            try:self._hidden_footer.pack_forget()
+            except tk.TclError:self._hidden_footer=None
         overlay=tk.Frame(self.host,bg=self.palette['bg'],highlightthickness=0,borderwidth=0)
         overlay.place(relx=0,rely=0,relwidth=1,relheight=1)
         # Remember the full-window layer itself: destroying only the card
@@ -2029,9 +2311,18 @@ class Window:
                 overlay.after_cancel(pending[0]);pending[0]=None
         for w in (overlay,canvas,f,buttons):w.bind('<Configure>',schedule,add='+')
         overlay.bind('<Destroy>',cleanup,add='+');schedule()
+        self._confirm_tab_ids=[]
+        for sequence,backward in (('<Tab>',False),('<Shift-Tab>',True),('<ISO_Left_Tab>',True)):
+            try:ident=self.root.bind(sequence,lambda e,b=backward:self._confirmation_tab(b),add='+')
+            except tk.TclError:continue
+            self._confirm_tab_ids.append((sequence,ident))
         return overlay,f,buttons
 
     def _destroy_confirmation(self,overlay):
+        for sequence,ident in getattr(self,'_confirm_tab_ids',[]):
+            try:self.root.unbind(sequence,ident)
+            except tk.TclError:pass
+        self._confirm_tab_ids=[]
         if getattr(self,'confirm_overlay',None) is overlay:
             self.confirm_overlay=None
         def inside(widget):
@@ -2057,7 +2348,7 @@ class Window:
         self.set_operation_state('waiting','Требуется ваше подтверждение')
         self.confirm_requires_device=any(word in action for word in ('Привязать','Сбросить','Сброс','Обновить','Откатить'))
         old_page=self.current_page
-        for page in self.pages.values():page.pack_forget()
+        self._remember_focus()
         outer,f,buttons=self._confirmation_shell()
         f.columnconfigure(0,weight=1);f.rowconfigure(4,weight=0)
         self.confirm_title=ttk.Label(f,text=action,style='Operation.waiting.Title.TLabel');self.confirm_title.grid(row=1,column=0,sticky='w',pady=(0,5))
@@ -2086,7 +2377,10 @@ class Window:
                 # its autoload refresh must not win the busy-lock race.
                 reply(approved)
             finally:
-                try:self._display_page(old_page);self.update_controls()
+                try:
+                    self._restore_footer()
+                    self._display_page(old_page)
+                    self.update_controls();self._restore_focus()
                 except Exception:pass
         self.pending_confirm=finish;self.confirm_reply=reply
         danger=any(word in action for word in ('Сброс','Сбро','Удал','Очист'))
@@ -2263,6 +2557,8 @@ class Window:
             iid=self.tree.insert('','end',values=(r['label'],r['country'],r['identifier'],r['version'],r['cache']),image=self.star_image if slot in r['recommended'] else '');self.rowmap[iid]=r
         total=len(self.view['rows'])
         self.table_summary.configure(text=f'Показано {len(self.rowmap)} из {total}');self.row_note.configure(text='Выберите строку для просмотра полного названия и примечаний.');self.note_canvas.yview_moveto(0);self.resize_columns(type('Width',(),{'width':self.tree.winfo_width()})())
+        try:self.root.after_idle(self._refresh_heading_rules)
+        except tk.TclError:pass
     def show_row_note(self):
         sel=self.tree.selection();r=self.rowmap.get(sel[0]) if sel else None
         if r:self.row_note.configure(text=r['label']+' · '+r['notes'].get('kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo',''))
@@ -2293,7 +2589,7 @@ class Window:
         self.set_operation_state('waiting','Требуется ваше подтверждение')
         self.confirm_requires_device=True
         old_page=self.current_page
-        for page in self.pages.values():page.pack_forget()
+        self._remember_focus()
         outer,f,buttons=self._confirmation_shell()
         self.confirm_title=ttk.Label(f,text=action,style='Operation.waiting.Title.TLabel');self.confirm_title.pack(anchor='w',pady=(0,5))
         ttk.Label(f,text=instruction,wraplength=550,justify='left').pack(anchor='w',pady=(0,8))
@@ -2387,7 +2683,10 @@ class Window:
                 if value and on_confirm is not None:on_confirm(selected)
                 else:reply(bool(value))
             finally:
-                try:self._display_page(old_page);self.update_controls()
+                try:
+                    self._restore_footer()
+                    self._display_page(old_page)
+                    self.update_controls();self._restore_focus()
                 except Exception:pass
         self.pending_confirm=finish;self.confirm_reply=reply
         danger=any(word in action for word in ('Сброс','Сбро','Удал','Очист'))
@@ -2827,7 +3126,6 @@ class Window:
             try:self._fit_progress()
             except (AttributeError,tk.TclError):pass
         if blocked:self._block_visual_controls()
-        self._draw_activity()
         for b in self.nav.values():b.configure(state='disabled' if nav_blocked else 'normal')
     def _cancel_timer(self,name):
         token=getattr(self,name,None)
@@ -2879,7 +3177,10 @@ class Window:
         elif frame is not None:
             try:self._destroy_confirmation(frame)
             except Exception:pass
-        try:self._display_page(self.current_page)
+        try:
+            self._restore_footer()
+            self._display_page(self.current_page)
+            self._restore_focus()
         except Exception:pass
 
     def _destroy_with_cleanup(self):

@@ -37,10 +37,28 @@ def tcl_images(root):
 
 
 def fd_count():
-    try:
-        return len(os.listdir('/dev/fd'))
-    except OSError:
+    if sys.platform == 'win32':
+        try:
+            import ctypes
+            from ctypes import wintypes
+            kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel32.GetProcessHandleCount.argtypes = (wintypes.HANDLE,
+                                                       ctypes.POINTER(wintypes.DWORD))
+            kernel32.GetProcessHandleCount.restype = wintypes.BOOL
+            count = wintypes.DWORD()
+            if kernel32.GetProcessHandleCount(kernel32.GetCurrentProcess(),
+                                              ctypes.byref(count)):
+                return int(count.value)
+        except (OSError, AttributeError):
+            pass
         return -1
+    for path in ('/dev/fd', '/proc/self/fd'):
+        try:
+            return len(os.listdir(path))
+        except OSError:
+            continue
+    return -1
 
 
 def rss_mb():
@@ -49,10 +67,40 @@ def rss_mb():
             out = subprocess.run(['ps', '-o', 'rss=', '-p', str(os.getpid())],
                                  capture_output=True, text=True, timeout=5).stdout.strip()
             return round(int(out.split()[0]) / 1024, 1) if out else -1
+        if sys.platform == 'win32':
+            import ctypes
+            from ctypes import wintypes
+
+            class ProcessMemoryCounters(ctypes.Structure):
+                _fields_ = [
+                    ('cb', wintypes.DWORD),
+                    ('PageFaultCount', wintypes.DWORD),
+                    ('PeakWorkingSetSize', ctypes.c_size_t),
+                    ('WorkingSetSize', ctypes.c_size_t),
+                    ('QuotaPeakPagedPoolUsage', ctypes.c_size_t),
+                    ('QuotaPagedPoolUsage', ctypes.c_size_t),
+                    ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
+                    ('QuotaNonPagedPoolUsage', ctypes.c_size_t),
+                    ('PagefileUsage', ctypes.c_size_t),
+                    ('PeakPagefileUsage', ctypes.c_size_t),
+                ]
+
+            kernel32 = ctypes.WinDLL('kernel32', use_last_error=True)
+            psapi = ctypes.WinDLL('psapi', use_last_error=True)
+            kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+            psapi.GetProcessMemoryInfo.argtypes = (
+                wintypes.HANDLE, ctypes.POINTER(ProcessMemoryCounters), wintypes.DWORD)
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+            counters = ProcessMemoryCounters()
+            counters.cb = ctypes.sizeof(counters)
+            if psapi.GetProcessMemoryInfo(kernel32.GetCurrentProcess(),
+                                          ctypes.byref(counters), counters.cb):
+                return round(counters.WorkingSetSize / 1048576, 1)
+            return -1
         with open('/proc/self/statm') as fh:
             pages = int(fh.read().split()[1])
         return round(pages * os.sysconf('SC_PAGE_SIZE') / 1048576, 1)
-    except (OSError, ValueError, IndexError, subprocess.SubprocessError):
+    except (OSError, ValueError, IndexError, subprocess.SubprocessError, AttributeError):
         return -1
 
 
@@ -271,11 +319,16 @@ def main() -> int:
     report['live_log_follow'] = bool(getattr(live, '_cs_follow', True))
     root.destroy()
     report['callback_errors_details'] = callback_errors[:5]
+    measured = (report['fd_start'] >= 0 and report['fd_end'] >= 0
+                and report['rss_start_mb'] >= 0 and report['rss_end_mb'] >= 0)
+    report['metrics_ok'] = measured
     if args.inject_errors:
-        report['healthy'] = (report['bgerrors'] >= 1 and extra_bgerrors >= 1
+        report['healthy'] = (measured and report['bgerrors'] >= 1
+                             and extra_bgerrors >= 1
                              and len(callback_errors) >= 1)
     else:
-            report['healthy'] = (not callback_errors and report['bgerrors'] == 0
+            report['healthy'] = (measured
+                             and not callback_errors and report['bgerrors'] == 0
                              and extra_bgerrors == 0
                              and not report['threads'] and not report['busy']
                              and report['after_tokens'] <= 2

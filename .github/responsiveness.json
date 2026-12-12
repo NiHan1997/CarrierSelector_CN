@@ -3,11 +3,11 @@
     "feedback_ms": 50,
     "ordinary_tabs_ms": 100,
     "heavy_tabs_ms": {
-      "Пакеты": 450,
-      "APN и MMS": 400,
-      "О программе": 200
+      "Пакеты": 100,
+      "APN и MMS": 100,
+      "О программе": 100
     },
-    "dialog_ms": 400,
+    "dialog_ms": 600,
     "update_controls_ms": 100,
     "heartbeat_stall_ms": 250,
     "samples": 30

@@ -70,18 +70,20 @@ class ApprovedLayoutTests(unittest.TestCase):
         buttons['kOne'].invoke();self.assertFalse(opts['kOne'].get());self.assertTrue(opts['kTwo'].get())
         self.assertFalse(submit.instate(['disabled']))
 
-    def test_activity_moves_pauses_for_confirmation_and_stops(self):
-        a=self.app;a.busy=True;a.mode='write';a.operation_label='Откат обновления';a.set_operation_state('running','Подготовка')
-        with patch('gui_app.time.monotonic',return_value=0.1):a._draw_activity()
-        first=a.activity_track.coords(a.activity_segment)
-        with patch('gui_app.time.monotonic',return_value=0.5):a._draw_activity()
-        self.assertNotEqual(first,a.activity_track.coords(a.activity_segment))
-        a.emit('Разблокируйте iPhone для продолжения восстановления; пакет ещё не отправлен.');a._drain_events();a._draw_activity()
-        self.assertEqual(a.activity_track.itemcget(a.activity_segment,'fill'),a.state_color('waiting'))
-        a.pending_confirm=lambda ok:None;a._draw_activity()
-        self.assertEqual(a.activity_track.itemcget(a.activity_segment,'state'),'hidden')
-        a.pending_confirm=None;a._draw_activity();self.assertEqual(a.activity_track.itemcget(a.activity_segment,'state'),'normal')
-        a.busy=False;a.set_operation_state('error','Ошибка');self.assertEqual(a.activity_track.itemcget(a.activity_segment,'state'),'hidden')
+    def test_activity_stripe_is_removed_and_status_text_remains(self):
+        a=self.app
+        self.assertFalse(hasattr(a,'activity_track'))
+        self.assertFalse(hasattr(a,'activity_segment'))
+        self.assertFalse(hasattr(a,'_draw_activity'))
+        a.busy=True;a.mode='write';a.operation_label='Откат обновления'
+        a.set_operation_state('running','Подготовка')
+        self.assertEqual(a.operation_state,'running')
+        self.assertIn('Подготовка',a.status.get())
+        a.emit('Разблокируйте iPhone для продолжения восстановления; пакет ещё не отправлен.')
+        a._drain_events()
+        self.assertTrue(any('Разблокируйте' in line for line in a.log))
+        self.assertEqual(a.operation_state,'running')
+        a.busy=False
 
     def test_theme_and_compact_main(self):
         a=self.app;self.root.geometry('1200x780')

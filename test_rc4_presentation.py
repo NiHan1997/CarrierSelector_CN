@@ -221,7 +221,6 @@ class RC4PresentationTests(unittest.TestCase):
         for operation in ('INSTALL','RESET'):
             a.set_operation_state('running','Операция выполняется');done=threading.Event();answer=[]
             a.confirm_dialog(operation,'План',done,answer);self.root.update()
-            self.assertEqual(a.activity_track.itemcget(a.activity_segment,'state'),'hidden')
             self.assertFalse(any(w.winfo_class()=='TCheckbutton' for w in descendants(a.confirm_frame)))
             texts='\n'.join(str(w.cget('text')) for w in descendants(a.confirm_frame) if w.winfo_class()=='TLabel')
             self.assertNotIn('Требуется ваше подтверждение',texts)

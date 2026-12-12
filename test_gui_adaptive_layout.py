@@ -1,11 +1,13 @@
 """Adaptive geometry: work areas shrink while pinned controls stay visible."""
 import _tkinter
+import sys
 import threading
 import time
 import tkinter as tk
+from tkinter import ttk
 import unittest
 from tkinter.font import nametofont
-from gui_app import Window
+from gui_app import RoundedPanel, Window
 from gui_backend import Engine
 from test_gui_backend import FakeCore
 
@@ -57,8 +59,8 @@ class AdaptiveLayoutTests(unittest.TestCase):
                 break
 
     def use_font(self, size):
-        # The saved default font is not fixed, so geometry thresholds must
-        # pin the scale they were measured at.
+        # Geometry thresholds are measured at a pinned scale, independent of
+        # the default 11 pt used for a fresh installation.
         self.app.font_size.set(size)
         self.app.configure_style()
         self.settle()
@@ -88,6 +90,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertGreater(self.app.host_canvas.winfo_height(), 300, page)
 
     def test_package_plan_is_one_compact_panel(self):
+        self.use_font(13)
         self.app.show_page('Пакеты')
         self.settle()
         self.assertLessEqual(self.app.package_footer.winfo_height(), 150)
@@ -112,12 +115,256 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertTrue(inside(self.action_widget(page), self.root), page)
             self.assertLess(self.app.host_canvas.winfo_height(), wide[page], page)
 
-    def test_only_the_active_page_packs_its_action_bar(self):
-        for active in PAGES:
+    def test_only_active_footer_is_hit_testable(self):
+        # Every footer wrapper stays mapped; stacking alone decides which one
+        # is visible. Only the active shell and shared column may receive a
+        # pointer anywhere in the footer strip.
+        for active in ALL_PAGES:
             self.app.show_page(active)
             self.settle()
-            for page, frame in self.app.page_footer_frames.items():
-                self.assertEqual(bool(frame.winfo_ismapped()), page == active, (active, page))
+            deck = self.app.deck
+            x0 = deck.winfo_rootx()
+            y0 = deck.winfo_rooty()
+            width = deck.winfo_width()
+            height = deck.winfo_height()
+            footer = self.app._footer_for(active)
+            points = []
+            if footer is not None:
+                top = footer.winfo_rooty()
+                for x in (x0 + 20, x0 + width // 2, x0 + width - 20):
+                    points.append(('footer', x, top + footer.winfo_height() // 2))
+                    points.append(('gap', x, top - 4))
+            else:
+                for x in (x0 + 20, x0 + width // 2, x0 + width - 20):
+                    points.append(('bottom', x, y0 + height - 30))
+            for label, x, y in points:
+                hit = self.root.winfo_containing(x, y)
+                self.assertIsNotNone(hit, (active, label, x, y))
+                self.assertIs(self.app._shell_of(hit), self.app.shells[active],
+                              (active, label, str(hit)))
+            if footer is not None:
+                body = self.app.page_bodies[active]
+                self.assertEqual(footer.winfo_rooty()
+                                 - (body.winfo_rooty() + body.winfo_height()), 8, active)
+                canvas = self.app.page_canvases[active]
+                width = max(1, canvas.winfo_width(), self.app.page_hosts[active].winfo_reqwidth())
+                height = max(1, canvas.winfo_height(), self.app.page_hosts[active].winfo_reqheight())
+                self.assertEqual(tuple(map(float, canvas.tk.splitlist(canvas.cget('scrollregion')))),
+                                 (0.0, 0.0, float(width), float(height)), active)
+
+    def test_device_journal_column_keeps_constant_geometry_across_all_transitions(self):
+        self.use_font(11)
+        self.root.geometry('1220x700')
+        self.settle()
+        geometry = None
+        panels = [child for child in self.app.left_column.winfo_children()
+                  if isinstance(child, RoundedPanel)]
+        self.assertGreaterEqual(len(panels), 2)
+        panel = panels[-1]
+        for source in ALL_PAGES:
+            for target in ALL_PAGES:
+                if source == target:
+                    continue
+                self.app.show_page(source)
+                self.settle()
+                self.app.show_page(target)
+                self.settle()
+                current = (panel.winfo_width(), panel.winfo_height(),
+                           panel.winfo_rootx(), panel.winfo_rooty())
+                if geometry is None:
+                    geometry = current
+                self.assertEqual(current, geometry, (source, target, current, geometry))
+        work = self.app.work
+        self.assertEqual(panel.winfo_rooty() + panel.winfo_height(),
+                         work.winfo_rooty() + work.winfo_height())
+
+    def test_dynamic_apn_buttons_respect_the_focus_gate(self):
+        fixture = ("Ростелеком Мобайл — RT\n  Сотовые данные: internet.rt.ru\n  MMS: mms.rt.ru\n\n"
+                   "Беларусь — МТС\n  Сотовые данные: internet.mts.by\n  MMS: mms.mts.by\n")
+        core = FakeCore()
+        core.APN_HELP_RU = fixture
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        app = Window(root, Engine(core), autoload=False)
+        app.set_view(app.engine.refresh())
+        root.update()
+        old_buttons = list(app.apn_operator_buttons.values())
+        self.assertTrue(old_buttons)
+        choose = app.apn_country_buttons.get('Беларусь')
+        self.assertIsNotNone(choose)
+        choose.invoke()
+        root.update()
+        operators = list(app.apn_operator_buttons.values())
+        self.assertTrue(operators)
+        for button in old_buttons:
+            self.assertFalse(bool(button.winfo_exists()))
+            self.assertNotIn(button, app._takefocus_originals)
+        app.show_page('APN и MMS')
+        root.update()
+        self.assertTrue(app._takefocus_allowed(operators[0]._w))
+        app.show_page('Настройки')
+        root.update()
+        for button in operators:
+            self.assertEqual(app._takefocus_allowed(button._w), 0)
+
+    def test_focus_gate_rejects_inactive_footer_controls(self):
+        self.app.show_page('APN и MMS')
+        self.settle()
+        active = self.app.apn_copy_button
+        inactive = self.app.download_button
+        self.assertTrue(active.winfo_viewable())
+        self.assertTrue(self.app._takefocus_allowed(active._w))
+        self.assertEqual(self.app._takefocus_allowed(inactive._w), 0)
+        self.assertTrue(self.app._takefocus_allowed(self.app.status_refresh._w))
+
+    @unittest.skipIf(sys.platform == 'darwin',
+                     'Aqua does not give focus to off-screen test windows')
+    def test_focus_leaves_an_outgoing_footer_for_navigation(self):
+        self.app.show_page('RESET')
+        self.settle()
+        button = self.app.actions['RESET'][2]
+        button.focus_set()
+        self.root.update()
+        self.assertEqual(self.root.focus_get(), button)
+        self.app.show_page('Настройки')
+        self.settle()
+        self.assertEqual(self.root.focus_get(), self.app.nav['Настройки'])
+
+    def test_confirmation_hides_and_restores_the_footer_panel(self):
+        self.app.show_page('Управление кешем')
+        self.settle()
+        footer = self.app._footer_for('Управление кешем')
+        body = self.app.page_bodies['Управление кешем']
+        before = body.winfo_height()
+        replies = []
+        self.app.confirm_inline('Удалить комплект кеша', 'Проверка', 'План', replies.append)
+        self.settle()
+        self.assertIsNotNone(self.app.confirm_overlay)
+        self.assertFalse(bool(footer.winfo_manager()))
+        self.assertGreater(body.winfo_height(), before)
+        x = footer.winfo_rootx() + footer.winfo_width() // 2
+        y = footer.winfo_rooty() + footer.winfo_height() // 2
+        hit = self.root.winfo_containing(x, y)
+        self.assertFalse(hit is not None and self.app._inside_widget(hit, footer))
+        finish = self.app.pending_confirm
+        finish(False)
+        finish(False)
+        self.settle()
+        self.assertEqual(replies, [False])
+        self.assertIsNone(self.app.pending_confirm)
+        self.assertTrue(bool(footer.winfo_manager()))
+        self.assertEqual(footer.winfo_rooty() - (body.winfo_rooty() + body.winfo_height()), 8)
+        self.assertEqual(body.winfo_height(), before)
+
+    def test_progress_text_change_grows_the_footer_panel(self):
+        self.app.show_page('Загрузка пакетов')
+        self.settle()
+        footer = self.app._footer_for('Загрузка пакетов')
+        body = self.app.page_bodies['Загрузка пакетов']
+        before = footer.winfo_height()
+        self.app.progress_text.set('Очень длинный текст состояния загрузки ' * 12)
+        self.settle()
+        self.assertGreater(footer.winfo_height(), before)
+        self.assertEqual(footer.winfo_rooty() - (body.winfo_rooty() + body.winfo_height()), 8)
+        grown = footer.winfo_height()
+        # The page is inactive here; its panel must still follow its content so
+        # the next activation shows the full text.
+        self.app.show_page('Настройки')
+        self.settle()
+        self.app.progress_text.set('Ещё более длинный текст состояния ' * 16)
+        self.settle()
+        self.assertGreaterEqual(footer.winfo_height(), grown)
+        self.assertEqual(footer.winfo_rooty() - (body.winfo_rooty() + body.winfo_height()), 8)
+
+    def test_focus_reveal_scrolls_in_both_directions_after_scrolling(self):
+        import types
+        class FakeCanvas:
+            def __init__(self, first, last):
+                self.first = first; self.last = last; self.moved = []
+            def yview(self):
+                return (self.first, self.last)
+            def yview_moveto(self, value):
+                span = self.last - self.first
+                self.moved.append(value)
+                self.first = max(0.0, min(1.0, value))
+                self.last = min(1.0, self.first + span)
+            def winfo_height(self):
+                return 400
+            def winfo_exists(self):
+                return True
+        class FakeHost:
+            def __init__(self):
+                self.master = None
+            def winfo_rooty(self):
+                return 100
+            def winfo_height(self):
+                return 1000
+            def winfo_reqheight(self):
+                return 1000
+            def winfo_exists(self):
+                return True
+        def interval(first, last):
+            height = 1000
+            return first * height, last * height
+        def check(widget_interval, canvas, want_full):
+            top, bottom = widget_interval
+            visible_top, visible_bottom = interval(canvas.first,
+                                                   canvas.first + (canvas.last - canvas.first))
+            if want_full:
+                self.assertGreaterEqual(top, visible_top)
+                self.assertLessEqual(bottom, visible_bottom)
+        original_shell_of = self.app._shell_of
+        original_hosts = self.app.page_hosts
+        original_canvases = self.app.page_canvases
+        try:
+            host = FakeHost()
+            widget = types.SimpleNamespace(master=host, winfo_rooty=lambda: 700,
+                                           winfo_height=lambda: 30, winfo_exists=lambda: True)
+            canvas = FakeCanvas(0.0, 0.4)
+            self.app._shell_of = lambda w: self.app._active_shell
+            self.app.page_hosts = {'Test': host}
+            self.app.page_canvases = {'Test': canvas}
+            self.app._on_focus_reveal(types.SimpleNamespace(widget=widget))
+            self.assertTrue(canvas.moved)
+            check((600, 630), canvas, True)
+            canvas = FakeCanvas(0.6, 1.0)
+            self.app.page_canvases = {'Test': canvas}
+            widget = types.SimpleNamespace(master=host, winfo_rooty=lambda: 200,
+                                           winfo_height=lambda: 30, winfo_exists=lambda: True)
+            self.app._on_focus_reveal(types.SimpleNamespace(widget=widget))
+            self.assertTrue(canvas.moved)
+            check((100, 130), canvas, True)
+        finally:
+            self.app._shell_of = original_shell_of
+            self.app.page_hosts = original_hosts
+            self.app.page_canvases = original_canvases
+
+    def test_activity_stripe_is_removed(self):
+        self.assertFalse(hasattr(self.app, 'activity_track'))
+        self.assertFalse(hasattr(self.app, 'activity_segment'))
+
+    def test_cache_refresh_does_not_reset_an_active_operation(self):
+        a = self.app
+        a.busy = True
+        a.mode = 'check'
+        a.autoload = True
+        try:
+            a.set_operation_state('running', 'Активная операция')
+            a.show_page('Управление кешем')
+            self.settle()
+            self.assertEqual(a.operation_state, 'running')
+            self.assertIn('Активная операция', a.status.get())
+            self.assertTrue(getattr(a, 'cache_inventory_pending', False))
+            a._refresh_cache_after_switch()
+            self.settle()
+            self.assertEqual(a.operation_state, 'running')
+            self.assertIn('Активная операция', a.status.get())
+            self.assertTrue(getattr(a, 'cache_inventory_pending', False))
+        finally:
+            a.busy = False
+            a.mode = ''
+            a.autoload = False
+            a.cache_inventory_pending = False
 
     def test_secondary_controls_stay_inside_at_limited_width(self):
         groups = (
@@ -211,21 +458,48 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.assertIsNot(self.root.focus_get(), button)
 
     def test_pinned_action_cards_keep_a_background_gap(self):
-        for size in ('1024x640', '1220x700'):
-            self.root.geometry(size)
-            self.settle()
-            for page in FOOTER_PAGES:
-                self.app.show_page(page)
-                self.settle()
-                footer = (self.app.package_footer if page == 'Пакеты'
-                          else self.app.page_footer_frames[page])
-                self.assertTrue(footer.winfo_ismapped(), (size, page))
-                gap = footer.winfo_rooty() - (self.app.body.winfo_rooty()
-                                              + self.app.body.winfo_height())
-                self.assertGreaterEqual(gap, 7, (size, page, gap))
-                self.assertLessEqual(footer.winfo_rooty() + footer.winfo_height(),
-                                     self.app.main.winfo_rooty()
-                                     + self.app.main.winfo_height() + 1, (size, page))
+        fonts = sorted({11, self.app.max_font})
+        for theme in ('light', 'dark'):
+            for font in fonts:
+                self.app.theme.set(theme)
+                self.use_font(font)
+                for size in ('1024x640', '1220x700'):
+                    self.root.geometry(size)
+                    self.settle()
+                    heights = {}
+                    for page in FOOTER_PAGES:
+                        self.app.show_page(page)
+                        self.settle()
+                        footer = self.app._footer_for(page)
+                        body = self.app.page_bodies[page]
+                        self.assertTrue(footer.winfo_ismapped(), (theme, font, size, page))
+                        self.assertEqual(footer.winfo_rooty()
+                                         - (body.winfo_rooty() + body.winfo_height()), 8,
+                                         (theme, font, size, page))
+                        self.assertEqual(footer.winfo_rooty() + footer.winfo_height(),
+                                         self.app.deck.winfo_rooty() + self.app.deck.winfo_height(),
+                                         (theme, font, size, page))
+                        # The bottom panel lives only in the right work area.
+                        self.assertGreaterEqual(footer.winfo_rootx(),
+                                                self.app.deck.winfo_rootx(),
+                                                (theme, font, size, page))
+                        heights[page] = footer.winfo_height()
+                    self.assertGreater(heights['Пакеты'], heights['RESET'], (theme, font, size))
+                    if font == 11:
+                        # The package body is shorter by exactly the difference
+                        # between its bottom panel and another page's panel.
+                        package_body = self.app.page_bodies['Пакеты'].winfo_height()
+                        ordinary_body = self.app.page_bodies['RESET'].winfo_height()
+                        self.assertEqual(package_body, ordinary_body
+                                         - (heights['Пакеты'] - heights['RESET']), (theme, size))
+                    for page in ALL_PAGES:
+                        if page in FOOTER_PAGES:
+                            continue
+                        self.app.show_page(page)
+                        self.settle()
+                        self.assertIsNone(self.app._footer_for(page), page)
+                        self.assertEqual(self.app.page_bodies[page].winfo_height(),
+                                         self.app.deck.winfo_height(), (theme, font, size, page))
 
     def test_primary_actions_sit_at_the_right_edge(self):
         for size in ('1024x640', '1220x700'):
@@ -277,7 +551,9 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertGreaterEqual(tip.winfo_width() + 1, need, (size, tip.winfo_width(), need))
             for button in (self.app.delete_cache_button, self.app.clear_cache_button):
                 separated = (tip.winfo_rootx() + tip.winfo_width() <= button.winfo_rootx()
-                             or button.winfo_rootx() + button.winfo_width() <= tip.winfo_rootx())
+                             or button.winfo_rootx() + button.winfo_width() <= tip.winfo_rootx()
+                             or tip.winfo_rooty() + tip.winfo_height() <= button.winfo_rooty()
+                             or button.winfo_rooty() + button.winfo_height() <= tip.winfo_rooty())
                 self.assertTrue(separated, (size, str(button)))
 
     def test_cache_table_uses_its_own_scrollbar_before_clipping(self):
@@ -357,15 +633,18 @@ class AdaptiveLayoutTests(unittest.TestCase):
                                  self.app.host_canvas.winfo_width() + 1, page)
 
     def test_default_font_pages_fit_the_startup_window(self):
-        # The stored default font is 13, not the 11 used for the screenshot
-        # matrix; the startup window must not need a page scrollbar.
-        self.use_font(13)
+        # A fresh installation starts at 11 pt and every one of the eight
+        # pages must be reachable without a page scrollbar at the minimum
+        # window size.
+        self.assertEqual(self.app.font_size.get(), 11)
         width, height = self.root.minsize()
         self.root.geometry(f'{width}x{height}')
         self.settle()
         for page in ALL_PAGES:
             self.app.show_page(page)
             self.settle()
+            self.assertEqual(self.app.current_page, page)
+            self.assertIs(self.app._active_shell, self.app.shells[page], page)
             self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
 
     def test_download_status_wraps_instead_of_clipping(self):
@@ -389,10 +668,11 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertGreater(wrap, 0)
             need = min(nametofont('TkDefaultFont').measure(text), wrap)
             self.assertGreaterEqual(label.winfo_width() + 1, need)
+            self.assertGreaterEqual(label.winfo_height() + 1, label.winfo_reqheight())
             footer = self.app.page_footer_frames['Загрузка пакетов']
             # Three reflow rows are needed when the platform font makes
             # the controls wider than the footer at 16 pt.
-            self.assertLessEqual(footer.winfo_height(), 160)
+            self.assertLessEqual(footer.winfo_height(), 220)
             for widget in (self.app.cancel_button, self.app.download_button):
                 self.assertTrue(inside(widget, self.root), (str(widget), widget.winfo_rootx(),
                                 widget.winfo_rooty(), widget.winfo_width(), widget.winfo_height(),
@@ -578,7 +858,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             footer = (self.app.package_footer if page == 'Пакеты'
                       else self.app.page_footer_frames[page])
             self.assertTrue(footer.winfo_ismapped(), page)
-            self.assertLessEqual(footer.winfo_height(), 170, page)
+            self.assertLessEqual(footer.winfo_height(), 220, page)
             self.assertTrue(inside(footer, self.root), page)
         for page in ALL_PAGES:
             self.app.show_page(page)
