@@ -88,7 +88,7 @@ class FocusAndKeyboardTests(unittest.TestCase):
             if self.root.winfo_exists(): self.root.destroy()
         except tk.TclError: pass
 
-    @unittest.skipIf(sys.platform == "darwin", "Aqua does not give focus to off-screen test windows; focus is verified on the launched app")
+    @unittest.skipIf(sys.platform in ("darwin", "win32"), "window system does not expose keyboard focus to off-screen test windows")
     def test_cancel_button_receives_focus_and_escape_cancels(self):
         answers = []
         self.app.confirm_inline("Удалить комплект кеша", "Проверка", "План", answers.append)
@@ -100,7 +100,7 @@ class FocusAndKeyboardTests(unittest.TestCase):
         self.assertEqual(answers, [False])
         self.assertIsNone(self.app.pending_confirm)
 
-    @unittest.skipIf(sys.platform == "darwin", "Aqua does not route keyboard focus to off-screen test windows; keyboard navigation is verified on the launched app")
+    @unittest.skipIf(sys.platform in ("darwin", "win32"), "window system does not expose keyboard focus to off-screen test windows")
     def test_keyboard_activation_of_navigation(self):
         button = self.app.nav["Настройки"]
         button.focus_set(); self.root.update()

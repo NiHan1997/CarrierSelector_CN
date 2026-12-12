@@ -250,11 +250,15 @@ class Window:
         try:
             from tkinter import font as tkfont
             names=[str(n) for n in self.root.tk.call('font','names')]
+            # Tcl 8.6 creates a named font explicitly; Tk 9 may not have it
+            # yet on a fresh interpreter, so create before wrapping it.
+            if 'CSHeadingFont' not in names:
+                self.root.tk.call('font','create','CSHeadingFont')
             # The creator wrapper deletes the Tcl font on collection, so one
             # owner per window keeps it alive; later calls only reconfigure.
             owner=getattr(self,'_heading_font_owner',None)
             if owner is None:
-                owner=tkfont.Font(root=self.root,name='CSHeadingFont')
+                owner=tkfont.nametofont('CSHeadingFont',root=self.root)
                 self._heading_font_owner=owner
             base_font=tkfont.nametofont('TkDefaultFont',root=self.root).actual()
             owner.configure(family=base_font['family'],size=self.font_size.get()+1,weight='bold')
@@ -767,6 +771,12 @@ class Window:
         try:self.host_canvas.bind('<Configure>',
             lambda _e,c=context,f=fit:(c is None or c==self.current_page) and f(),add='+')
         except tk.TclError:pass
+    def _schedule_status_fit(self,*_args):
+        # Run once immediately and once after geometry settles: a label that
+        # is still 1 px wide must not accept an untruncated status message.
+        self._fit_status_text()
+        try:self.root.after_idle(self._fit_status_text)
+        except tk.TclError:pass
     def _fit_status_text(self,*_args):
         label=self.status_label
         width=label.winfo_width()-8
@@ -820,7 +830,7 @@ class Window:
         status_body=ttk.Frame(top,style='Flat.Panel.TFrame');status_body.pack(side='left',fill='both',expand=True,padx=(0,8))
         self.status_label=ttk.Label(status_body,text=self.status.get(),style='Muted.TLabel',font='TkDefaultFont',width=1,justify='left');self.status_label.pack(fill='x',expand=True)
         self.status_label.bind('<Configure>',self._fit_status_text,add='+')
-        self._status_trace=self.status.trace_add('write',self._fit_status_text)
+        self._status_trace=self.status.trace_add('write',self._schedule_status_fit)
         self._fit_status_bar()
         # One layout mechanism for all tabs: the device/journal column is a
         # permanent left column spanning the whole work area, independent of
@@ -1866,7 +1876,11 @@ class Window:
         self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4);self.font_spin.pack(side='left')
         self.btn(font_row,'+',lambda:step(1),guard=True).pack(side='left',padx=5)
         ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel').pack(anchor='w',pady=(18,4))
-        self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты');self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
+        from tkinter import font as tkfont
+        if 'CSPreviewFont' not in [str(name) for name in self.root.tk.call('font','names')]:
+            self.root.tk.call('font','create','CSPreviewFont')
+        self._preview_font_owner=tkfont.nametofont('CSPreviewFont',root=self.root)
+        self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты',font='CSPreviewFont');self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
         self.font_preview.pack(anchor='w',pady=(0,8))
         self.watch(self.font_size,self.update_font_preview)
         self.update_font_preview()
@@ -1874,7 +1888,9 @@ class Window:
     def update_font_preview(self,*_):
         try:n=int(self.font_size.get())
         except (ValueError,tk.TclError):return
-        if 8<=n<=self.max_font:self.font_preview.configure(font=(nametofont('TkDefaultFont').actual('family'),n))
+        if 8<=n<=self.max_font:
+            family=nametofont('TkDefaultFont').actual('family')
+            self._preview_font_owner.configure(family=family,size=n)
 
     def build_about(self):
         p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True)

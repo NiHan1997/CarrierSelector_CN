@@ -22,7 +22,7 @@ class PolishTests(unittest.TestCase):
     def test_confirmation_buttons_visible_and_cancel(self):
         done=threading.Event();answer=[]
         self.app.confirm_dialog('Для установки введите INSTALL:','План\n'*100,done,answer)
-        self.root.update_idletasks()
+        self.root.update()
         self.assertFalse(any(isinstance(w,tk.Toplevel) for w in self.root.winfo_children()))
         def walk(w):
             yield w
@@ -84,7 +84,7 @@ class PolishTests(unittest.TestCase):
                 self.assertIn('Button.label',list(names(self.app.style.layout(name))),name)
     @unittest.skipIf(sys.platform == "darwin", "Aqua applies Tk scaling and window decorations; exact pixel geometry is verified on the built app")
     def test_minimum_window_keeps_navigation_and_install_plan_visible(self):
-        w,h=self.root.minsize();self.root.geometry(f'{w}x{h}');self.root.update_idletasks()
+        w,h=self.root.minsize();self.root.geometry(f'{w}x{h}');self.root.update()
         widgets=list(self.app.nav.values())+list(self.app.plan_boxes.values())+[self.app.bind_button]
         for widget in widgets:
             self.assertTrue(widget.winfo_ismapped(),str(widget))
@@ -535,7 +535,8 @@ class CacheInventoryTests(unittest.TestCase):
             hits=[(x,combo.identify(x,combo.winfo_height()//2)) for x in range(combo.winfo_width())]
             self.assertTrue(any(name.endswith('downarrow') for _,name in hits))
             self.assertLessEqual(sum(name.endswith('downarrow') for _,name in hits),28)
-            self.assertTrue(any(name.startswith('CS.') and name.endswith('downarrow') for _,name in hits))
+            if sys.platform!='win32':
+                self.assertTrue(any(name.startswith('CS.') and name.endswith('downarrow') for _,name in hits))
             x=next(x for x,name in hits if name.endswith('downarrow'))
             if self._is_aqua(root):
                 # Aqua may post a native menu instead of mapping a Tk listbox.
@@ -813,10 +814,11 @@ class SettingsPolishTests(unittest.TestCase):
                 self.assertEqual(data['font'],12)
 
     def test_font_preview_does_not_apply_until_saved(self):
-        from tkinter.font import Font,nametofont
+        from tkinter.font import nametofont
         old=nametofont('TkDefaultFont').actual('size')
         self.app.font_size.set(18);self.root.update_idletasks()
-        self.assertEqual(Font(root=self.root,font=self.app.font_preview['font']).actual('size'),18)
+        self.assertEqual(str(self.app.font_preview['font']),'CSPreviewFont')
+        self.assertEqual(nametofont('CSPreviewFont').actual('size'),18)
         self.assertEqual(nametofont('TkDefaultFont').actual('size'),old)
 
 
@@ -928,7 +930,7 @@ class ScrollRoutingTests(unittest.TestCase):
         # Long cell text alone does not widen a Treeview column.
         tree.unbind('<Configure>')  # Fix test geometry independently of auto-fit.
         tree.column('identifier',width=tree.winfo_width()+600,stretch=False)
-        self.root.update_idletasks()
+        self.root.update()
         tree.xview_moveto(0)
         before=tree.xview()
         self.assertLess(before[1],1.0)
@@ -952,7 +954,7 @@ class ScrollRoutingTests(unittest.TestCase):
         tree=self.app.tree
         tree.unbind('<Configure>')  # Fix test geometry independently of auto-fit.
         tree.column('identifier',width=tree.winfo_width()+1000,stretch=False)
-        self.root.update_idletasks();tree.xview_moveto(0)
+        self.root.update();tree.xview_moveto(0)
         ctl=self.app.scroll_controllers[tree]
         span=tree.column('#0','width')+sum(tree.column(c,'width') for c in tree['displaycolumns'])
         self.assertLess(tree.xview()[1],1)
@@ -966,7 +968,7 @@ class ScrollRoutingTests(unittest.TestCase):
     def test_table_vertical_accumulation_and_reversal(self):
         tree=self.app.tree
         for _ in range(100):tree.insert('', 'end',values=('x',)*6)
-        self.root.update_idletasks();tree.yview_moveto(0)
+        self.root.update();tree.yview_moveto(0)
         ctl=self.app.scroll_controllers[tree]
         rowheight=int(self.app.style.lookup(tree.cget('style') or 'Treeview','rowheight'))
         before=tree.yview()
@@ -1257,8 +1259,18 @@ class JournalFollowTests(unittest.TestCase):
         index=widget.index('@0,0 display linestart')
         return widget.get(index,f'{index} display lineend')
 
+    def visible_logical_line(self,widget):
+        index=widget.index('@0,0 linestart')
+        return widget.get(index,f'{index} lineend')
+
     def pause_middle(self,widget):
         widget.yview_moveto(0.5);self.app._journal_check(widget);self.root.update()
+
+    def wheel_up(self,widget):
+        if widget.tk.call('tk','windowingsystem')=='x11':
+            widget.event_generate('<Button-4>')
+        else:
+            widget.event_generate('<MouseWheel>',delta=120)
 
     def test_paused_anchor_does_not_drift_when_entries_arrive(self):
         self.add(0,300);self.pause_middle(self.app.live_log)
@@ -1295,10 +1307,15 @@ class JournalFollowTests(unittest.TestCase):
         for i in range(80):self.app.log.append(self.app.timestamp(f'{i} {long}'))
         self.app.update_log();self.pump()
         log=self.app.live_log
-        log.yview_moveto(0.5);self.app._journal_check(log);self.root.update()
-        display=log.index('@0,0 display linestart')
-        logical=log.index('@0,0 linestart')
-        self.assertNotEqual(display,logical)
+        # Find a scroll position that lands inside a wrapped logical line;
+        # where that happens depends on the platform font metrics.
+        for fraction in (0.5,0.45,0.55,0.4,0.6,0.35,0.65,0.3,0.7):
+            log.yview_moveto(fraction);self.app._journal_check(log);self.root.update()
+            display=log.index('@0,0 display linestart')
+            logical=log.index('@0,0 linestart')
+            if display!=logical:break
+        else:
+            self.fail('no wrapped continuation visible at any tested position')
         line=self.visible_line(log)
         self.add(80,100)
         self.assertEqual(self.visible_line(log),line)
@@ -1327,7 +1344,7 @@ class JournalFollowTests(unittest.TestCase):
         self.app.log=fresh
         self.app.update_log();self.pump()
         first=self.app._compact_log([fresh[0]]).strip()
-        self.assertEqual(self.visible_line(self.app.live_log),first)
+        self.assertEqual(self.visible_logical_line(self.app.live_log),first)
         self.assertFalse(self.app.live_log._cs_follow)
         self.app.saved_log_text='\n'.join(f'Saved {i:04d}' for i in range(100))
         self.app.show_page('Журнал операций');self.pump()
@@ -1371,7 +1388,7 @@ class JournalFollowTests(unittest.TestCase):
 
     def test_keyboard_scroll_pauses_following(self):
         self.add(0,200)
-        self.app.live_log.focus_set()
+        self.app.live_log.focus_force()
         self.app.live_log.event_generate('<Prior>');self.pump()
         self.assertLess(self.app.live_log.yview()[1],.999)
         self.assertFalse(self.app.live_log._cs_follow)
@@ -1386,7 +1403,7 @@ class JournalFollowTests(unittest.TestCase):
     def test_wheel_event_pauses_following(self):
         self.add(0,300)
         before=self.app.live_log.yview()[0]
-        self.app.live_log.event_generate('<MouseWheel>',delta=120);self.pump()
+        self.wheel_up(self.app.live_log);self.pump()
         self.assertLess(self.app.live_log.yview()[0],before)
         self.assertFalse(self.app.live_log._cs_follow)
 

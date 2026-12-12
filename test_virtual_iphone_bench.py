@@ -132,7 +132,7 @@ class VirtualIsolationTests(unittest.TestCase):
             self.assertNotEqual(b.phone.sims[0].selector, b.phone.sims[1].selector)
             self.assertTrue(view["catalog_ready"])
 
-    def test_network_connections_are_blocked(self):
+    def test_external_network_connections_are_blocked(self):
         real_home = Path.home()
         previous_offline = os.environ.get("CARRIER_CDN_OFFLINE")
         with VirtualIPhoneBench() as b:
@@ -144,7 +144,14 @@ class VirtualIsolationTests(unittest.TestCase):
             self.assertEqual(provider.index_root, b.root / "indexes")
             with socket.socket() as sock:
                 with self.assertRaisesRegex(OSError, "Virtual bench"):
-                    sock.connect(("127.0.0.1", 1))
+                    sock.connect(("203.0.113.1", 1))
+            # Loopback stays available because Windows asyncio builds its
+            # self-pipe through a loopback socketpair.
+            with socket.socket() as listener:
+                listener.bind(("127.0.0.1", 0))
+                listener.listen(1)
+                with socket.socket() as client:
+                    client.connect(listener.getsockname())
         self.assertEqual(Path.home(), real_home)
         self.assertEqual(os.environ.get("CARRIER_CDN_OFFLINE"), previous_offline)
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import contextlib
+import ipaddress
 import os
 import queue
 import socket
@@ -15,8 +16,43 @@ from unittest.mock import patch
 from legacy_fixtures.fake_phone import FakePhone, Sim
 from release_info import WINDOW_TITLE
 
+_ORIGINAL_GETADDRINFO = socket.getaddrinfo
+_ORIGINAL_CONNECT = socket.socket.connect
+_ORIGINAL_CONNECT_EX = socket.socket.connect_ex
+
+
+def _is_loopback(host):
+    text = str(host or "")
+    if text.lower() in ("localhost", "localhost.localdomain"):
+        return True
+    try:
+        return ipaddress.ip_address(text).is_loopback
+    except ValueError:
+        return False
+
 
 def _deny_connection(*args, **kwargs):
+    raise OSError("Virtual bench: external socket connections are disabled")
+
+
+def _guard_getaddrinfo(host, port, *args, **kwargs):
+    # Windows asyncio creates its self-pipe through a loopback socketpair.
+    if _is_loopback(host):
+        return _ORIGINAL_GETADDRINFO(host, port, *args, **kwargs)
+    raise OSError("Virtual bench: external socket connections are disabled")
+
+
+def _guard_connect(sock, address, *args, **kwargs):
+    host = address[0] if isinstance(address, tuple) else address
+    if sock.family == socket.AF_UNIX or _is_loopback(host):
+        return _ORIGINAL_CONNECT(sock, address, *args, **kwargs)
+    raise OSError("Virtual bench: external socket connections are disabled")
+
+
+def _guard_connect_ex(sock, address, *args, **kwargs):
+    host = address[0] if isinstance(address, tuple) else address
+    if sock.family == socket.AF_UNIX or _is_loopback(host):
+        return _ORIGINAL_CONNECT_EX(sock, address, *args, **kwargs)
     raise OSError("Virtual bench: external socket connections are disabled")
 
 
@@ -65,11 +101,11 @@ class VirtualIPhoneBench(contextlib.AbstractContextManager):
             self._stack.enter_context(patch.object(integration, "_PROVIDER", None))
             self._stack.enter_context(patch.object(carrier_app, "_LOG_DIRS", {}))
             self._stack.enter_context(patch.object(carrier_app, "_LOG_UNUSABLE", set()))
-            self._stack.enter_context(patch.object(socket, "getaddrinfo", _deny_connection))
+            self._stack.enter_context(patch.object(socket, "getaddrinfo", _guard_getaddrinfo))
             for method in ("open", "open_new", "open_new_tab"):
                 self._stack.enter_context(patch.object(webbrowser, method, return_value=False))
-            self._stack.enter_context(patch.object(socket.socket, "connect", _deny_connection))
-            self._stack.enter_context(patch.object(socket.socket, "connect_ex", _deny_connection))
+            self._stack.enter_context(patch.object(socket.socket, "connect", _guard_connect))
+            self._stack.enter_context(patch.object(socket.socket, "connect_ex", _guard_connect_ex))
             self._stack.enter_context(self.phone.attached())
             self._stack.enter_context(patch.object(carrier_app, "state_root", return_value=self.root))
             # program_root redirects logs; resource_root still reads the real catalog.

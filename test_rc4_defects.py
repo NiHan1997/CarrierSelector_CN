@@ -7,6 +7,7 @@ import hashlib
 import json
 import queue
 import shutil
+import sys
 import tempfile
 import threading
 import time
@@ -388,6 +389,7 @@ class RecoveryCrashTests(unittest.TestCase):
             self.assertTrue((root / "commit-journal.json").exists())
 
 
+    @unittest.skipIf(sys.platform == "win32", "POSIX permissions are not enforced here")
     def test_unreadable_metadata_keeps_journal_and_bundles(self):
         with tempfile.TemporaryDirectory() as temp, \
                 mock.patch("carrier_app.state_root", return_value=Path(temp)):

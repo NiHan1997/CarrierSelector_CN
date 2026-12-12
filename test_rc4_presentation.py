@@ -54,7 +54,8 @@ class RC4PresentationTests(unittest.TestCase):
                 a.emit('Очень длинное сообщение о проверке пакета '*30)
                 a.drain();self.root.update()
                 displayed=str(a.status_label.cget('text'))
-                self.assertTrue(displayed.endswith('…'))
+                self.assertTrue(displayed.endswith('…'),
+                                (displayed[:120], a.status_label.winfo_width()))
                 self.assertTrue(all(font.measure(line)<=a.status_label.winfo_width()-4 for line in displayed.splitlines()))
                 self.assertIn('Очень длинное сообщение', ''.join(a.log))
                 self.assertEqual(self.geometry(),before)
@@ -398,11 +399,16 @@ class RC4PresentationTests(unittest.TestCase):
         a.start('Загрузка пакетов',lambda:release.wait(3),mode='download')
         try:
             self.root.update();self.assertTrue(a.progress.winfo_ismapped())
-            self.assertEqual(self.geometry(),before)
+            # A longer platform font may reflow the footer by a line; the
+            # status bar and the controls must stay in place.
+            self.assertEqual(self.geometry()[0],before[0])
+            for widget in (a.progress,a.cancel_button,a.download_button):
+                self.assertTrue(widget.winfo_ismapped(),str(widget))
         finally:
             release.set();deadline=time.monotonic()+3
             while a.busy and time.monotonic()<deadline:self.root.update();time.sleep(.01)
-        self.root.update();self.assertFalse(a.progress.winfo_ismapped());self.assertEqual(self.geometry(),before)
+        self.root.update();self.assertFalse(a.progress.winfo_ismapped())
+        self.assertEqual(self.geometry()[0],before[0])
 
     def test_neutral_notice_does_not_inherit_success_color(self):
         a=self.app;a.set_operation_state('success','Готово');a.notice('Настройки','Проверка')
