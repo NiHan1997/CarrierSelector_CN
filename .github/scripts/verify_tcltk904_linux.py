@@ -36,6 +36,7 @@ def glibc_max(path: Path) -> str | None:
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--prefix", required=True)
+    parser.add_argument("--tkinter", help="the runtime _tkinter extension module")
     args = parser.parse_args(argv)
     root = Path(args.prefix).resolve()
     manifest_path = root / "manifest.json"
@@ -51,15 +52,39 @@ def main(argv: list[str]) -> int:
         actual = digest(path)
         if actual != expected:
             fail(f"{relative} hash {actual} does not match the manifest {expected}")
+    libraries = [root / relative for relative in manifest["libraries"]]
+    for library in libraries:
+        soname = subprocess.run(["readelf", "-d", str(library)], capture_output=True, text=True,
+                                check=True).stdout
+        if f"SONAME" not in soname or f"[{library.name}]" not in soname:
+            fail(f"{library.name} does not carry its own SONAME")
+    if args.tkinter:
+        extension = Path(args.tkinter).resolve()
+        if not extension.is_file():
+            fail(f"missing _tkinter extension: {extension}")
+        defined: set[str] = set()
+        for library in libraries:
+            output = subprocess.run(["nm", "-D", "--defined-only", str(library)],
+                                    capture_output=True, text=True, check=True).stdout
+            defined.update(row.split()[-1] for row in output.splitlines() if row.split())
+        undefined = subprocess.run(["nm", "-D", "--undefined-only", str(extension)],
+                                   capture_output=True, text=True, check=True).stdout
+        missing = sorted({row.split()[-1] for row in undefined.splitlines() if row.split()}
+                         - defined)
+        missing = [symbol for symbol in missing if symbol.startswith(("Tcl_", "Tk_", "_Tcl", "_Tk"))]
+        if missing:
+            fail(f"_tkinter needs symbols missing from the rebuilt libraries: {missing[:8]}")
+        print(f"verify_tcltk904_linux: _tkinter symbol closure OK ({len(defined)} exported symbols)")
     for relative in manifest["libraries"]:
         library = root / relative
         ldd = subprocess.run(["ldd", str(library)], capture_output=True, text=True, check=True).stdout
         if "not found" in ldd:
             fail(f"unresolved dependency in {relative}")
-        if "libXft.so" not in ldd:
-            fail(f"{relative} is not linked against libXft")
-        if "libfontconfig.so" not in ldd:
-            fail(f"{relative} is not linked against libfontconfig")
+        if library.name == "libtcl9tk9.0.so":
+            if "libXft.so" not in ldd:
+                fail(f"{relative} is not linked against libXft")
+            if "libfontconfig.so" not in ldd:
+                fail(f"{relative} is not linked against libfontconfig")
         version = glibc_max(library)
         if version is None:
             fail(f"{relative} has no GLIBC symbol versions")

@@ -624,6 +624,19 @@ class Window:
         self.watch(var,sync);sync()
         return buttons
 
+    def fit_choice_row(self,frame,buttons,width):
+        # Side-by-side mode buttons overflow narrow pages at large fonts; a
+        # stack keeps every label readable without widening the page.
+        items=[button for button in buttons.values() if button.winfo_exists()]
+        if not items or width<=20:return
+        need=sum(button.winfo_reqwidth() for button in items)+4*len(items)
+        stacked=need>width
+        for button in items:
+            want='top' if stacked else 'left'
+            if button.pack_info().get('side')!=want:
+                button.pack_configure(side=want,fill='x',expand=not stacked,
+                                      pady=(0,2) if stacked else 0)
+
     def copy_text(self,text):
         self.root.clipboard_clear();self.root.clipboard_append(str(text))
 
@@ -1314,6 +1327,7 @@ class Window:
         slot_frame.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_filters(event=None):
             width=self.page_canvases['Пакеты'].winfo_width()-32
+            self.fit_choice_row(mode_frame,self.mode_buttons,width)
             needed=mode_frame.winfo_reqwidth()+slot_frame.winfo_reqwidth()+40
             info=slot_frame.grid_info()
             if width<needed:
@@ -1820,7 +1834,8 @@ class Window:
             buttons=list(getattr(self,'apn_operator_buttons',{}).values())
             if not buttons:return
             canvas_width=self.page_canvases['APN и MMS'].winfo_width()
-            width=(ops.winfo_width() if ops.winfo_width()>20 else canvas_width)-16
+            if canvas_width<=20:return
+            width=canvas_width-16
             widest=max(button.winfo_reqwidth() for button in buttons)
             # Include the grid padding of both columns and the frame margins;
             # 8 px was enough for the old fonts but clipped the second column

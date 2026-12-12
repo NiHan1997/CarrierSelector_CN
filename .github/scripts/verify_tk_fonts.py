@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 import tkinter as tk
 from tkinter import font as tkfont
 
@@ -18,6 +19,12 @@ SAMPLE = "Очень длинное сообщение о проверке па�
 
 def measure_chunks(font: tkfont.Font, text: str) -> int:
     return sum(font.measure(text[i:i + 64]) for i in range(0, len(text), 64))
+
+
+def script_available(library: str, marker: str) -> bool:
+    # The 9.0.4 builds carry their script library inside zipfs; both an
+    # embedded image and a real directory are valid self-contained sources.
+    return (Path(library) / marker).is_file() or library.startswith(("//zipfs:", "/zipfs:"))
 
 
 def mapped_libraries() -> list[str]:
@@ -40,8 +47,18 @@ def main(argv: list[str]) -> int:
         default = tkfont.nametofont("TkDefaultFont", root=root)
         requested = tkfont.Font(root=root, family=default.actual("family"), size=11, weight="bold")
         measured = measure_chunks(default, SAMPLE)
+        info_library = str(root.tk.call("info", "library"))
+        tk_library = str(root.tk.call("set", "tk_library"))
+        auto_path = [str(item) for item in root.tk.splitlist(root.tk.call("set", "auto_path"))]
+        ttk_version = str(root.tk.call("package", "require", "ttk"))
+        encodings = [str(name) for name in root.tk.splitlist(root.tk.call("encoding", "names"))]
         report = {
             "patchlevel": str(root.tk.call("info", "patchlevel")),
+            "info_library": info_library,
+            "tk_library": tk_library,
+            "auto_path_first": auto_path[:2],
+            "ttk": ttk_version,
+            "encodings": len(encodings),
             "fontsystem": fontsystem,
             "default_family": str(default.actual("family")),
             "families": families[:20],
@@ -55,6 +72,16 @@ def main(argv: list[str]) -> int:
         problems: list[str] = []
         if report["patchlevel"] != "9.0.4":
             problems.append(f"Tk is {report['patchlevel']}, expected 9.0.4")
+        if not script_available(info_library, "init.tcl"):
+            problems.append(f"Tcl script library does not resolve: {info_library}")
+        if not script_available(tk_library, "tk.tcl"):
+            problems.append(f"Tk script library does not resolve: {tk_library}")
+        if not auto_path:
+            problems.append("auto_path is empty")
+        if not ttk_version:
+            problems.append("ttk did not load")
+        if "utf-8" not in encodings:
+            problems.append("utf-8 encoding is missing")
         if args.expect == "x11":
             if fontsystem != "x11":
                 problems.append(f"stock runtime reports {fontsystem}, expected x11 (negative control invalid)")

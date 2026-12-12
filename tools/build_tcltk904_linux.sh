@@ -68,9 +68,11 @@ test -f "$TCL_LIB" || { echo "missing libtcl9.0.so" >&2; exit 1; }
 test -f "$TK_LIB" || { echo "missing libtcl9tk9.0.so" >&2; exit 1; }
 for lib in "$TCL_LIB" "$TK_LIB"; do
     echo "== $lib"
-    ldd "$lib" | grep -Eq 'libXft\.so' || { echo "missing libXft dependency" >&2; exit 1; }
-    ldd "$lib" | grep -Eq 'libfontconfig\.so' || { echo "missing libfontconfig dependency" >&2; exit 1; }
     if ldd "$lib" | grep -q 'not found'; then echo "unresolved dependency in $lib" >&2; exit 1; fi
+    if [ "$lib" = "$TK_LIB" ]; then
+        ldd "$lib" | grep -Eq 'libXft\.so' || { echo "missing libXft dependency" >&2; exit 1; }
+        ldd "$lib" | grep -Eq 'libfontconfig\.so' || { echo "missing libfontconfig dependency" >&2; exit 1; }
+    fi
     max_glibc="$(objdump -T "$lib" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -Vu | tail -1)"
     echo "max glibc symbol version: $max_glibc"
     test -n "$max_glibc" || { echo "no GLIBC symbol versions in $lib" >&2; exit 1; }
