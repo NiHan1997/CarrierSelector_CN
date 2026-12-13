@@ -211,7 +211,7 @@ def accept_macos(artifact: Path, expected_arch: str, work: Path, report: Report,
         signature = next((line.split("=", 1)[1] for line in details.splitlines()
                           if line.startswith("Signature=")), "unknown")
         report.check("ad-hoc signature recorded", True, f"Signature={signature}; Gatekeeper rejection is expected")
-        arch = subprocess.run(["lipo", "-verify_arch", expected_arch, str(executable)],
+        arch = subprocess.run(["lipo", str(executable), "-verify_arch", expected_arch],
                               capture_output=True, text=True)
         report.check("architecture", arch.returncode == 0, f"expected {expected_arch}")
         library_dependencies(app, report)
