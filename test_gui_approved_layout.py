@@ -23,6 +23,40 @@ class ApprovedLayoutTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.addCleanup(lambda:self.assertEqual(self.errors,[]))
 
+    def settle(self, limit=5.0):
+        # Hidden page shells stay dirty by design; only the active page's
+        # transaction and the shared queues matter here. The wait observes
+        # geometry instead of creating work on every pass.
+        deadline=time.monotonic()+limit
+        last=None; stable=0
+        while time.monotonic()<deadline:
+            self.root.update()
+            pending=(self.app._layout_apply_pending
+                     or self.app.current_page in self.app._layout_dirty
+                     or self.app._page_scroll_job is not None
+                     or self.app._page_scroll_correction is not None
+                     or self.app._page_scroll_running
+                     or bool(self.app._height_jobs)
+                     or bool(self.app._scrollbar_jobs)
+                     or bool(self.app._scrollbar_visibility)
+                     or self.app._panel_job is not None
+                     or bool(self.app._panel_dirty))
+            snapshot=(self.app.host_canvas.winfo_height(),
+                      self.app.page_host.winfo_reqheight(),
+                      self.app.host_canvas.cget('scrollregion'),
+                      self.app.host_canvas.yview())
+            if pending:
+                stable=0
+            elif snapshot==last:
+                stable+=1
+                if stable>=2:
+                    return
+            else:
+                stable=0
+            last=snapshot
+            time.sleep(0.005)
+        self.fail(f'layout did not settle: {snapshot}')
+
     def test_persistent_device_and_live_journal_all_eight_pages(self):
         a=self.app
         self.assertEqual(len(a.pages),8)
@@ -88,9 +122,12 @@ class ApprovedLayoutTests(unittest.TestCase):
     def test_theme_and_compact_main(self):
         a=self.app;self.root.geometry('1200x780')
         for theme in ('light','dark'):
-            a.theme.set(theme);a.configure_style();self.root.update();self.root.update()
+            a.theme.set(theme);a.configure_style();self.settle()
             self.assertEqual(a.host_canvas.xview(),(0.,1.))
-            self.assertEqual(a.host_canvas.yview(),(0.,1.))
+            self.assertEqual(a.host_canvas.yview(),(0.,1.),
+                             (theme,a.host_canvas.winfo_height(),
+                              a.page_host.winfo_reqheight(),
+                              a.host_canvas.cget('scrollregion')))
             self.assertTrue(a.bind_button.winfo_ismapped())
         a.show_page('Настройки');a.theme_buttons['Светлая'].invoke();self.assertEqual(a.theme_choice.get(),'Светлая')
 
