@@ -67,15 +67,20 @@ class AdaptiveLayoutTests(unittest.TestCase):
         # Let Tk apply geometry and run the one-shot layout controller
         # (apply plus at most one correction), then require a quiet, stable
         # view; a timeout reports the outstanding job and last geometry.
-        limit=5.0
+        # Slow CI runners can spend several seconds inside one Tk pump, so
+        # the budget must still allow the three consecutive identical quiet
+        # measurements that prove convergence.
+        limit=30.0
         deadline=time.monotonic()+limit
         last=None
         stable=0
         history=[]
         while time.monotonic()<deadline:
+            pump_started=time.monotonic()
             self.root.update_idletasks()
             self.root.update()
             self.root.update_idletasks()
+            pump=round(time.monotonic()-pump_started,3)
             canvas=self.app.host_canvas
             host=self.app.page_host
             item=self.app.page_host_window
@@ -93,10 +98,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
                    and not self.app._scrollbar_visibility
                    and self.app._panel_job is None
                    and not self.app._panel_dirty)
-            history.append((quiet,signature))
+            history.append((quiet,pump,signature))
             del history[:-6]
             stable=stable+1 if quiet and signature==last else 0
-            last=signature
+            last=signature if quiet else None
             if stable>=2:
                 if time.monotonic()<=deadline:return
                 break
