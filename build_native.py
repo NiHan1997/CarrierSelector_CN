@@ -383,7 +383,7 @@ def main():
     if sys.platform=='darwin':
         run('codesign','--verify','--deep','--strict','--verbose=2',bundle)
         run('codesign','-dv','--verbose=4',bundle)
-        run('lipo','-verify_arch',target,exe)
+        run('lipo',exe,'-verify_arch',target)
         try:
             gatekeeper_gate(bundle,out)
         except RuntimeError as exc:

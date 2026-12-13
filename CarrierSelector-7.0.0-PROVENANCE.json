@@ -13,7 +13,7 @@
     },
     "build_native.py": {
       "rc5_sha256": "358dbb84e7f453c8d8cfa8897079172fd7a3fdabd1e4fbb0506a07a5c17aa5b9",
-      "release_sha256": "569468192be88c6cf566ecec96c4fa79f656a96ff6662e85acc79dba256457fa"
+      "release_sha256": "71c0e440b38e90c3b757407d793851603d16cdb2fb36734820fe48a883430f6f"
     },
     "capture_pages.py": {
       "rc5_sha256": "81a6c76a171f25f189c5a57c8f1ff821a02a725704ee9191fd63556f2cee9d4a",
