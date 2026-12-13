@@ -679,7 +679,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for page in ALL_PAGES:
             self.app.show_page(page)
             self.settle()
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+            canvas=self.app.host_canvas
+            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
+                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                              canvas.cget('scrollregion'),canvas.xview()))
         self.app.font_size.set(18)
         self.app.configure_style()
         self.settle()
@@ -709,7 +712,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.settle()
             self.assertEqual(self.app.current_page, page)
             self.assertIs(self.app._active_shell, self.app.shells[page], page)
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+            canvas=self.app.host_canvas
+            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
+                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                              canvas.cget('scrollregion'),canvas.xview()))
 
     def test_download_status_wraps_instead_of_clipping(self):
         self.use_font(16)
@@ -941,7 +947,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for page in ALL_PAGES:
             self.app.show_page(page)
             self.settle()
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+            canvas=self.app.host_canvas
+            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
+                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                              canvas.cget('scrollregion'),canvas.xview()))
         self.app.font_size.set(18)
         self.app.configure_style()
         self.settle()

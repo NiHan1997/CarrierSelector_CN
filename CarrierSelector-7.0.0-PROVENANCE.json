@@ -136,7 +136,7 @@
       "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
     },
     "test_gui_adaptive_layout.py": {
-      "release_sha256": "91cb82dfde29941e55f69997bfd842f2f5f6f8b6bf94c8471cccea8ca94850a1"
+      "release_sha256": "e7b3713ab18a3505dfc85e8683794a294aa90965e843f83f2cd64aa5c08a5827"
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"
