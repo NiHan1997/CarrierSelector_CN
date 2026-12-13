@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 from tkinter.font import nametofont
-from gui_app import RoundedPanel, Window
+from gui_app import RoundedPanel, Window, applied_font_size
 from gui_backend import Engine
 from test_gui_backend import FakeCore
 
@@ -934,6 +934,46 @@ class AdaptiveLayoutTests(unittest.TestCase):
                                   app.host_canvas.itemcget(app.page_host_window,'width'),
                                   app.page_host.winfo_reqwidth()))
         self.assertFalse(app.host_hscroll.winfo_ismapped())
+
+    def test_apn_measurements_follow_the_applied_font(self):
+        # A font picked in Settings is applied only by "Применить и
+        # сохранить"; measurements cached under the pending number would be
+        # reused after the real font arrives.
+        font = nametofont('TkDefaultFont', root=self.root)
+        original = font.actual('size')
+        try:
+            font.configure(size=11)
+            self.assertEqual(applied_font_size(font, 18), 11)
+            font.configure(size=18)
+            self.assertEqual(applied_font_size(font, 8), 18)
+        finally:
+            font.configure(size=original)
+
+    def test_status_fit_idle_callback_is_cancelled_on_stop(self):
+        self.app.status.set('Длинный статус для проверки отложенного выравнивания')
+        self.assertIsNotNone(getattr(self.app, '_status_fit_job', None))
+        self.app.stop_timers()
+        self.assertIsNone(getattr(self.app, '_status_fit_job', None))
+
+    def test_search_row_layout_resets_column_spans(self):
+        # The first fit runs before the page has a width and chooses stack3;
+        # Tk keeps an omitted columnspan, so the row layout must reset it.
+        self.settle()
+        entries = [widget for widget in self._descendants(self.app.pages['Пакеты'])
+                   if isinstance(widget, ttk.Entry)
+                   and str(widget.cget('textvariable')) == str(self.app.query)]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        buttons = [widget for widget in entry.master.winfo_children()
+                   if isinstance(widget, ttk.Button)
+                   and str(widget.cget('text')) == 'Очистить']
+        self.assertEqual(len(buttons), 1)
+        info = entry.grid_info()
+        self.assertEqual((int(info['row']), int(info['column']),
+                          int(info['columnspan'])), (0, 1, 1))
+        info = buttons[0].grid_info()
+        self.assertEqual((int(info['row']), int(info['column']),
+                          int(info['columnspan'])), (0, 2, 1))
 
     def test_cache_table_hides_its_scrollbar_when_columns_fit(self):
         self.use_font(11)

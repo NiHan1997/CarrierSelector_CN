@@ -40,6 +40,12 @@ FOCUS_CLASSES=frozenset({
  'TScale','Treeview','Text','Canvas','Listbox','TNotebook',
 })
 
+def applied_font_size(font,fallback):
+    # Measurements belong to the font that actually drew them, not to a
+    # pending setting the user has not applied yet.
+    try:return int(font.actual('size'))
+    except (tk.TclError,KeyError,TypeError,ValueError):return int(fallback)
+
 class RoundedPanel(tk.Frame):
     """Native panel with a cheap Canvas rounded background.
 
@@ -860,8 +866,15 @@ class Window:
         # Run once immediately and once after geometry settles: a label that
         # is still 1 px wide must not accept an untruncated status message.
         self._fit_status_text()
-        try:self.root.after_idle(self._fit_status_text)
-        except tk.TclError:pass
+        job=getattr(self,'_status_fit_job',None)
+        if job is not None:
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+        try:self._status_fit_job=self.root.after_idle(self._status_fit_idle)
+        except tk.TclError:self._status_fit_job=None
+    def _status_fit_idle(self):
+        self._status_fit_job=None
+        self._fit_status_text()
     def _fit_status_text(self,*_args):
         label=self.status_label
         # Use the fixed status body allocation; the label itself may have
@@ -1559,17 +1572,17 @@ class Window:
             if search_layout['mode']==mode:return
             search_layout['mode']=mode
             if mode=='stack3':
-                search_label.grid(row=0,column=0,sticky='w',pady=(0,4))
-                search_entry.grid(row=1,column=0,columnspan=2,sticky='ew',padx=0)
-                search_clear.grid(row=2,column=0,columnspan=2,sticky='w',pady=(3,0))
+                search_label.grid(row=0,column=0,columnspan=1,sticky='w',padx=0,pady=(0,4))
+                search_entry.grid(row=1,column=0,columnspan=2,sticky='ew',padx=0,pady=0)
+                search_clear.grid(row=2,column=0,columnspan=2,sticky='w',padx=0,pady=(3,0))
             elif mode=='stack2':
-                search_label.grid(row=0,column=0,sticky='w',pady=(0,4))
-                search_entry.grid(row=1,column=0,columnspan=1,sticky='ew',padx=(0,6))
-                search_clear.grid(row=1,column=1,sticky='e',pady=0)
+                search_label.grid(row=0,column=0,columnspan=1,sticky='w',padx=0,pady=(0,4))
+                search_entry.grid(row=1,column=0,columnspan=1,sticky='ew',padx=(0,6),pady=0)
+                search_clear.grid(row=1,column=1,columnspan=1,sticky='e',padx=0,pady=0)
             else:
-                search_label.grid(row=0,column=0,sticky='w',padx=(0,8))
-                search_entry.grid(row=0,column=1,sticky='ew',padx=(0,5))
-                search_clear.grid(row=0,column=2,sticky='e')
+                search_label.grid(row=0,column=0,columnspan=1,sticky='w',padx=(0,8),pady=0)
+                search_entry.grid(row=0,column=1,columnspan=1,sticky='ew',padx=(0,5),pady=0)
+                search_clear.grid(row=0,column=2,columnspan=1,sticky='e',padx=0,pady=0)
         filters.bind('<Configure>',fit_search,add='+');self._on_viewport(fit_search)
         fit_search()
         filters2=ttk.Frame(table,style='Flat.Panel.TFrame');filters2.pack(fill='x',pady=(0,5))
@@ -2309,7 +2322,7 @@ class Window:
             # oscillate between layouts.
             # Clam adds padding and a minimum width; the margin keeps the
             # two-column choice conservative at any font size.
-            font_size=int(self.font_size.get())
+            font_size=applied_font_size(font,self.font_size.get())
             widest_key=(tuple(name for name,_ in named),font_size)
             widest=wrap_cache.get(widest_key)
             if widest is None:
@@ -3842,7 +3855,7 @@ class Window:
         if getattr(self,'_closing',False):return
         self._closing=True
         for attr in ('_page_scroll_job','_page_scroll_correction',
-                     '_all_pages_job','_all_pages_correction'):
+                     '_all_pages_job','_all_pages_correction','_status_fit_job'):
             job=getattr(self,attr,None)
             if job is not None:
                 try:self.root.after_cancel(job)
