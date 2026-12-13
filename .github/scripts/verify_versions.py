@@ -39,10 +39,13 @@ def pinned_requirements() -> dict[str, str]:
         if not line or line.startswith("#"):
             continue
         requirement, _, marker = line.partition(";")
+        requirement = requirement.strip()
         marker = marker.strip()
-        if marker == "sys_platform != 'darwin'" and sys.platform == "darwin":
-            continue
-        match = re.fullmatch(r"([A-Za-z0-9_.-]+)==([^\s]+)", requirement.strip())
+        if marker:
+            from packaging.markers import Marker
+            if not Marker(marker).evaluate():
+                continue
+        match = re.fullmatch(r"([A-Za-z0-9_.-]+)==([^\s]+)", requirement)
         if match:
             pins[match.group(1)] = match.group(2)
     pins["PyInstaller"] = json.loads(RUNTIME.read_text(encoding="utf-8"))["pyinstaller"]
