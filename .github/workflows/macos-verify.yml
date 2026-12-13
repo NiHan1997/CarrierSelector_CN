@@ -1,0 +1,193 @@
+# macOS-only verification: build/accept, responsiveness and full stress.
+# Triggered from the mac-verify branch so Linux and Windows do not rerun.
+name: macOS verify
+
+on:
+  push:
+    branches: [mac-verify]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  verify:
+    name: Verify ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            runtime: macos-arm64
+            label: macOS-Apple-Silicon
+          - os: macos-15-intel
+            runtime: macos-x86_64
+            label: macOS-Intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned runtime
+        id: runtime
+        uses: ./.github/actions/runtime
+        with:
+          runtime-key: ${{ matrix.runtime }}
+          build-tcltk: "true"
+      - name: Install build dependencies
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
+      - name: Verify the pinned versions
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+          RUNTIME_KEY: ${{ matrix.runtime }}
+        run: |
+          set -euo pipefail
+          export CS_RUNTIME_KEY="$RUNTIME_KEY"
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh .github/scripts/verify_versions.py
+      - name: Count the tests the loader discovers
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" .github/scripts/count_tests.py --out counts.json
+      - name: Build, test and self-test the native app
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -euo pipefail
+          set -o pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash BUILD-macOS.command --local-only --skip-image-fetch 2>&1 | tee build.log
+          OUT=$(sed -n 's/^Local output directory: //p' build.log | tail -n 1)
+          test -n "$OUT"
+          echo "BUILD_OUTPUT=$OUT" >> "$GITHUB_ENV"
+      - name: Every tests/ file must contribute tests
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" -m tools.check_test_discovery tests
+      - name: Check skip reasons against the policy
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          "$PY" .github/scripts/skip_report.py --log build.log --counts counts.json \
+            --platform "$LABEL" --out reports
+      - name: Package the user artifact
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          "$PY" .github/scripts/package_artifact.py \
+            --dist "$BUILD_OUTPUT/dist" --label "$LABEL" --out artifacts --work work
+      - name: Accept the packaged artifact
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          LABEL: ${{ matrix.label }}
+        run: |
+          set -euo pipefail
+          ARTIFACT=$(find artifacts -maxdepth 1 -type f ! -name '*.sha256' -print -quit)
+          "$PY" .github/scripts/accept_artifact.py \
+            --artifact "$ARTIFACT" --label "$LABEL" --work accept-work \
+            --captures captures --report acceptance.json
+      - name: Measure responsiveness
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -euo pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
+              --mode ci --out-dir responsiveness
+      - name: Positive control
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -uo pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh stress_final.py --scale 0.02 --inject-errors > inject.raw.log 2>&1
+          rc=$?
+          set -e
+          "$PY" .github/scripts/extract_json.py --log inject.raw.log --out inject.json
+          if [ "$rc" -ne 0 ]; then tail -n 40 inject.raw.log; exit "$rc"; fi
+          "$PY" - <<'PY'
+          import json
+          report = json.load(open("inject.json", encoding="utf-8"))
+          if not (report["bgerrors"] >= 1 and report["extra_bgerrors"] >= 1
+                  and report["callback_errors"] >= 1):
+              raise SystemExit("positive control did not detect every error channel")
+          print("positive control: OK")
+          PY
+      - name: Full stress run
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -uo pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh stress_final.py --scale 1.0 > stress.raw.log 2>&1
+          rc=$?
+          set -e
+          "$PY" .github/scripts/extract_json.py --log stress.raw.log --out stress.json
+          if [ "$rc" -ne 0 ]; then tail -n 40 stress.raw.log; exit "$rc"; fi
+          "$PY" - <<'PY'
+          import json
+          report = json.load(open("stress.json", encoding="utf-8"))
+          if not report.get("healthy"):
+              raise SystemExit("stress reported unhealthy")
+          print("stress: healthy")
+          PY
+      - name: Upload the user artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: CarrierSelector-${{ matrix.label }}
+          path: artifacts/*
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: macos-evidence-${{ matrix.label }}
+          path: |
+            build.log
+            reports/
+            acceptance.json
+            captures/
+            responsiveness/
+            inject.json
+            inject.raw.log
+            stress.json
+            stress.raw.log
+            artifacts/*.sha256
+            build-output/*/pip-freeze.txt
+            build-output/*/GATEKEEPER.txt
+          if-no-files-found: warn
+          retention-days: 30

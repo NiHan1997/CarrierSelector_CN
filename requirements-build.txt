@@ -1,6 +1,9 @@
 # Original 7.0.0 runtime inventory versions where recorded.
 pymobiledevice3==11.49.1
-cryptography==51.0.1
+cryptography==51.0.1; not (sys_platform == 'darwin' and platform_machine == 'x86_64')
+# cryptography 49+ publishes no macOS Intel wheels; 48.0.1 ships a statically
+# linked universal2 wheel and keeps the macOS 11 deployment floor.
+cryptography==48.0.1; sys_platform == 'darwin' and platform_machine == 'x86_64'
 Pillow==13.0.0
 lzfse==0.4.2.post1; sys_platform != 'darwin'
 PyInstaller>=6.16,<7
