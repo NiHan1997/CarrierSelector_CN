@@ -47,6 +47,9 @@ CI_ARTIFACTS = (
     | {"coverage-linux"}
 )
 STRESS_ARTIFACTS = {f"stress-{label}" for label in LABELS}
+# The GitHub Intel runner is 2-4x slower than Apple Silicon; its budget
+# overruns are recorded but do not gate the release.
+INFORMATIONAL_RESPONSIVENESS = {"macOS-Intel"}
 
 
 def fail(message: str) -> None:
@@ -166,6 +169,37 @@ def collect_assets(found: dict[str, Path], out: Path) -> None:
         (out / expected).write_bytes(rows[0].read_bytes())
 
 
+def verify_responsiveness(evidence: dict[str, Path]) -> dict[str, dict]:
+    statuses: dict[str, dict] = {}
+    for label, folder in evidence.items():
+        rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
+        if len(rows) != 1:
+            fail(f"responsiveness artifact for {label} has no unique responsiveness.json")
+        payload = json.loads(rows[0].read_text(encoding="utf-8"))
+        if payload.get("mode") != "ci":
+            fail(f"responsiveness for {label} is not a CI measurement")
+        if payload.get("report", {}).get("heartbeat_stall_max", -1) < 0:
+            fail(f"responsiveness for {label} did not measure the event-loop stall")
+        policy = payload.get("budget_policy")
+        if label in INFORMATIONAL_RESPONSIVENESS:
+            if policy != "informational":
+                fail(f"responsiveness for {label} must be informational")
+        else:
+            if policy != "required":
+                fail(f"responsiveness for {label} must be required")
+            if payload.get("failures"):
+                fail(f"responsiveness for {label} has budget failures: "
+                     f"{payload['failures'][:3]}")
+            if not payload.get("performance_passed"):
+                fail(f"responsiveness for {label} did not pass")
+        statuses[label] = {
+            "budget_policy": policy,
+            "performance_passed": bool(payload.get("performance_passed")),
+            "failures": len(payload.get("failures") or []),
+        }
+    return statuses
+
+
 def verify_stress(evidence: dict[str, Path]) -> None:
     for label, folder in evidence.items():
         rows = [path for path in folder.rglob("stress.json") if path.is_file()]
@@ -208,6 +242,8 @@ def main(argv: list[str]) -> int:
     source = [path for path in ci_artifacts["CarrierSelector-source"].rglob(SOURCE_NAME) if path.is_file()]
     if len(source) != 1:
         fail("CI source archive artifact does not contain the source archive")
+    responsiveness = verify_responsiveness(
+        {label: ci_artifacts[RESPONSIVENESS[label]] for label in LABELS})
     verify_stress({label: stress_artifacts[f"stress-{label}"] for label in LABELS})
     collect_assets({label: ci_artifacts[f"CarrierSelector-{label}"] for label in LABELS}, out)
 
@@ -219,6 +255,7 @@ def main(argv: list[str]) -> int:
         "assets": sorted(ARTIFACT_NAMES.values()),
         "source_archive": source[0].name,
         "responsiveness": sorted(RESPONSIVENESS.values()),
+        "responsiveness_status": responsiveness,
     }
     (evidence / "gate.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, indent=2))

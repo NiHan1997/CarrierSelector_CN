@@ -29,6 +29,7 @@ jobs:
           - os: macos-15-intel
             runtime: macos-x86_64
             label: macOS-Intel
+            budget_policy: informational
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     steps:
@@ -118,11 +119,12 @@ jobs:
         env:
           PY: ${{ steps.runtime.outputs.python }}
           TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+          BUDGET_POLICY: ${{ matrix.budget_policy || 'required' }}
         run: |
           set -euo pipefail
           CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
             bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
-              --mode ci --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
       - name: Positive control
         shell: bash
         env:

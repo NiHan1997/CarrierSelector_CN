@@ -39,6 +39,62 @@ def settle(root) -> None:
     root.update()
 
 
+HEARTBEAT_INTERVAL_MS = 50
+
+
+class Heartbeat:
+    """Measure the longest main-thread block while the event loop runs."""
+
+    def __init__(self, root, interval_ms: int = HEARTBEAT_INTERVAL_MS,
+                 clock=time.perf_counter) -> None:
+        self.root = root
+        self.interval_ms = interval_ms
+        self.clock = clock
+        self.running = False
+        self.job = None
+        self.last = 0.0
+        self.max_gap = 0.0
+        self.ticks = 0
+
+    def _tick(self) -> None:
+        now = self.clock()
+        if self.last:
+            self.max_gap = max(self.max_gap, now - self.last)
+        self.last = now
+        self.ticks += 1
+        if self.running:
+            self.job = self.root.after(self.interval_ms, self._tick)
+
+    def start(self) -> None:
+        self.last = self.clock()
+        self.max_gap = 0.0
+        self.ticks = 0
+        self.running = True
+        self.job = self.root.after(self.interval_ms, self._tick)
+
+    def stop(self) -> None:
+        if self.running and self.ticks:
+            now = self.clock()
+            self.max_gap = max(self.max_gap, now - self.last)
+            self.last = now
+        self.running = False
+        if self.job is not None:
+            try:
+                self.root.after_cancel(self.job)
+            except Exception:
+                pass
+            self.job = None
+
+    def dispatch(self) -> None:
+        # Tk invokes _tick from the event loop; tests call it directly.
+        self._tick()
+
+    def stall_ms(self) -> float:
+        if not self.ticks:
+            return -1.0
+        return ms(max(0.0, self.max_gap - self.interval_ms / 1000.0))
+
+
 def percentile(values: list[float], fraction: float) -> float:
     ordered = sorted(values)
     index = min(len(ordered) - 1, int(round((len(ordered) - 1) * fraction)))
@@ -70,6 +126,10 @@ def measure(samples: int) -> dict:
             for name in pages:
                 app.show_page(name)
                 settle(root)
+
+        # First visits are startup preparation and stay outside the heartbeat.
+        heartbeat = Heartbeat(root)
+        heartbeat.start()
 
         # Patch the style setter to timestamp the feedback without changing
         # the widget behaviour.
@@ -183,6 +243,7 @@ def measure(samples: int) -> dict:
             settle(root)
             updates.append(time.perf_counter() - started)
         app.set_operation_state("idle", "")
+        heartbeat.stop()
 
         def summary(values: list[float]) -> dict:
             return {"median": ms(statistics.median(values)),
@@ -202,7 +263,7 @@ def measure(samples: int) -> dict:
             "feedback_proxy": summary(feedback),
             "dialogs": summary(dialogs),
             "update_controls": summary(updates),
-            "heartbeat_stall_max": -1,
+            "heartbeat_stall_max": heartbeat.stall_ms(),
             "samples": samples,
         }
 
@@ -251,8 +312,11 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         failures.append(f"dialog median {report['dialogs']['median']} ms > {dialog_budget} ms")
     if report["update_controls"]["p95"] > update_budget:
         failures.append(f"update_controls p95 {report['update_controls']['p95']} ms > {update_budget} ms")
-    if 0 <= report["heartbeat_stall_max"] > stall_budget:
-        failures.append(f"event loop stall {report['heartbeat_stall_max']} ms > {stall_budget} ms")
+    stall = report["heartbeat_stall_max"]
+    if stall < 0:
+        failures.append("event loop stall was not measured")
+    elif stall > stall_budget:
+        failures.append(f"event loop stall {stall} ms > {stall_budget} ms")
     budgets = {
         "ordinary_tabs_ms": ordinary_budget, "feedback_ms": feedback_budget,
         "heavy_tabs_ms": heavy_budget, "dialog_ms": dialog_budget,
@@ -261,9 +325,23 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
     return failures, budgets
 
 
+UNMEASURED_STALL = "event loop stall was not measured"
+
+
+def policy_exit_code(failures: list[str], policy: str) -> int:
+    """A broken measurement is always fatal; budget overruns follow policy."""
+    if UNMEASURED_STALL in failures:
+        return 1
+    if failures and policy == "required":
+        return 1
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("reference", "ci"), default="reference")
+    parser.add_argument("--budget-policy", choices=("required", "informational"),
+                        default="required")
     parser.add_argument("--out-dir", required=True)
     args = parser.parse_args(argv[1:])
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
@@ -273,8 +351,9 @@ def main(argv: list[str]) -> int:
     failures, budgets = evaluate(report, config, args.mode)
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    payload = {"mode": args.mode, "budgets": budgets, "report": report,
-               "failures": failures}
+    payload = {"mode": args.mode, "budget_policy": args.budget_policy,
+               "performance_passed": not failures, "budgets": budgets,
+               "report": report, "failures": failures}
     (out / "responsiveness.json").write_text(
         json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     lines = [f"## Responsiveness ({args.mode})", ""]
@@ -302,7 +381,10 @@ def main(argv: list[str]) -> int:
         print("RESPONSIVENESS FAILURES:")
         for failure in failures:
             print(" -", failure)
-        return 1
+        code = policy_exit_code(failures, args.budget_policy)
+        if code == 0:
+            print("responsiveness: INFORMATIONAL (budget overruns recorded)")
+        return code
     print("responsiveness: OK")
     return 0
 

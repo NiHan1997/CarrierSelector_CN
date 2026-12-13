@@ -33,6 +33,110 @@ TEXT_SUFFIXES = {".txt", ".md", ".json", ".plist", ".cfg", ".ini", ".sh", ".cmd"
 SECRET_MARKERS = ("/Users/", "/home/", "C:\\Users", "ghp_", "github_pat_",
                   "BEGIN PRIVATE KEY", "AKIA")
 MIN_CAPTURES = 20
+MACOS_FLOOR = (11, 0, 0)
+MACHO_MAGICS = {
+    b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
+    b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca",
+    b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca",
+}
+
+
+def is_macho(path: Path) -> bool:
+    try:
+        with path.open("rb") as stream:
+            return stream.read(4) in MACHO_MAGICS
+    except OSError:
+        return False
+
+
+def version_tuple(value: str) -> tuple[int, int, int]:
+    parts = [int(piece) for piece in value.split(".")]
+    return tuple((parts + [0, 0, 0])[:3])
+
+
+def otool_sections(output: str) -> list[tuple[str, list[str]]]:
+    """Split otool output into per-architecture sections.
+
+    Fat binaries print an "(architecture ...)" header per slice; thin
+    binaries print a single headerless section led by the install name.
+    """
+    sections: list[tuple[str, list[str]]] = []
+    architecture = None
+    lines: list[str] = []
+    for line in output.splitlines():
+        match = re.match(r"^(.+) \(architecture (.+)\):$", line)
+        if match:
+            if architecture is not None:
+                sections.append((architecture, lines))
+            architecture = match.group(2)
+            lines = []
+        else:
+            lines.append(line)
+    if architecture is None:
+        return [("default", lines)]
+    sections.append((architecture, lines))
+    return sections
+
+
+def dependencies_from(listing: str) -> list[str]:
+    dependencies = []
+    for _, lines in otool_sections(listing):
+        for line in lines:
+            row = line.strip()
+            if not row or row.endswith(":"):
+                continue
+            dependencies.append(row.split(" (compatibility version", 1)[0])
+    return dependencies
+
+
+def rpaths_from(load: str) -> dict[str, list[str]]:
+    result: dict[str, list[str]] = {}
+    for architecture, lines in otool_sections(load):
+        result[architecture] = re.findall(
+            r"LC_RPATH[\s\S]{0,200}?path (.+?) \(offset", "\n".join(lines))
+    return result
+
+
+def minimum_versions_from(load: str) -> dict[str, list[tuple[int, int, int]]]:
+    result: dict[str, list[tuple[int, int, int]]] = {}
+    for architecture, lines in otool_sections(load):
+        text = "\n".join(lines)
+        versions = re.findall(r"\bminos\s+(\d+(?:\.\d+){0,2})", text)
+        versions += re.findall(
+            r"LC_VERSION_MIN_MACOSX[\s\S]{0,200}?version\s+(\d+(?:\.\d+){0,2})",
+            text)
+        result[architecture] = sorted({version_tuple(value) for value in versions})
+    return result
+
+
+def inspect_macho(relative: str, listing_rc: int, listing: str,
+                  load_rc: int, load: str) -> tuple[list[str], list[str]]:
+    problems: list[str] = []
+    floors: list[str] = []
+    if listing_rc != 0:
+        problems.append(f"{relative}: otool -L failed")
+    else:
+        for dependency in dependencies_from(listing):
+            if dependency.startswith(("@rpath", "@loader_path", "@executable_path",
+                                      "/usr/lib", "/System")):
+                continue
+            problems.append(f"{relative} -> {dependency}")
+    if load_rc != 0:
+        problems.append(f"{relative}: otool -l failed")
+        return problems, floors
+    for architecture, paths in rpaths_from(load).items():
+        for rpath in paths:
+            if rpath.startswith(("/usr/local", "/opt/homebrew", "/Users")):
+                problems.append(f"{relative} [{architecture}] rpath {rpath}")
+    for architecture, versions in minimum_versions_from(load).items():
+        if not versions:
+            problems.append(f"{relative} [{architecture}]: no minimum macOS version")
+            continue
+        for value in versions:
+            if value > MACOS_FLOOR:
+                floors.append(f"{relative} [{architecture}] {'.'.join(map(str, value))}")
+    return problems, floors
 
 
 class Report:
@@ -210,7 +314,8 @@ def accept_macos(artifact: Path, expected_arch: str, work: Path, report: Report,
                                  capture_output=True, text=True).stderr
         signature = next((line.split("=", 1)[1] for line in details.splitlines()
                           if line.startswith("Signature=")), "unknown")
-        report.check("ad-hoc signature recorded", True, f"Signature={signature}; Gatekeeper rejection is expected")
+        report.check("ad-hoc signature", signature == "adhoc",
+                     f"Signature={signature}; Gatekeeper rejection is expected")
         arch = subprocess.run(["lipo", str(executable), "-verify_arch", expected_arch],
                               capture_output=True, text=True)
         report.check("architecture", arch.returncode == 0, f"expected {expected_arch}")
@@ -223,22 +328,37 @@ def accept_macos(artifact: Path, expected_arch: str, work: Path, report: Report,
 
 
 def library_dependencies(app: Path, report: Report) -> None:
-    problems = []
     libraries = [path for path in app.rglob("*")
                  if path.is_file() and path.name.startswith(("libtcl9", "libtk9", "libtcl9tk9"))]
-    if not libraries:
-        report.check("bundled Tcl/Tk libraries", False, "no Tcl/Tk libraries inside the bundle")
-        return
-    for library in libraries:
-        output = subprocess.run(["otool", "-L", str(library)], capture_output=True, text=True)
-        for line in output.stdout.splitlines()[1:]:
-            dependency = line.strip().split(" (compatibility version", 1)[0]
-            if dependency.startswith(("@rpath", "@loader_path", "/usr/lib", "/System")):
-                continue
-            problems.append(f"{library.name} -> {dependency}")
-        if b"/Users/" in library.read_bytes():
-            problems.append(f"{library.name} contains a build path")
-    report.check("bundled Tcl/Tk dependencies", not problems, "; ".join(problems[:5]))
+    problems: list[str] = []
+    floors: list[str] = []
+    machos = 0
+    for binary in app.rglob("*"):
+        if not binary.is_file() or binary.is_symlink():
+            continue
+        if not is_macho(binary):
+            continue
+        machos += 1
+        relative = binary.relative_to(app)
+        listing = subprocess.run(["otool", "-arch", "all", "-L", str(binary)],
+                                 capture_output=True, text=True)
+        load = subprocess.run(["otool", "-arch", "all", "-l", str(binary)],
+                              capture_output=True, text=True)
+        binary_problems, binary_floors = inspect_macho(
+            str(relative), listing.returncode, listing.stdout,
+            load.returncode, load.stdout)
+        problems.extend(binary_problems)
+        floors.extend(binary_floors)
+        # Third-party wheels embed their upstream builder paths; only the
+        # executable and Tcl/Tk libraries are built from this source tree.
+        self_built = (relative.as_posix() == "Contents/MacOS/CarrierSelector"
+                      or binary.name.startswith(("libtcl9", "libtk9", "libtcl9tk9")))
+        if self_built and b"/Users/" in binary.read_bytes():
+            problems.append(f"{relative} contains a build path")
+    report.check("bundled Tcl/Tk libraries", bool(libraries),
+                 "" if libraries else "no Tcl/Tk libraries inside the bundle")
+    report.check("Mach-O dependencies", not problems, "; ".join(problems[:5]))
+    report.check("Mach-O macOS floor <= 11.0", not floors, "; ".join(floors[:5]))
 
 
 def extract_zip(artifact: Path, extract: Path, report: Report) -> bool:

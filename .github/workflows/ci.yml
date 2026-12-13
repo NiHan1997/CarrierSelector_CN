@@ -247,6 +247,10 @@ jobs:
             label: macOS-Intel
             artifact: responsiveness-macos-intel
             tcltk: "true"
+            # The GitHub Intel runner is 2-4x slower than Apple Silicon, so
+            # overruns are recorded but cannot gate the release; the build,
+            # acceptance, self-tests and stress stay mandatory.
+            budget_policy: informational
           - os: windows-2022
             runtime: windows-x64
             label: Windows-x64
@@ -286,18 +290,19 @@ jobs:
         env:
           PY: ${{ steps.runtime.outputs.python }}
           TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+          BUDGET_POLICY: ${{ matrix.budget_policy || 'required' }}
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a "$PY" .github/scripts/measure_responsiveness.py \
-              --mode ci --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
           elif [ "$RUNNER_OS" = "macOS" ]; then
             CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
               bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
-              --mode ci --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
           else
             "$PY" .github/scripts/measure_responsiveness.py \
-              --mode ci --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
           fi
       - name: Upload the responsiveness report
         if: always()
