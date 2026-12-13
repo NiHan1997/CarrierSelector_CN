@@ -192,6 +192,7 @@ class Window:
         self._layout_apply_pending=False
         self._scrollbar_visibility={}; self._scrollbar_jobs={}
         self._panel_dirty=set(); self._panel_job=None
+        self._heading_refresh_job=None
         self.root._cs_panel_owner=self
         self._page_scroll_running=False
         self._layout_applied={}; self._layout_dirty=set()
@@ -1477,8 +1478,23 @@ class Window:
                     self.root.after_idle(self._refresh_cache_after_switch)
         # The activated page has real geometry now; remeasure its static
         # heading rule after the deferred layout transaction completes.
-        try:self.root.after(1,self._refresh_heading_rules)
-        except tk.TclError:pass
+        self._schedule_heading_refresh(1)
+    def _schedule_heading_refresh(self,delay='idle'):
+        job=getattr(self,'_heading_refresh_job',None)
+        if job is not None:
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+            self._heading_refresh_job=None
+        try:
+            if delay=='idle':
+                self._heading_refresh_job=self.root.after_idle(self._run_heading_refresh)
+            else:
+                self._heading_refresh_job=self.root.after(delay,self._run_heading_refresh)
+        except tk.TclError:
+            self._heading_refresh_job=None
+    def _run_heading_refresh(self):
+        self._heading_refresh_job=None
+        self._refresh_heading_rules()
     def _refresh_cache_after_switch(self):
         if self.current_page!='Управление кешем' or not self.autoload:return
         self.refresh_cache_inventory()
@@ -2221,8 +2237,7 @@ class Window:
         self.invalidate_layout('Управление кешем')
         self.update_controls()
         self.inventory_summary.configure(text=f"Комплектов: {len(rows)} · пакетов на диске: {sum(r['count'] for r in rows)}" if rows else 'Скачанных комплектов в кеше нет.')
-        try:self.root.after_idle(self._refresh_heading_rules)
-        except tk.TclError:pass
+        self._schedule_heading_refresh()
     def delete_selected_cache(self):
         if self.busy or self.pending_confirm is not None:return
         selected=self.cache_tree.selection()
@@ -3191,8 +3206,7 @@ class Window:
             iid=self.tree.insert('','end',values=(r['label'],r['country'],r['identifier'],r['version'],r['cache']),image=self.star_image if slot in r['recommended'] else '');self.rowmap[iid]=r
         total=len(self.view['rows'])
         self.table_summary.configure(text=f'Показано {len(self.rowmap)} из {total}');self.row_note.configure(text='Выберите строку для просмотра полного названия и примечаний.');self.note_canvas.yview_moveto(0);self.resize_columns(type('Width',(),{'width':self.tree.winfo_width()})())
-        try:self.root.after_idle(self._refresh_heading_rules)
-        except tk.TclError:pass
+        self._schedule_heading_refresh()
     def show_row_note(self):
         sel=self.tree.selection();r=self.rowmap.get(sel[0]) if sel else None
         if r:self.row_note.configure(text=r['label']+' · '+r['notes'].get('kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo',''))
@@ -3816,6 +3830,11 @@ class Window:
             except tk.TclError:pass
             self._panel_job=None
         self._panel_dirty.clear()
+        job=getattr(self,'_heading_refresh_job',None)
+        if job is not None:
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+            self._heading_refresh_job=None
         try:
             if getattr(self.root,'_cs_panel_owner',None) is self:
                 del self.root._cs_panel_owner
