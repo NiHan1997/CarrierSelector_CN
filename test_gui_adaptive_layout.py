@@ -889,10 +889,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
         app.set_view(app.engine.refresh())
         app.font_size.set(18)
         app.configure_style()
-        def settle():
-            # Wait until the deferred layout pipeline is empty, keeping the
-            # same five-second limit as the class-level helper.
-            limit=(9.0 if (sys.platform=='darwin'
+        def settle(font_change=False):
+            # The extended limit applies only to font changes; an ordinary
+            # page switch keeps the five-second limit.
+            limit=(9.0 if (font_change and sys.platform=='darwin'
                             and platform.machine()=='x86_64'
                             and str(root.tk.call('tk','windowingsystem'))=='aqua')
                    else 5.0)
@@ -916,7 +916,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.fail('APN layout did not settle')
         width, height = root.minsize()
         root.geometry(f'{width}x{height}')
-        root.update();settle()
+        root.update();settle(font_change=True)
         app.show_page('APN и MMS')
         root.update();settle()
         buttons = getattr(app, 'apn_operator_buttons', {})

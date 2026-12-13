@@ -13,7 +13,7 @@
     },
     "build_native.py": {
       "rc5_sha256": "358dbb84e7f453c8d8cfa8897079172fd7a3fdabd1e4fbb0506a07a5c17aa5b9",
-      "release_sha256": "5a1527cf8b0d9ec94da0c9fa7c94d685aa21f8da3e477c2e6bc22c1292a19af6"
+      "release_sha256": "569468192be88c6cf566ecec96c4fa79f656a96ff6662e85acc79dba256457fa"
     },
     "capture_pages.py": {
       "rc5_sha256": "81a6c76a171f25f189c5a57c8f1ff821a02a725704ee9191fd63556f2cee9d4a",
@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "116ae4ecf7e0cfe25f2992853ce4cc6c9dc16e5e963244463550a3b487d82d30"
+      "release_sha256": "75508b1b08c46c5644536718c9c54ccb072889fbaf112fdb35ab38d0bcd0c03c"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
@@ -77,7 +77,7 @@
     },
     "test_rc4_geometry.py": {
       "rc5_sha256": "15a37c02d8a7b6ece9062cd58093735b3dd9ace50fc1ee4cee5fd461d55dde21",
-      "release_sha256": "39fa353e2fc2fcdbbe61270f66b7f3503d07e94912631c933cc536d4d7bc9ccc"
+      "release_sha256": "c9f921a9d80487b7f93e3c8d49d9078551e021ea98494e96325e583a8576d142"
     },
     "test_rc4_gui_pages.py": {
       "rc5_sha256": "b046fc4dadfc17d0eb96770a57ac04ab6e1c3c793b7071bc5705e8adba22a6df",
@@ -136,7 +136,7 @@
       "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
     },
     "test_gui_adaptive_layout.py": {
-      "release_sha256": "1292cf418cfd736c087295b82b2f2a9c448cdae2fe15611362fe6b395c94194b"
+      "release_sha256": "6266098ec09b5a58ebc31871b77caa7ba513208fd6c42bc3ad7dd0f726e53215"
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"

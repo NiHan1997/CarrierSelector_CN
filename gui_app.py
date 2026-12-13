@@ -2435,7 +2435,7 @@ class Window:
                 return
             row_caption.grid_remove()
             if not self.theme_caption.winfo_manager():
-                self.theme_caption.pack(anchor='w',pady=(15,4))
+                self.theme_caption.pack(anchor='w',pady=(15,4),before=theme_row)
             stacked=width<need
             for i,button in enumerate(theme_list):
                 if stacked:
@@ -2493,8 +2493,8 @@ class Window:
                 self.preview_title.pack_forget();self.font_preview.pack_forget()
                 self._settings_preview_hidden=True
             elif not visible and f.winfo_reqheight()+cost<=height:
-                self.preview_title.pack(anchor='w',pady=(18,4))
-                self.font_preview.pack(anchor='w',pady=(0,8))
+                self.preview_title.pack(anchor='w',pady=(18,4),before=apply_button)
+                self.font_preview.pack(anchor='w',pady=(0,8),before=apply_button)
                 self._settings_preview_hidden=False
         canvas=self.page_canvases['Настройки']
         canvas.bind('<Configure>',fit_settings_height,add='+')

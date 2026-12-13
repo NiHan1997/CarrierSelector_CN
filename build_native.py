@@ -341,9 +341,17 @@ def main():
     if sys.platform!='darwin':flags+=['--collect-all','lzfse']
     try:
         import tkinter as _tk
-        _modules = Path(_tk.Tcl().eval('info library')).parent / 'tcl9'
+        _tcl_root = Path(_tk.Tcl().eval('info library')).parent
+        _modules = _tcl_root / 'tcl9'
         if _modules.is_dir():
             flags += ['--add-data', f'{_modules}:tcl9']
+        if sys.platform=='win32':
+            # PyInstaller collects tcl9.0, tk9.0 and tcl9, but not the
+            # Windows-only packages that sit next to them in the runtime.
+            for _pkg in ('dde1.4','registry1.3'):
+                _dir = _tcl_root / _pkg
+                if _dir.is_dir():
+                    flags += ['--add-data', f'{_dir}:{_pkg}']
     except Exception:
         pass
     if sys.platform=='darwin':
@@ -355,6 +363,12 @@ def main():
     bundle=dest/'CarrierSelector.app' if sys.platform=='darwin' else dest/'CarrierSelector'
     exe=bundle/'Contents/MacOS/CarrierSelector' if sys.platform=='darwin' else bundle/('CarrierSelector.exe' if sys.platform=='win32' else 'CarrierSelector')
     if not exe.is_file():raise RuntimeError('Missing built executable')
+    if sys.platform=='win32':
+        internal=bundle/'_internal'
+        for relative in ('_tcl_data/init.tcl','_tk_data/tk.tcl',
+                         'dde1.4/pkgIndex.tcl','registry1.3/pkgIndex.tcl'):
+            if not (internal/relative).is_file():
+                raise RuntimeError(f'Missing Tcl file in the frozen bundle: {relative}')
     if sys.platform=='darwin':
         stamp_bundle_version(bundle)
         verify_macos_floor(bundle)
