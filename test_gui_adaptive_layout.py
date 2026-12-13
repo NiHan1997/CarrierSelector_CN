@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk
 import unittest
 from tkinter.font import nametofont
-from gui_app import RoundedPanel, Window, applied_font_size
+from gui_app import RoundedPanel, Window
 from gui_backend import Engine
 from test_gui_backend import FakeCore
 
@@ -63,23 +63,11 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.addCleanup(lambda: self.assertEqual(self.errors, []))
 
-    def _font_change_limit(self):
-        # Intel/Aqua needs a larger watchdog for the global font relayout;
-        # every stability and pending-work check stays in force.
-        if not (sys.platform=='darwin' and platform.machine()=='x86_64'):
-            return 5.0
-        try:
-            if str(self.root.tk.call('tk','windowingsystem'))!='aqua':
-                return 5.0
-        except tk.TclError:
-            return 5.0
-        return 9.0
-
-    def settle(self,font_change=False):
+    def settle(self):
         # Let Tk apply geometry and run the one-shot layout controller
         # (apply plus at most one correction), then require a quiet, stable
         # view; a timeout reports the outstanding job and last geometry.
-        limit=self._font_change_limit() if font_change else 5.0
+        limit=5.0
         deadline=time.monotonic()+limit
         last=None
         stable=0
@@ -138,13 +126,6 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for child in widget.winfo_children():
             yield child
             yield from self._descendants(child)
-
-    def use_font(self, size):
-        # Geometry thresholds are measured at a pinned scale, independent of
-        # the default 11 pt used for a fresh installation.
-        self.app.font_size.set(size)
-        self.app.configure_style()
-        self.settle(font_change=True)
 
     def action_widget(self, page):
         app = self.app
@@ -439,25 +420,19 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.settle()
         self.assertIsNot(self.root.focus_get(), button)
 
-    def test_apn_measurements_follow_the_applied_font(self):
-        # A font picked in Settings is applied only by "Применить и
-        # сохранить"; measurements cached under the pending number would be
-        # reused after the real font arrives.
-        font = nametofont('TkDefaultFont', root=self.root)
-        original = font.actual('size')
-        try:
-            font.configure(size=11)
-            self.assertEqual(applied_font_size(font, 18), 11)
-            font.configure(size=18)
-            self.assertEqual(applied_font_size(font, 8), 18)
-        finally:
-            font.configure(size=original)
-
     def test_status_fit_idle_callback_is_cancelled_on_stop(self):
         self.app.status.set('Длинный статус для проверки отложенного выравнивания')
         self.assertIsNotNone(getattr(self.app, '_status_fit_job', None))
         self.app.stop_timers()
         self.assertIsNone(getattr(self.app, '_status_fit_job', None))
+
+    def test_interface_uses_the_fixed_base_font(self):
+        for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
+            self.assertEqual(int(nametofont(name, root=self.root).actual('size')),
+                             11, name)
+        self.assertFalse(hasattr(self.app, 'font_size'))
+        self.assertFalse(hasattr(self.app, 'max_font'))
+        self.assertFalse(hasattr(self.app, 'font_spin'))
 
     def test_search_layout_never_overlaps_grid_cells(self):
         # The first fit runs before the page has a width and can choose
@@ -495,39 +470,6 @@ class AdaptiveLayoutTests(unittest.TestCase):
                     f'{name} {sorted(occupied)} overlaps {other} '
                     f'{sorted(other_cells)}')
             cells[name] = occupied
-
-    def test_journal_keeps_reading_line_across_font_change(self):
-        self.app.show_page('Журнал операций')
-        self.settle()
-        for index in range(80):
-            self.app.log.append(self.app.timestamp(
-                f'запись {index} · ' + ('длинная строка ' * (1 + index % 4))))
-        self.app.update_log()
-        self.settle()
-        widgets = [self.app.log_text, self.app.live_log]
-        for page in widgets:
-            page._cs_follow = False
-            page._cs_scrolling = False
-        self.app.log_text.yview_moveto(0.5)
-        self.app.live_log.yview_moveto(0.5)
-        self.settle()
-        before = {}
-        for page in widgets:
-            before[page] = page.index('@0,0')
-        self.app.font_size.set(18)
-        self.app.configure_style()
-        self.settle(font_change=True)
-        for page in widgets:
-            # Re-wrapping may move the display line boundary by a character,
-            # so verify the saved character is actually rendered on screen:
-            # inside the viewport and not above it.
-            first = page.index('@0,0')
-            anchor = before[page]
-            self.assertTrue(page.compare(first, '<=', anchor), str(page))
-            self.assertIsNotNone(page.bbox(anchor), (str(page), first, anchor))
-        self.app.font_size.set(11)
-        self.app.configure_style()
-        self.settle(font_change=True)
 
     def test_confirmation_dialogs_keep_cancel_reachable(self):
         def walk(widget):

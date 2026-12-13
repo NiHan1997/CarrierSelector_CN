@@ -699,29 +699,18 @@ class SettingsPolishTests(unittest.TestCase):
         self.app=Window(self.root,Engine(self.core),autoload=False)
         self.app.show_page('Настройки');self.root.update()
 
-    def test_spinbox_compact_arrows_and_native_increment(self):
-        w=self.app.font_spin
-        for theme in ('dark','light'):
-            self.app.theme.set(theme);self.app.configure_style();self.root.update_idletasks()
-            self.app.font_size.set(11);self.root.update_idletasks()
-            for direction,event,expected in [('uparrow','<<Increment>>',12),('downarrow','<<Decrement>>',11)]:
-                coords=[(x,y) for x in range(w.winfo_width()) for y in range(w.winfo_height()) if w.identify(x,y).endswith(direction)]
-                self.assertTrue(coords);self.assertLessEqual(max(x for x,y in coords)-min(x for x,y in coords)+1,24)
-                self.assertTrue(w.identify(*coords[len(coords)//2]).startswith('CS.'))
-                w.event_generate(event);self.root.update();self.assertEqual(self.app.font_size.get(),expected)
-
     def test_settings_russian_labels_and_roundtrip(self):
         from gui_polish import read_settings
         self.assertEqual(tuple(self.app.theme_buttons),('Системная','Светлая','Тёмная'))
         self.assertEqual(self.app.theme_buttons['Системная'].cget('style'),'Primary.TButton')
-        self.app.theme_choice.set('Светлая');self.app.font_size.set(14)
+        self.app.theme_choice.set('Светлая')
         self.app.save_settings();self.assertEqual(self.app.theme.get(),'light')
         self.assertEqual(read_settings(self.app.settings_path),
-                         {'settings_schema':2,'theme':'light','font':14})
+                         {'settings_schema':2,'theme':'light'})
         self.root.destroy()
         self.root=tk.Tk()
         other=Window(self.root,Engine(self.core),autoload=False)
-        self.assertEqual(other.theme_choice.get(),'Светлая');self.assertEqual(other.font_size.get(),14)
+        self.assertEqual(other.theme_choice.get(),'Светлая')
 
     def test_fresh_settings_migrate_once_to_the_system_theme(self):
         from gui_polish import read_settings
@@ -739,11 +728,11 @@ class SettingsPolishTests(unittest.TestCase):
         self.root.destroy();self.root=tk.Tk()
         app=Window(self.root,Engine(self.core),autoload=False)
         self.assertEqual(app.theme_choice.get(),'Системная')
-        self.assertEqual(app.font_size.get(),13)
         data=read_settings(path)
         self.assertEqual(data['theme'],'system')
         self.assertEqual(data['settings_schema'],2)
         self.assertEqual(data['custom'],'keep')  # unrelated values are preserved
+        self.assertNotIn('font',data)
 
     def test_manual_choice_survives_later_launches_after_migration(self):
         self.app.theme_choice.set('Светлая');self.app.save_settings()
@@ -766,7 +755,7 @@ class SettingsPolishTests(unittest.TestCase):
                 data=plistlib.loads(target.read_bytes())
             self.assertEqual(data['theme'],'system')
             self.assertEqual(data['settings_schema'],2)
-            self.assertEqual(data['font'],13)
+            self.assertNotIn('font',data)
             self.assertNotIn('custom',data)  # plistlib cannot store null
 
     def test_legacy_json_with_out_of_range_integer_still_migrates(self):
@@ -782,15 +771,14 @@ class SettingsPolishTests(unittest.TestCase):
                 Window(self.root,Engine(self.core),autoload=False)
                 data=plistlib.loads(target.read_bytes())
             self.assertEqual(data['theme'],'system')
-            self.assertEqual(data['font'],12)
+            self.assertNotIn('font',data)
             self.assertNotIn('legacy_counter',data)  # plist integers are 64-bit
 
-    def test_non_finite_font_value_does_not_abort_startup(self):
+    def test_non_finite_settings_value_does_not_abort_startup(self):
         self.app.settings_path.write_text('{"theme":"dark","font":1e309}',encoding='utf-8')
         self.root.destroy();self.root=tk.Tk()
         app=Window(self.root,Engine(self.core),autoload=False)
         self.assertEqual(app.theme_choice.get(),'Системная')
-        self.assertEqual(app.font_size.get(),11)
 
     def test_unreadable_settings_are_never_replaced(self):
         path=self.app.settings_path
@@ -810,6 +798,7 @@ class SettingsPolishTests(unittest.TestCase):
                 app=Window(self.root,Engine(self.core),autoload=False)
                 self.assertEqual(app.theme_choice.get(),'Тёмная')
                 self.assertEqual(app.theme_mode,'dark')
+                self.assertNotIn('font',plistlib.loads(target.read_bytes()))
 
     def test_macos_plist_legacy_theme_is_migrated_once(self):
         import plistlib
@@ -824,16 +813,7 @@ class SettingsPolishTests(unittest.TestCase):
                 data=plistlib.loads(target.read_bytes())
                 self.assertEqual(data['theme'],'system')
                 self.assertEqual(data['settings_schema'],2)
-                self.assertEqual(data['font'],12)
-
-    def test_font_preview_does_not_apply_until_saved(self):
-        from tkinter.font import nametofont
-        old=nametofont('TkDefaultFont',root=self.root).actual('size')
-        self.app.font_size.set(18);self.root.update_idletasks()
-        self.assertEqual(str(self.app.font_preview['font']),
-                         str(self.app._preview_font_owner.name))
-        self.assertEqual(self.app._preview_font_owner.actual('size'),18)
-        self.assertEqual(nametofont('TkDefaultFont',root=self.root).actual('size'),old)
+                self.assertNotIn('font',data)
 
 
 class NavigationStateTests(unittest.TestCase):

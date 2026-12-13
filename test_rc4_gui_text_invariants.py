@@ -59,16 +59,6 @@ class TextInvariantTests(unittest.TestCase):
         self.text.delete("1.0", "1.3")
         self.assertIn("漢字", self.text.get("1.0", "end-1c"))
 
-    def test_font_zoom_keeps_the_same_content_and_reading_fraction(self):
-        self.text.yview_moveto(0.4); self.root.update()
-        content = self.text.get("1.0", "end-1c")
-        fraction = self.text.yview()[0]
-        for size in (8, 11, 16, self.app.max_font):
-            self.app.font_size.set(size)
-            self.app.configure_style(); self.root.update()
-            self.assertEqual(self.text.get("1.0", "end-1c"), content)
-            self.assertAlmostEqual(self.text.yview()[0], fraction, delta=0.15)
-
     def test_theme_switch_applies_the_palette_to_text_widgets(self):
         for theme in ("light", "dark"):
             self.app.theme.set(theme); self.app.configure_style(); self.root.update()

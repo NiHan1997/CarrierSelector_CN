@@ -27,6 +27,7 @@ ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
 GITHUB='https://github.com/carrierselector/CarrierSelector'
 SLOTS=('kOne','kTwo')
 UNCHANGED='Без изменений'
+BASE_FONT_SIZE=11
 THEMES={
  'dark':dict(bg='#0e1926',panel='#132335',field='#192d40',line='#304357',fg='#eef3f8',muted='#a9bacb',blue='#087bc1',selection='#134e79'),
  'light':dict(bg='#e9f0f7',panel='#ffffff',field='#f2f6fa',line='#b9c9d7',fg='#182a3c',muted='#536a80',blue='#087bc1',selection='#c6e5fa'),
@@ -39,12 +40,6 @@ FOCUS_CLASSES=frozenset({
  'TButton','TCheckbutton','TRadiobutton','TCombobox','TEntry','TSpinbox',
  'TScale','Treeview','Text','Canvas','Listbox','TNotebook',
 })
-
-def applied_font_size(font,fallback):
-    # Measurements belong to the font that actually drew them, not to a
-    # pending setting the user has not applied yet.
-    try:return int(font.actual('size'))
-    except (tk.TclError,KeyError,TypeError,ValueError):return int(fallback)
 
 class RoundedPanel(tk.Frame):
     """Native panel with a cheap Canvas rounded background.
@@ -204,17 +199,12 @@ class Window:
         self._layout_applied={}; self._layout_dirty=set()
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
         self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
-        self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light'); self.font_size=tk.IntVar(master=self.root,value=11)
+        self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light')
         self._next_theme_probe=0.0; self._theme_probe_epoch=0; self._theme_probe_pending=False
-        # Keep the scaled layout inside the available screen work area.  The
-        # layout needs roughly 40 px of extra height and 22 px of extra width
-        # per font point above 11.
+        # Keep the layout inside the available screen work area.
         self._avail_w=max(320,root.winfo_screenwidth()-60)
         self._avail_h=max(240,root.winfo_screenheight()-100)
         self._compact_device=True
-        by_height=11+max(0,(self._avail_h-780)//40)
-        by_width=11+max(0,(self._avail_w-1200)//22)
-        self.max_font=max(8,min(18,by_height,by_width))
         self.settings_path=None
         try:
             self.settings_path=engine.core.state_root()/'gui-settings.json'
@@ -226,14 +216,15 @@ class Window:
                 try:self._store_settings(data)
                 except (OSError,TypeError,ValueError,OverflowError): pass
             if data.get('theme') in (*THEMES, 'system'): self.theme_mode=data['theme']
-            self.font_size.set(max(8,min(self.max_font,int(data.get('font',11)))))
         except (OSError,ValueError,TypeError,AttributeError,OverflowError): pass
         self.theme.set(system_theme() if self.theme_mode=='system' else self.theme_mode)
         self._next_theme_probe=time.monotonic()+3
         self.style=ttk.Style(root); self.style.theme_use('clam')
         root.title(WINDOW_TITLE)
-        scale=max(0,self.font_size.get()-11)
-        root.geometry(f'{min(self._avail_w,1380+scale*22)}x{min(self._avail_h,840+scale*40)}')
+        for name in ('TkDefaultFont','TkTextFont','TkMenuFont','TkHeadingFont'):
+            try:nametofont(name,root=self.root).configure(size=BASE_FONT_SIZE)
+            except tk.TclError:pass
+        root.geometry(f'{min(self._avail_w,1380)}x{min(self._avail_h,840)}')
         root.minsize(min(1024,self._avail_w),min(640,self._avail_h))
         root.protocol('WM_DELETE_WINDOW',self.close)
         # Stop Tcl callbacks before child widgets are destroyed, including when
@@ -261,14 +252,11 @@ class Window:
                 if getattr(widget,'_cs_follow',False):continue
                 positions[widget]=self._journal_char_anchor(widget)
             except tk.TclError:pass
-        for name in ('TkDefaultFont','TkTextFont','TkMenuFont','TkHeadingFont'):
-            try: nametofont(name,root=self.root).configure(size=self.font_size.get())
-            except tk.TclError: pass
         self.root.configure(bg=p['bg'])
         s=self.style
         s.configure('.',background=p['panel'],foreground=p['fg'],bordercolor=p['line'],fieldbackground=p['field'],lightcolor=p['line'],darkcolor=p['line'],font='TkDefaultFont')
         s.configure('TFrame',background=p['bg']); s.configure('Panel.TFrame',background=p['panel'],borderwidth=0,relief='flat'); s.configure('Flat.Panel.TFrame',background=p['panel'],borderwidth=0,relief='flat')
-        s.configure('TLabel',background=p['panel'],foreground=p['fg']); s.configure('Muted.TLabel',foreground=p['muted']); s.configure('Title.TLabel',font=('TkDefaultFont',self.font_size.get()+5,'bold'))
+        s.configure('TLabel',background=p['panel'],foreground=p['fg']); s.configure('Muted.TLabel',foreground=p['muted']); s.configure('Title.TLabel',font=('TkDefaultFont',BASE_FONT_SIZE+5,'bold'))
         s.configure('TButton',background=p['field'],foreground=p['fg'],padding=(9,4),relief='flat')
         s.map('TButton',background=[('active',p['selection']),('disabled',p['field'])],foreground=[('disabled',p['muted'])])
         s.configure('Primary.TButton',background=p['blue'],foreground='white');s.map('Primary.TButton',background=[('active','#095d99'),('disabled',p['field'])])
@@ -282,7 +270,7 @@ class Window:
         try:
             from tkinter import font as tkfont
             base_font=tkfont.nametofont('TkDefaultFont',root=self.root).actual()
-            family=base_font['family']; size=self.font_size.get()+1
+            family=base_font['family']; size=BASE_FONT_SIZE+1
             # An owned automatic font name avoids Tk 9.0.4's handling of
             # reconfigured existing named fonts.
             owner=tkfont.Font(root=self.root,family=family,size=size,weight='bold')
@@ -290,7 +278,7 @@ class Window:
             heading_font=str(owner.name)
         except Exception:
             pass
-        s.configure('Treeview',background=p['field'],fieldbackground=p['field'],foreground=p['fg'],rowheight=max(34,self.font_size.get()*7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
+        s.configure('Treeview',background=p['field'],fieldbackground=p['field'],foreground=p['fg'],rowheight=max(34,BASE_FONT_SIZE*7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
         s.configure('Catalog.Treeview',rowheight=max(28,nametofont('TkDefaultFont',root=self.root).metrics('linespace')+10))
         s.map('Treeview',background=[('selected',p['selection'])],foreground=[('selected',p['fg'])]);s.map('Treeview.Heading',background=[('active',p['field']),('pressed',p['field'])],foreground=[('active',p['fg']),('pressed',p['fg'])]);s.configure('Treeview.Heading',background=p['field'],foreground=p['fg'],font=heading_font,padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
         s.configure('Catalog.Treeview.Heading',background=p['field'],foreground=p['fg'],font=heading_font,padding=(6,7),borderwidth=0,relief='flat',bordercolor=p['field'],lightcolor=p['field'],darkcolor=p['field'])
@@ -300,8 +288,8 @@ class Window:
         s.map('TEntry',fieldbackground=[('disabled',p['panel'])],foreground=[('disabled',p['muted'])])
         s.configure('TEntry',fieldbackground=p['field'],foreground=p['fg'],insertcolor=p['fg'],padding=5)
         s.configure('TCheckbutton',background=p['panel'],foreground=p['fg'],padding=(0,4));s.map('TCheckbutton',background=[('active',p['panel'])],foreground=[('disabled',p['muted'])])
-        s.configure('Reset.TCheckbutton',background=p['field'],foreground=p['fg'],padding=(0,4),font=('TkDefaultFont',self.font_size.get()+1,'bold'));s.map('Reset.TCheckbutton',background=[('active',p['field'])],foreground=[('disabled',p['muted'])])
-        s.configure('Reset.TLabel',background=p['field'],foreground=p['fg']);s.configure('Selected.Reset.TLabel',background=p['field'],foreground=p['blue'],font=('TkDefaultFont',self.font_size.get(),'bold'))
+        s.configure('Reset.TCheckbutton',background=p['field'],foreground=p['fg'],padding=(0,4),font=('TkDefaultFont',BASE_FONT_SIZE+1,'bold'));s.map('Reset.TCheckbutton',background=[('active',p['field'])],foreground=[('disabled',p['muted'])])
+        s.configure('Reset.TLabel',background=p['field'],foreground=p['fg']);s.configure('Selected.Reset.TLabel',background=p['field'],foreground=p['blue'],font=('TkDefaultFont',BASE_FONT_SIZE,'bold'))
         s.configure('TCombobox',arrowsize=16,arrowcolor=p['fg']);s.map('TCombobox',arrowcolor=[('disabled',p['muted']),('!disabled',p['fg'])])
         s.configure('TSpinbox',fieldbackground=p['field'],foreground=p['fg'],insertcolor=p['fg'],padding=4,arrowcolor=p['fg']);s.map('TSpinbox',foreground=[('disabled',p['muted'])])
         s.configure('Vertical.TScrollbar',background=p['line'],troughcolor=p['field'],bordercolor=p['field'],arrowcolor=p['muted'],lightcolor=p['field'],darkcolor=p['field'],arrowsize=10,gripcount=0)
@@ -310,13 +298,13 @@ class Window:
             s.map(orientation+'.TScrollbar',background=[('active',p['muted'])])
         self._refresh_heading_rules()
         s.configure('Sim.TFrame',background=p['field']);s.configure('Sim.TLabel',background=p['field'],foreground=p['fg'])
-        s.configure('SimTitle.TLabel',background=p['field'],foreground=p['fg'],font=('TkDefaultFont',self.font_size.get()+1,'bold'))
+        s.configure('SimTitle.TLabel',background=p['field'],foreground=p['fg'],font=('TkDefaultFont',BASE_FONT_SIZE+1,'bold'))
         s.configure('Horizontal.TProgressbar',background=p['blue'],troughcolor=p['field'])
         s.configure('Confirmation.Warning.TLabel',background=p['field'],foreground=STATUS_COLORS[self.theme.get()]['waiting'])
         self.root.option_add('*TCombobox*Listbox.background',p['field']);self.root.option_add('*TCombobox*Listbox.foreground',p['fg'])
         for key,color in STATUS_COLORS[self.theme.get()].items():
             s.configure(f'Operation.{key}.TLabel',background=p['panel'],foreground=color)
-            s.configure(f'Operation.{key}.Title.TLabel',background=p['panel'],foreground=color,font=('TkDefaultFont',self.font_size.get()+2,'bold'))
+            s.configure(f'Operation.{key}.Title.TLabel',background=p['panel'],foreground=color,font=('TkDefaultFont',BASE_FONT_SIZE+2,'bold'))
         apply_rounding(self.root,s,p)
         s.layout('Flat.Panel.TFrame', self.root._cs_base_layouts['TFrame'])
         if hasattr(self,'device_canvas'):self.device_canvas.configure(bg=p['panel'])
@@ -421,9 +409,7 @@ class Window:
         self._refresh_nav_corners(button)
 
     def _device_column_width(self):
-        # The device column grows much slower than the font: at 18 pt a
-        # proportional width would take 130 px away from every page.
-        return max(260,280+max(0,self.font_size.get()-11)*8)
+        return 280
 
     def _fit_device(self):
         if not hasattr(self,'left_area'):return
@@ -616,9 +602,8 @@ class Window:
 
     def _fit_window(self):
         if not hasattr(self,'root'):return
-        scale=max(0,self.font_size.get()-11)
-        width=min(self._avail_w,1024+scale*22)
-        height=min(self._avail_h,640+scale*40)
+        width=min(self._avail_w,1024)
+        height=min(self._avail_h,640)
         self.root.minsize(width,height)
         # Before the first map Tk reports 1x1, not the requested geometry.
         # Do not overwrite the larger startup size with the minimum.
@@ -1033,9 +1018,8 @@ class Window:
         host=self.page_hosts[page]
         width=max(1,canvas.winfo_width(),host.winfo_reqwidth())
         height=max(1,canvas.winfo_height(),host.winfo_reqheight())
-        signature=(width,height,int(self.font_size.get()),self.theme.get())
-        fit_signature=(max(1,canvas.winfo_width()),
-                       int(self.font_size.get()),self.theme.get())
+        signature=(width,height,self.theme.get())
+        fit_signature=(max(1,canvas.winfo_width()),self.theme.get())
         if (page not in self._layout_dirty
                 and self._layout_applied.get(page)==signature
                 and self._fit_signature.get(page)==fit_signature):
@@ -1357,7 +1341,7 @@ class Window:
                 # The viewport is not allocated yet; record nothing, so the
                 # first real Configure still runs the fits.
                 return
-            signature=(width,int(self.font_size.get()),self.theme.get())
+            signature=(width,self.theme.get())
             if self._fit_signature.get(name)==signature:
                 return
             for context,fit in self._viewport_fits:
@@ -1401,8 +1385,7 @@ class Window:
             if job is not None:self.root.after_cancel(job)
             if not canvas.winfo_exists() or not page_host.winfo_exists():return
             width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth())
-            stamp=(self._layout_epoch.get(page,0),
-                   int(self.font_size.get()),self.theme.get())
+            stamp=(self._layout_epoch.get(page,0),self.theme.get())
             if float(canvas.itemcget(window,'width'))!=width:
                 canvas.itemconfigure(window,width=width)
             height=max(1,canvas.winfo_height(),page_host.winfo_reqheight())
@@ -1425,8 +1408,7 @@ class Window:
                     0,lambda:self._finish_canvas_scroll(
                         page,canvas,host,window,width,stamp,False))
                 return
-            current=(self._layout_epoch.get(page,0),
-                     int(self.font_size.get()),self.theme.get())
+            current=(self._layout_epoch.get(page,0),self.theme.get())
             target=max(1,canvas.winfo_width(),host.winfo_reqwidth())
             if current!=stamp or target!=width:
                 self._schedule_reflow(page)
@@ -1780,7 +1762,7 @@ class Window:
     def resize_columns(self,event):
         if event.width<50:return
         font=nametofont('TkDefaultFont',root=self.root)
-        scale=max(1.0,self.font_size.get()/11)
+        scale=1.0
         columns=('identifier','region','version')
         keys=('identifier','country','version')
         floors=(155,72,65)
@@ -2322,8 +2304,7 @@ class Window:
             # oscillate between layouts.
             # Clam adds padding and a minimum width; the margin keeps the
             # two-column choice conservative at any font size.
-            font_size=applied_font_size(font,self.font_size.get())
-            widest_key=(tuple(name for name,_ in named),font_size)
+            widest_key=tuple(name for name,_ in named)
             widest=wrap_cache.get(widest_key)
             if widest is None:
                 widest=max(font.measure(name) for name,_ in named)+40
@@ -2347,7 +2328,7 @@ class Window:
                 if two_columns:
                     label=name
                 else:
-                    key=(name,font_size,budget)
+                    key=(name,budget)
                     label=wrap_cache.get(key)
                     if label is None:
                         label=self.wrapped_label(name,budget,font)
@@ -2506,31 +2487,6 @@ class Window:
                                           sticky='ew',padx=(0 if i==0 else 4,0),pady=0)
         theme_row.bind('<Configure>',fit_theme,add='+');self._on_viewport(fit_theme)
         fit_theme()
-        size_label=ttk.Label(f,text=f'Размер шрифта (8–{self.max_font})')
-        self._adaptive_wrap(size_label,f,source=self.host_canvas)
-        size_label.pack(anchor='w',pady=(15,4))
-        font_row=ttk.Frame(f,style='Flat.Panel.TFrame');font_row.pack(anchor='w')
-        def step(delta):
-            try:n=int(self.font_size.get())
-            except (ValueError,tk.TclError):n=11
-            self.font_size.set(max(8,min(self.max_font,n+delta)))
-        minus=self.btn(font_row,'−',lambda:step(-1),guard=True)
-        minus.configure(width=2);minus.pack(side='left',padx=(0,5))
-        plus=self.btn(font_row,'+',lambda:step(1),guard=True)
-        plus.configure(width=2);plus.pack(side='left',padx=5)
-        self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4)
-        self.font_spin.pack(side='left',before=plus)
-        self.preview_title=ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel')
-        self._adaptive_wrap(self.preview_title,f,source=self.host_canvas)
-        self.preview_title.pack(anchor='w',pady=(18,4))
-        self._settings_preview_hidden=False
-        from tkinter import font as tkfont
-        family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
-        self._preview_font_owner=tkfont.Font(root=self.root,family=family,size=size)
-        self.font_preview=ttk.Label(f,text='CarrierSelector · Операторские пакеты',font=str(self._preview_font_owner.name));self._adaptive_wrap(self.font_preview,f,source=self.host_canvas)
-        self.font_preview.pack(anchor='w',pady=(0,8))
-        self.watch(self.font_size,self.update_font_preview)
-        self.update_font_preview()
         apply_button=self.btn(f,'Применить и сохранить',self.save_settings,primary=True)
         apply_button.configure(width=0);apply_button.pack(anchor='e',pady=12)
         def fit_apply(event=None):
@@ -2541,31 +2497,6 @@ class Window:
             if str(apply_button.cget('text'))!=text:
                 apply_button.configure(text=text)
         self._on_viewport(fit_apply);fit_apply()
-        def fit_settings_height(event=None):
-            canvas=self.page_canvases['Настройки']
-            height=canvas.winfo_height()
-            if height<=20:return
-            title_h=self.preview_title.winfo_reqheight()
-            preview_h=self.font_preview.winfo_reqheight()
-            cost=18+4+title_h+8+preview_h
-            visible=bool(self.preview_title.winfo_manager())
-            if visible and f.winfo_reqheight()>height:
-                self.preview_title.pack_forget();self.font_preview.pack_forget()
-                self._settings_preview_hidden=True
-            elif not visible and f.winfo_reqheight()+cost<=height:
-                self.preview_title.pack(anchor='w',pady=(18,4),before=apply_button)
-                self.font_preview.pack(anchor='w',pady=(0,8),before=apply_button)
-                self._settings_preview_hidden=False
-        canvas=self.page_canvases['Настройки']
-        canvas.bind('<Configure>',fit_settings_height,add='+')
-        self._on_viewport(fit_settings_height)
-        fit_settings_height()
-    def update_font_preview(self,*_):
-        try:n=int(self.font_size.get())
-        except (ValueError,tk.TclError):return
-        if 8<=n<=self.max_font:
-            family=nametofont('TkDefaultFont',root=self.root).actual('family')
-            self._preview_font_owner.configure(family=family,size=n)
 
     def build_about(self):
         p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True)
@@ -2978,7 +2909,7 @@ class Window:
         def fit():
             pending[0]=None
             if not overlay.winfo_exists():return
-            width=max(1,min(overlay.winfo_width(),max(960,int(960*self.font_size.get()/11))))
+            width=max(1,min(overlay.winfo_width(),960))
             if int(float(card.place_info()['width']))!=width:card.place_configure(width=width)
             # Reserve the scrollbar width in wrap calculations whether it is
             # visible or not, preventing wrap/scrollbar geometry oscillation.
@@ -3301,7 +3232,7 @@ class Window:
                 button.configure(command=toggle_selection);button.pack(fill='x')
                 selections.append((card.get('update_index'),var))
             else:
-                ttk.Label(box,text=card.get('title','SIM'),font=('TkDefaultFont',self.font_size.get(),'bold')).pack(anchor='w')
+                ttk.Label(box,text=card.get('title','SIM'),font=('TkDefaultFont',BASE_FONT_SIZE,'bold')).pack(anchor='w')
             ttk.Label(box,text=card.get('status',''),foreground=self.palette.get('muted'),
                       wraplength=550,justify='left').pack(anchor='w',padx=(24,0))
             unchanged=card.get('status')=='Без изменений'
@@ -3710,14 +3641,12 @@ class Window:
             write_settings(self.settings_path, plist_safe_settings(data))
 
     def save_settings(self):
-        try:n=max(8,min(self.max_font,int(self.font_size.get())))
-        except (ValueError,tk.TclError):n=11
         selected=next((key for key,label in self.theme_labels.items() if label==self.theme_choice.get()),self.theme_mode)
         self.theme_mode=selected;self.theme_choice.set(self.theme_labels[selected])
         self._theme_probe_epoch+=1;self._theme_probe_pending=False
         self.theme.set(system_theme() if selected=='system' else selected)
         self._next_theme_probe=time.monotonic()+3
-        self.font_size.set(n);self.configure_style()
+        self.configure_style()
         if self.settings_path is not None:
             try:
                 try:data=read_settings(self.settings_path)
@@ -3727,7 +3656,8 @@ class Window:
                 self.notice('Настройки','сохранённые настройки не прочитаны; выбор не сохранён: '+str(exc))
                 return
             if not isinstance(data,dict):data={}
-            data.update({'settings_schema':SETTINGS_SCHEMA,'theme':selected,'font':n})
+            data.pop('font',None)
+            data.update({'settings_schema':SETTINGS_SCHEMA,'theme':selected})
             try:self._store_settings(data)
             except (OSError,TypeError,ValueError,OverflowError) as exc:self.notice('Настройки',str(exc))
     def _interactive_widgets(self):
@@ -4110,10 +4040,6 @@ def _capture_ui(directory,no_device=False):
         for width,height in ((1200,780),(1600,1000)):
             root.geometry(f'{width}x{height}+40+40');root.update();shot(f'{theme}-size-{width}x{height}')
     app.theme.set('dark');app.configure_style()
-    for size in (8,min(18,app.max_font)):
-        app.font_size.set(size);app.configure_style();app.show_page('Пакеты');root.update()
-        if size>=17:root.geometry('1600x1215+20+20');root.update()
-        shot(f'dark-font-{size}')
     root.destroy();return 0
 
 

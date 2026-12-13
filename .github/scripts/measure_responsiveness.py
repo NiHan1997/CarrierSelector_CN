@@ -118,37 +118,16 @@ def measure(samples: int) -> dict:
         app._set_nav_style = original_style
 
         # Each page's *first* activation after a real invalidation must be
-        # measured cold: change the font while a different page is active,
-        # then time the target activation. Alternate two sizes so every
-        # target sees a genuinely different font from its previous layout.
-        original_font = int(app.font_size.get())
-        candidates = []
-        for offset in (1, -1, 2, -2):
-            value = original_font + offset
-            if 8 <= value <= app.max_font and value not in candidates:
-                candidates.append(value)
+        # measured cold: switch the theme while a different page is active,
+        # then time the target activation. Hidden shells are not prepared in
+        # advance; configure_style marks them dirty.
         original_theme = app.theme.get()
         post_invalidation: dict[str, float] = {}
-        # Remember the font/theme each page was actually laid out with. The
-        # invalidation for a target must differ from that page's last layout,
-        # and it also lays out the "other" page, so both are recorded.
-        last_font = {name: original_font for name in pages}
-        last_theme = {name: original_theme for name in pages}
         for name in pages:
             other = "RESET" if name != "RESET" else "Пакеты"
             app.show_page(other)
             settle(root)
-            previous = last_font[name]
-            choice = next((value for value in candidates if value != previous), None)
-            if choice is not None:
-                app.font_size.set(choice)
-                layout_font = choice
-                layout_theme = app.theme.get()
-            else:
-                previous_theme = last_theme[name]
-                layout_theme = "light" if previous_theme != "light" else "dark"
-                app.theme.set(layout_theme)
-                layout_font = app.font_size.get()
+            app.theme.set("light" if app.theme.get() != "light" else "dark")
             app.configure_style()
             settle(root)
             pending = (app._all_pages_job is not None
@@ -163,11 +142,8 @@ def measure(samples: int) -> dict:
                        or bool(app._panel_dirty))
             if pending:
                 raise RuntimeError("page preparation is still pending before measurement")
-            # configure_style prepares all eight shells with this layout.
-            last_font = dict.fromkeys(pages, layout_font)
-            last_theme = dict.fromkeys(pages, layout_theme)
-            last_font[other] = layout_font
-            last_theme[other] = layout_theme
+            if name in app._fit_signature:
+                raise RuntimeError(f"{name}: target fit signature survived the invalidation")
             started = time.perf_counter()
             app.show_page(name)
             settle(root)
@@ -179,9 +155,6 @@ def measure(samples: int) -> dict:
                     or bool(app._panel_dirty)):
                 raise RuntimeError(f"{name}: timed activation scheduled page preparation")
             post_invalidation[name] = time.perf_counter() - started
-            last_font[name] = layout_font
-            last_theme[name] = layout_theme
-        app.font_size.set(original_font)
         app.theme.set(original_theme)
         app.configure_style()
         settle(root)

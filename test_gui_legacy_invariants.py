@@ -109,24 +109,6 @@ class LegacyGuiInvariantTests(unittest.TestCase):
                 seen += 1
         self.assertEqual(seen, len(blocks))
 
-    def test_font_bounds_keep_the_main_controls_visible(self):
-        for size in (8, 9, 11, self.app.max_font):
-            self.app.font_size.set(size)
-            self.app.configure_style()
-            self.root.update()
-            self.assertTrue(self.app.bind_button.winfo_ismapped(), size)
-            if size <= 11:
-                self.assertLessEqual(self.app.bind_button.winfo_rootx() + self.app.bind_button.winfo_width(),
-                                     self.root.winfo_rootx() + self.root.winfo_width())
-            else:
-                # At the largest font the page is wider than the window; the
-                # host canvas must expose the button through its own scrollbar.
-                self.assertTrue(self.app.host_hscroll.winfo_manager() or
-                                self.app.bind_button.winfo_rootx() + self.app.bind_button.winfo_width()
-                                <= self.root.winfo_rootx() + self.root.winfo_width())
-            self.assertTrue(self.app.download_button.winfo_exists(), size)
-            self.assertTrue(all(button.winfo_ismapped() for button in self.app.nav.values()), size)
-
     def test_theme_switch_keeps_window_geometry(self):
         before = (self.root.winfo_width(), self.root.winfo_height())
         for theme in ("light", "dark"):
@@ -155,17 +137,6 @@ class LegacyGuiInvariantTests(unittest.TestCase):
         self.assertEqual(len(wrapped.splitlines()), 3)
         self.assertTrue(wrapped.endswith("…"))
         self.assertTrue(wrapped.startswith("очень длинное"))
-
-
-
-    def test_apn_help_keeps_reading_position_when_font_changes(self):
-        self.app.show_page("APN и MMS"); self.root.update()
-        text = next(w for w in descendants(self.app.pages["APN и MMS"]) if w.winfo_class() == "Text")
-        text.yview_moveto(0.5); self.root.update()
-        before = text.yview()[0]
-        self.app.font_size.set(min(self.app.max_font, 14))
-        self.app.configure_style(); self.root.update()
-        self.assertAlmostEqual(text.yview()[0], before, delta=0.05)
 
 
 

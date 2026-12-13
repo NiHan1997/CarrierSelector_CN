@@ -181,8 +181,9 @@ class WorkflowPolicyTests(unittest.TestCase):
         self.assertIn("for target in pages:", script)
         self.assertIn("first_visits", script)
         self.assertIn("post_invalidation", script)
-        self.assertIn("next((value for value in candidates if value != previous), None)", script)
-        self.assertIn("last_font[other] = layout_font", script)
+        self.assertIn('app.theme.set("light" if app.theme.get() != "light" else "dark")', script)
+        self.assertIn('"page preparation is still pending before measurement"', script)
+        self.assertNotIn("font_size", script)
 
     def test_local_composite_action_paths_exist(self):
         for path in WORKFLOWS.glob("*.yml"):

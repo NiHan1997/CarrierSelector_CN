@@ -121,7 +121,7 @@ def main() -> int:
         'windows': int(4000 * scale),
         'tabs': int(1200 * scale),
         'resize': int(600 * scale),
-        'themes_fonts': int(300 * scale),
+        'themes': int(300 * scale),
         'journal': int(200 * scale),
         'confirm': int(300 * scale),
         'device': int(300 * scale),
@@ -208,20 +208,17 @@ def main() -> int:
             images_peak = max(images_peak, tcl_images(root))
     report['resize_done'] = counts['resize']
 
-    # 4. Theme and font-size changes, including rounded-panel repaint.
-    for index in range(counts['themes_fonts']):
+    # 4. Theme changes, including rounded-panel repaint.
+    for index in range(counts['themes']):
         app.theme.set('dark' if index % 2 else 'light')
-        app.font_size.set(8 + index % 11)
         app.configure_style()
         root.update_idletasks()
         if index % 50 == 0:
             root.update()
             images_peak = max(images_peak, tcl_images(root))
-    app.font_size.set(11)
-    app.configure_style()
     root.update()
-    report['themes_fonts_done'] = counts['themes_fonts']
-    report['panels_after_fonts'] = len(app.rounded_panels)
+    report['themes_done'] = counts['themes']
+    report['panels_after_themes'] = len(app.rounded_panels)
 
     # 5. Journal bursts: the display keeps the newest 2000 entries.
     app.show_page('Журнал операций')
@@ -334,7 +331,7 @@ def main() -> int:
                              and report['after_tokens'] <= 2
                              and report['fd_end'] - report['fd_start'] <= 12
                              # Tcl/Tk keeps a bounded image cache per unique
-                             # theme/font/scale; it plateaus instead of growing.
+                             # theme/scale; it plateaus instead of growing.
                              and report['images_end'] - images_start <= 80)
     print(json.dumps(report, ensure_ascii=False, indent=2))
     return 0 if report['healthy'] else 1

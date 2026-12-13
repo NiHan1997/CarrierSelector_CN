@@ -166,12 +166,11 @@ class GuiPageTests(unittest.TestCase):
 
     def test_settings_roundtrip_and_log_reading(self):
         self.app.show_page("Настройки"); self.root.update()
-        self.app.theme_choice.set("Светлая"); self.app.font_size.set(13)
+        self.app.theme_choice.set("Светлая")
         # macOS stores settings in the real user plist; a test must not write it.
         with mock.patch("gui_polish.prefs_path", side_effect=lambda legacy: legacy):
             self.app.save_settings()
         self.assertEqual(self.app.theme.get(), "light")
-        self.assertEqual(self.app.font_size.get(), 13)
         self.app.show_page("Журнал операций"); self.root.update()
         self.app.read_log(); self.pump()
         self.assertIn("journal line", self.app.log_text.get("1.0","end"))

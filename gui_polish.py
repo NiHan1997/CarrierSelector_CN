@@ -131,14 +131,17 @@ def migrate_settings(data):
     A light/dark theme saved by a pre-7.0 build (RC4/RC5) must not override the
     system theme on the first 7.0.0 launch. The schema marker makes this
     one-time: save_settings writes it together with any later manual choice, so
-    that choice is honoured on subsequent launches. Every other stored value is
-    preserved untouched.
+    that choice is honoured on subsequent launches. A stored font size is
+    dropped because the interface always uses 11 pt now. Every other stored
+    value is preserved untouched.
     """
     if not isinstance(data, dict):
         data = {}
-    if data.get('settings_schema') == SETTINGS_SCHEMA:
-        return data, False
     migrated = dict(data)
+    changed = 'font' in migrated
+    migrated.pop('font', None)
+    if data.get('settings_schema') == SETTINGS_SCHEMA:
+        return (migrated, True) if changed else (data, False)
     migrated['settings_schema'] = SETTINGS_SCHEMA
     migrated['theme'] = 'system'
     return migrated, True
