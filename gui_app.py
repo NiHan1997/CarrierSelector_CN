@@ -988,8 +988,9 @@ class Window:
         canvas=self.page_canvases.get(page)
         if canvas is None:return
         host=self.page_hosts[page]
-        signature=(canvas.winfo_width(),host.winfo_reqwidth(),host.winfo_reqheight(),
-                   int(self.font_size.get()),self.theme.get())
+        width=max(1,canvas.winfo_width(),host.winfo_reqwidth())
+        height=max(1,canvas.winfo_height(),host.winfo_reqheight())
+        signature=(width,height,int(self.font_size.get()),self.theme.get())
         if page not in self._layout_dirty and self._layout_applied.get(page)==signature:
             return
         self._sync_page_scroll()
@@ -1026,11 +1027,9 @@ class Window:
             canvas=self.page_canvases.get(page)
             if canvas is None:return
             self._reflow_active()
-            self._apply_canvas_scroll(canvas,self.page_hosts[page],
-                                      self.page_host_windows[page])
-            host=self.page_hosts[page]
-            self._layout_applied[page]=(canvas.winfo_width(),
-                                        host.winfo_reqwidth(),host.winfo_reqheight(),
+            width,height=self._apply_canvas_scroll(canvas,self.page_hosts[page],
+                                                   self.page_host_windows[page])
+            self._layout_applied[page]=(width,height,
                                         int(self.font_size.get()),self.theme.get())
             self._layout_dirty.discard(page)
         except tk.TclError:
@@ -1303,7 +1302,7 @@ class Window:
         self._schedule_reflow()
 
     def _apply_canvas_scroll(self,canvas,page_host,window):
-        if self._closing or not canvas.winfo_exists():return
+        if self._closing or not canvas.winfo_exists():return (1,1)
         try:
             width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth() if page_host is not None else 1)
             height=max(1,canvas.winfo_height(),page_host.winfo_reqheight() if page_host is not None else 1)
@@ -1318,7 +1317,9 @@ class Window:
                 hscroll=self.page_hscrolls.get(name); vscroll=self.page_vscrolls.get(name)
                 if hscroll is not None:self._scrollbar_for(hscroll,canvas,*canvas.xview())
                 if vscroll is not None:self._scrollbar_for(vscroll,canvas,*canvas.yview())
-        except tk.TclError:pass
+            return width,height
+        except tk.TclError:
+            return (1,1)
 
     def _key_scroll_for(self,canvas,amount):
         try:canvas.yview_scroll(amount,'units');return 'break'

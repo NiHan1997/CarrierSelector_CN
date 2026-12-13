@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "28f3a7e8e000b08b521c4c0f297e33c4b867dab535b5792697608bc85b6e9a89"
+      "release_sha256": "3cb30e16983a6e2cc0ed0619e08ab54d7c067a87a12e8aa5ef18f0d151da2da0"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
