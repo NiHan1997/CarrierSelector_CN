@@ -97,8 +97,16 @@ runs:
         "$PY" .github/scripts/verify_runtime.py
         echo "python=$PY" >> "$GITHUB_OUTPUT"
 
-    - name: Build Tcl/Tk 9.0.5 from verified sources (Windows)
+    - name: Restore the built Tcl/Tk 9.0.5 (Windows)
+      id: cache-tcltk-win-build
       if: runner.os == 'Windows' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk905-win
+        key: tcltk905-win-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905_windows.py') }}
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (Windows)
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true' && steps.cache-tcltk-win-build.outputs.cache-hit != 'true'
       shell: bash
       env:
         PY: ${{ steps.verify-python.outputs.python }}
@@ -241,8 +249,16 @@ runs:
         path: .runtime/tcltk-src
         key: tcltk905-src-${{ inputs.runtime-key }}-${{ hashFiles('.github/runtime.json') }}
 
-    - name: Build Tcl/Tk 9.0.5 from verified sources (macOS)
+    - name: Restore the built Tcl/Tk 9.0.5 (macOS)
+      id: cache-tcltk-macos-build
       if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk
+        key: tcltk905-macos-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905.sh') }}
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (macOS)
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true' && steps.cache-tcltk-macos-build.outputs.cache-hit != 'true'
       shell: bash
       run: |
         set -euo pipefail
