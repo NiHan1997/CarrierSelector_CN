@@ -176,6 +176,9 @@ class Window:
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
         self._building=True; self._page_scroll_job=None; self._page_scroll_correction=None
+        self._all_pages_job=None; self._all_pages_correction=None
+        self._height_jobs={}; self._height_retries={}; self._layout_epoch={}
+        self._scrollbar_visibility={}; self._scrollbar_jobs={}
         self._page_scroll_running=False
         self._layout_applied={}; self._layout_dirty=set()
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
@@ -311,6 +314,7 @@ class Window:
                 try:widget.see('end')
                 except tk.TclError:pass
         self._fit_sidebar();self._fit_device();self._fit_window();self._fit_status_bar();self._fit_catalog_viewport()
+        self._fit_signature.clear()
         self._apply_all_pages()
         self._schedule_reflow()
         if hasattr(self,'tree'):
@@ -809,6 +813,7 @@ class Window:
                 if width>1:label.configure(wraplength=max(200,width-pad))
             except tk.TclError:pass
         source.bind('<Configure>',fit,add='+')
+        self._on_viewport(fit)
         fit()
         return label
     def _schedule_reflow(self):
@@ -928,7 +933,7 @@ class Window:
         self.update_controls()
         for page,canvas in self.page_canvases.items():
             canvas.bind('<Configure>',
-                        lambda _e,p=page:(p==self.current_page) and self._schedule_reflow(),
+                        lambda _e,p=page:self._schedule_reflow(p),
                         add='+')
         self._install_wheel_bindings(self.root)
         self.root.bind_all('<MouseWheel>',self._global_wheel,add='+')
@@ -953,18 +958,15 @@ class Window:
     def _page_hscrollbar(self, first, last):
         try:
             self.host_hscroll.set(first,last)
-            if float(first)<=0.0 and float(last)>=1.0:
-                if self.host_hscroll.winfo_manager():self.host_hscroll.grid_remove()
-            elif not self.host_hscroll.winfo_manager():self.host_hscroll.grid()
+            self._request_scrollbar(self.host_hscroll,
+                                    not (float(first)<=0.0 and float(last)>=1.0))
         except (tk.TclError,ValueError):pass
 
     def _page_scrollbar(self, first, last):
         try:
             self.host_scroll.set(first,last)
-            if float(first)<=0.0 and float(last)>=1.0:
-                if self.host_scroll.winfo_manager():self.host_scroll.grid_remove()
-            elif not self.host_scroll.winfo_manager():
-                self.host_scroll.grid()
+            self._request_scrollbar(self.host_scroll,
+                                    not (float(first)<=0.0 and float(last)>=1.0))
         except (tk.TclError,ValueError):
             pass
 
@@ -975,38 +977,70 @@ class Window:
                 and not getattr(self,'_destroyed',False))
 
     def invalidate_layout(self,page=None):
-        self._layout_dirty.add(page or self.current_page)
-        self._sync_page_scroll()
+        page=page or self.current_page
+        self._layout_epoch[page]=self._layout_epoch.get(page,0)+1
+        self._fit_signature.pop(page,None)
+        self._layout_dirty.add(page)
+        if page==self.current_page:
+            self._schedule_reflow(page)
+        else:
+            self._apply_all_pages()
 
-    def _schedule_reflow(self):
-        # Configure-driven path: only a changed view signature or an explicit
-        # content invalidation schedules work. Scrollbar show/hide changes the
-        # canvas height and must not retrigger the layout.
+    def _schedule_reflow(self,page=None):
+        # Configure-driven path: only a changed view signature, a missing fit
+        # signature or an explicit content invalidation schedules work.
+        # Scrollbar show/hide changes the canvas height and must not retrigger
+        # the layout.
         if not self._layout_ready() or self._page_scroll_running:
             return
-        page=self.current_page
+        page=page or self.current_page
         canvas=self.page_canvases.get(page)
-        if canvas is None:return
+        if canvas is None:
+            return
         host=self.page_hosts[page]
         width=max(1,canvas.winfo_width(),host.winfo_reqwidth())
         height=max(1,canvas.winfo_height(),host.winfo_reqheight())
         signature=(width,height,int(self.font_size.get()),self.theme.get())
-        if page not in self._layout_dirty and self._layout_applied.get(page)==signature:
+        fit_signature=(width,int(self.font_size.get()),self.theme.get())
+        if (page not in self._layout_dirty
+                and self._layout_applied.get(page)==signature
+                and self._fit_signature.get(page)==fit_signature):
             return
-        self._sync_page_scroll()
+        if page==self.current_page:
+            self._sync_page_scroll()
+        else:
+            self._apply_all_pages()
 
     def _apply_all_pages(self):
-        # Hidden persistent shells still need their canvas item sizes once, so
-        # their tables and heading rules have real geometry when revealed.
+        # Hidden persistent shells still need their fits and canvas geometry
+        # before they are revealed, otherwise show_page() pays for a layout
+        # transaction inside the interaction budget.
         if not self._layout_ready():
             return
+        if self._all_pages_job is None and self._all_pages_correction is None:
+            self._all_pages_job=self.root.after_idle(self._prepare_all_pages)
+
+    def _prepare_all_pages(self,correction=False):
+        if correction:self._all_pages_correction=None
+        else:self._all_pages_job=None
+        if not self._layout_ready() or self._page_scroll_running:
+            return
+        self._page_scroll_running=True
         try:
             for name,canvas in self.page_canvases.items():
-                if canvas.winfo_exists():
-                    self._apply_canvas_scroll(canvas,self.page_hosts[name],
-                                              self.page_host_windows[name])
+                if not canvas.winfo_exists():
+                    continue
+                self._reflow_page(name)
+                self._apply_canvas_scroll(
+                    canvas,self.page_hosts[name],self.page_host_windows[name])
         except tk.TclError:
-            pass
+            return
+        finally:
+            self._page_scroll_running=False
+        if (not correction and self._layout_ready()
+                and self._all_pages_correction is None):
+            self._all_pages_correction=self.root.after_idle(
+                lambda:self._prepare_all_pages(True))
 
     def _sync_page_scroll(self):
         # Explicit request (tests, invalidation, direct layout changes): one
@@ -1026,12 +1060,9 @@ class Window:
             page=self.current_page
             canvas=self.page_canvases.get(page)
             if canvas is None:return
-            self._reflow_active()
-            width,height=self._apply_canvas_scroll(canvas,self.page_hosts[page],
-                                                   self.page_host_windows[page])
-            self._layout_applied[page]=(width,height,
-                                        int(self.font_size.get()),self.theme.get())
-            self._layout_dirty.discard(page)
+            self._reflow_page(page)
+            self._apply_canvas_scroll(canvas,self.page_hosts[page],
+                                      self.page_host_windows[page])
         except tk.TclError:
             return
         finally:
@@ -1279,47 +1310,108 @@ class Window:
         self._active_shell.lift()
         self._schedule_reflow()
 
+    def _reflow_page(self,name):
+        # Reflow a page without making it visible: the shell aliases are
+        # temporarily pointed at that page, then restored. The current page
+        # itself never changes here.
+        saved=(getattr(self,'host_canvas',None),getattr(self,'page_host',None),
+               getattr(self,'page_host_window',None),getattr(self,'host_scroll',None),
+               getattr(self,'host_hscroll',None),getattr(self,'host',None),
+               getattr(self,'body',None),getattr(self,'_page_context',None))
+        self._enter_shell(name)
+        try:
+            canvas=self.host_canvas
+            width=max(1,canvas.winfo_width(),self.page_hosts[name].winfo_reqwidth())
+            signature=(width,int(self.font_size.get()),self.theme.get())
+            if self._fit_signature.get(name)==signature:
+                return
+            for context,fit in self._viewport_fits:
+                if context is None or context==name:
+                    try:fit()
+                    except tk.TclError:pass
+            self._fit_signature[name]=signature
+        finally:
+            (self.host_canvas,self.page_host,self.page_host_window,self.host_scroll,
+             self.host_hscroll,self.host,self.body,self._page_context)=saved
+
     def _reflow_active(self):
-        signature=(self.host_canvas.winfo_width(),int(self.font_size.get()),self.theme.get())
-        if self._fit_signature.get(self.current_page)==signature: return
-        for context,fit in self._viewport_fits:
-            if context is None or context==self.current_page:
-                try:fit()
-                except tk.TclError:pass
-        self._fit_signature[self.current_page]=signature
+        self._reflow_page(self.current_page)
 
     def _scrollbar_for(self,scrollbar,canvas,first,last):
         if not self._layout_ready():
             return
-        try:
-            scrollbar.set(first,last)
-            if float(first)<=0.0 and float(last)>=1.0:
-                if scrollbar.winfo_manager():scrollbar.grid_remove()
-            elif not scrollbar.winfo_manager():scrollbar.grid()
+        try:self.auto_scroll(scrollbar,first,last)
         except (tk.TclError,ValueError):pass
 
     def _sync_canvas_scroll(self,canvas,page_host,window):
-        self._schedule_reflow()
+        name=next((n for n,c in self.page_canvases.items() if c is canvas),None)
+        if name is not None:self._schedule_reflow(name)
 
     def _apply_canvas_scroll(self,canvas,page_host,window):
-        if self._closing or not canvas.winfo_exists():return (1,1)
+        if not self._layout_ready():return
+        page=next((p for p,c in self.page_canvases.items() if c is canvas),None)
+        if page is None or page_host is None or window is None:return
         try:
-            width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth() if page_host is not None else 1)
-            height=max(1,canvas.winfo_height(),page_host.winfo_reqheight() if page_host is not None else 1)
-            if window is not None:
-                if float(canvas.itemcget(window,'width'))!=width:canvas.itemconfigure(window,width=width)
-                if float(canvas.itemcget(window,'height'))!=height:canvas.itemconfigure(window,height=height)
+            job=self._height_jobs.pop(canvas,None)
+            if job is not None:self.root.after_cancel(job)
+            if not canvas.winfo_exists() or not page_host.winfo_exists():return
+            width=max(1,canvas.winfo_width(),page_host.winfo_reqwidth())
+            stamp=(self._layout_epoch.get(page,0),
+                   int(self.font_size.get()),self.theme.get())
+            if float(canvas.itemcget(window,'width'))!=width:
+                canvas.itemconfigure(window,width=width)
+            height=max(1,canvas.winfo_height(),page_host.winfo_reqheight())
             region=(0,0,width,height)
-            if tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))!=region:
-                canvas.configure(scrollregion=region)
-            name=next((n for n,c in self.page_canvases.items() if c is canvas),None)
-            if name is not None:
-                hscroll=self.page_hscrolls.get(name); vscroll=self.page_vscrolls.get(name)
-                if hscroll is not None:self._scrollbar_for(hscroll,canvas,*canvas.xview())
-                if vscroll is not None:self._scrollbar_for(vscroll,canvas,*canvas.yview())
-            return width,height
+            old=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))
+            if old!=region:canvas.configure(scrollregion=region)
+            self._height_jobs[canvas]=self.root.after_idle(
+                lambda:self._finish_canvas_scroll(
+                    page,canvas,page_host,window,width,stamp,True))
         except tk.TclError:
-            return (1,1)
+            pass
+
+    def _finish_canvas_scroll(self,page,canvas,host,window,width,stamp,idle):
+        self._height_jobs.pop(canvas,None)
+        if not self._layout_ready():return
+        try:
+            if not canvas.winfo_exists() or not host.winfo_exists():return
+            if idle:
+                self._height_jobs[canvas]=self.root.after(
+                    0,lambda:self._finish_canvas_scroll(
+                        page,canvas,host,window,width,stamp,False))
+                return
+            current=(self._layout_epoch.get(page,0),
+                     int(self.font_size.get()),self.theme.get())
+            target=max(1,canvas.winfo_width(),host.winfo_reqwidth())
+            if current!=stamp or target!=width:
+                self._schedule_reflow(page)
+                return
+            if host.winfo_width()!=width and canvas.winfo_ismapped():
+                # An off-screen window item may keep its old allocated width
+                # forever. Retry twice, then pin the geometry and let the
+                # canvas Configure binding request another pass if needed.
+                state=self._height_retries.get(canvas)
+                retries=state[1] if state is not None and state[0]==stamp else 0
+                if retries<2:
+                    self._height_retries[canvas]=[stamp,retries+1]
+                    self._apply_canvas_scroll(canvas,host,window)
+                    return
+            height=max(1,canvas.winfo_height(),host.winfo_reqheight())
+            if float(canvas.itemcget(window,'height'))!=height:
+                canvas.itemconfigure(window,height=height)
+            region=(0,0,width,height)
+            old=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion'))))
+            if old!=region:canvas.configure(scrollregion=region)
+            self._height_retries.pop(canvas,None)
+            self._layout_applied[page]=(width,height,*stamp[1:])
+            self._layout_dirty.discard(page)
+            for bar,view in (
+                (self.page_hscrolls.get(page),canvas.xview),
+                (self.page_vscrolls.get(page),canvas.yview),
+            ):
+                if bar is not None:self._scrollbar_for(bar,canvas,*view())
+        except tk.TclError:
+            pass
 
     def _key_scroll_for(self,canvas,amount):
         try:canvas.yview_scroll(amount,'units');return 'break'
@@ -1521,12 +1613,51 @@ class Window:
             button.grid(row=0,column=index,sticky='ew',padx=(0 if index==0 else 8,0))
             secondary.columnconfigure(index,weight=1,uniform='plan-actions')
 
-    @staticmethod
-    def auto_scroll(widget,first,last):
+    def auto_scroll(self,widget,first,last):
         widget.set(first,last)
-        if float(first)<=0 and float(last)>=1.0:
-            if widget.winfo_manager():widget.grid_remove()
-        elif not widget.winfo_manager():widget.grid()
+        first,last=float(first),float(last)
+        if 0.0<=first<last<=1.0:
+            self._request_scrollbar(widget,last-first<1.0)
+
+    def _request_scrollbar(self,widget,visible):
+        # Mapping a scrollbar from inside its own scroll command resizes the
+        # widget that issued the command and can make Tk 8.6 X11 alternate
+        # show/hide forever in the same geometry cycle. Apply the decision in
+        # the next event-loop turn instead.
+        if widget is None:return
+        self._scrollbar_visibility[widget]=visible
+        if widget in self._scrollbar_jobs:return
+        try:
+            self._scrollbar_jobs[widget]=self.root.after(
+                0,lambda w=widget:self._flush_scrollbar(w))
+        except tk.TclError:pass
+
+    def _flush_scrollbar(self,widget):
+        self._scrollbar_jobs.pop(widget,None)
+        visible=self._scrollbar_visibility.pop(widget,None)
+        if visible is None or not self._layout_ready():
+            return
+        try:
+            if not widget.winfo_exists():
+                return
+            slot=getattr(widget,'_cs_slot',None)
+            if slot is None:
+                widget.grid()
+                info=widget.grid_info()
+                slot=ttk.Frame(widget.master,style='Flat.Panel.TFrame')
+                slot.grid(row=int(info.get('row',0)),column=int(info.get('column',0)),
+                          rowspan=int(info.get('rowspan',1)),
+                          columnspan=int(info.get('columnspan',1)),
+                          sticky=str(info.get('sticky','')))
+                slot.lower(widget)
+                widget._cs_slot=slot
+            slot.configure(width=widget.winfo_reqwidth(),
+                           height=widget.winfo_reqheight())
+            if visible:
+                if not widget.winfo_manager():widget.grid()
+            elif widget.winfo_manager():widget.grid_remove()
+        except tk.TclError:
+            pass
 
     def resize_columns(self,event):
         if event.width<50:return
@@ -1732,6 +1863,7 @@ class Window:
             except tk.TclError:
                 pass
         self._fit_progress=fit_progress
+        self._on_viewport(fit_progress)
         def progress_changed(*_args):
             fit_progress()
         self._progress_trace=self.progress_text.trace_add('write',progress_changed)
@@ -1792,6 +1924,7 @@ class Window:
                 elif int(info.get('row',0))!=0:
                     tip.grid_configure(row=0,column=1,columnspan=1,sticky='w',padx=10,pady=0)
         delete_tools.bind('<Configure>',fit_cache_tip,add='+')
+        self._on_viewport(fit_cache_tip)
         tip.grid(row=0,column=1,sticky='w',padx=10)
         fit_cache_tip()
         self.cache_rows={}
@@ -1811,6 +1944,7 @@ class Window:
         self.cache_tree.grid(row=0,column=0,sticky='nsew');sb.grid(row=0,column=1,sticky='ns');hs.grid(row=1,column=0,sticky='ew');wrap.columnconfigure(0,weight=1);wrap.rowconfigure(0,weight=1)
         self._cache_weights=dict(zip(cols,(215,75,65,90,80,85,200)))
         self.cache_tree.bind('<Configure>',self.fit_cache_columns,add='+')
+        self._on_viewport(lambda:self.fit_cache_columns(type('Width',(),{'width':self.cache_tree.winfo_width()})()))
         self.scrollbar_targets[sb]=self.cache_tree;self.scrollbar_targets[hs]=self.cache_tree
         self._register_scroll(self.cache_tree,'y','x')
     def _heading_rule(self, wrap, tree):
@@ -1905,6 +2039,7 @@ class Window:
             self.cache_rows[item]=dict(r)
         class _W: width=max(200,self.cache_tree.winfo_width())
         self.fit_cache_columns(_W())
+        self.invalidate_layout('Управление кешем')
         self.update_controls()
         self.inventory_summary.configure(text=f"Комплектов: {len(rows)} · пакетов на диске: {sum(r['count'] for r in rows)}" if rows else 'Скачанных комплектов в кеше нет.')
         try:self.root.after_idle(self._refresh_heading_rules)
@@ -1986,7 +2121,7 @@ class Window:
                 button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2);self.apn_operator_buttons[name]=button
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
-            self._fit_signature.pop('APN и MMS',None); self._layout_dirty.add('APN и MMS')
+            self.invalidate_layout('APN и MMS')
             fit_ops()
             # Buttons created after startup must obey the same focus gate.
             self._install_focus_gate()
@@ -2779,7 +2914,7 @@ class Window:
 
     def render_rows(self):
         if not hasattr(self,'tree'):return
-        self._fit_signature.pop('Пакеты',None); self._layout_dirty.add('Пакеты')
+        self.invalidate_layout('Пакеты')
         self.tree.delete(*self.tree.get_children());self.rowmap={}
         self._mark_active_sim()
         self.assign_button.configure(text='Выбрать пакет для '+self.filter_slot.get())
@@ -3398,12 +3533,21 @@ class Window:
         if event is not None and root is not None and event.widget is not root:return
         if getattr(self,'_closing',False):return
         self._closing=True
-        for attr in ('_page_scroll_job','_page_scroll_correction'):
+        for attr in ('_page_scroll_job','_page_scroll_correction',
+                     '_all_pages_job','_all_pages_correction'):
             job=getattr(self,attr,None)
             if job is not None:
                 try:self.root.after_cancel(job)
                 except tk.TclError:pass
                 setattr(self,attr,None)
+        for job in getattr(self,'_height_jobs',{}).values():
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+        self._height_jobs.clear();self._height_retries.clear()
+        for job in getattr(self,'_scrollbar_jobs',{}).values():
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+        self._scrollbar_jobs.clear();self._scrollbar_visibility.clear()
         if getattr(self,'_status_trace',None) is not None:
             self.status.trace_remove('write',self._status_trace);self._status_trace=None
         for var,token in self._ui_traces:

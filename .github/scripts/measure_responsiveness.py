@@ -151,11 +151,32 @@ def measure(samples: int) -> dict:
                 layout_font = app.font_size.get()
             app.configure_style()
             settle(root)
+            pending = (app._all_pages_job is not None
+                       or app._all_pages_correction is not None
+                       or app._page_scroll_job is not None
+                       or app._page_scroll_correction is not None
+                       or app._page_scroll_running
+                       or bool(app._height_jobs)
+                       or bool(app._scrollbar_jobs)
+                       or bool(app._scrollbar_visibility))
+            if pending:
+                raise RuntimeError("page preparation is still pending before measurement")
+            # configure_style prepares all eight shells with this layout.
+            last_font = dict.fromkeys(pages, layout_font)
+            last_theme = dict.fromkeys(pages, layout_theme)
+            prepared = app._fit_signature.get(name)
+            if prepared is None or prepared[1:] != (layout_font, layout_theme):
+                raise RuntimeError(f"{name}: fit signature was not prepared for the timed activation")
             last_font[other] = layout_font
             last_theme[other] = layout_theme
             started = time.perf_counter()
             app.show_page(name)
             settle(root)
+            if (app._all_pages_job is not None
+                    or app._page_scroll_job is not None
+                    or app._page_scroll_correction is not None
+                    or bool(app._height_jobs)):
+                raise RuntimeError(f"{name}: timed activation scheduled page preparation")
             post_invalidation[name] = time.perf_counter() - started
             last_font[name] = layout_font
             last_theme[name] = layout_theme

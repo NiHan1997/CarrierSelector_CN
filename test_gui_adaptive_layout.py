@@ -55,12 +55,19 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.root.update_idletasks()
             canvas=self.app.host_canvas
             host=self.app.page_host
+            item=self.app.page_host_window
             region=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion') or '0 0 0 0')))
-            signature=(canvas.winfo_width(),host.winfo_reqwidth(),region,
-                       canvas.xview(),self.app.host_hscroll.winfo_ismapped())
-            quiet=(self.app._page_scroll_job is None
-                   and self.app._page_scroll_correction is None
-                   and not self.app._page_scroll_running)
+            signature=(canvas.winfo_width(),host.winfo_reqwidth(),
+                       host.winfo_height(),float(canvas.itemcget(item,'height')),
+                       region,canvas.xview(),
+                       self.app.host_hscroll.winfo_ismapped())
+            quiet=(all(getattr(self.app,name) is None for name in (
+                       '_page_scroll_job','_page_scroll_correction',
+                       '_all_pages_job','_all_pages_correction'))
+                   and not self.app._page_scroll_running
+                   and not self.app._height_jobs
+                   and not self.app._scrollbar_jobs
+                   and not self.app._scrollbar_visibility)
             stable=stable+1 if quiet and signature==last else 0
             last=signature
             if stable>=2:return
@@ -449,6 +456,30 @@ class AdaptiveLayoutTests(unittest.TestCase):
             while self.app.busy and time.monotonic() < deadline:
                 self.settle()
         self.assertFalse(self.app.progress.winfo_ismapped())
+
+    def test_offscreen_host_width_retry_is_bounded(self):
+        # Tk 8.6 may leave an off-screen window item at its old allocated
+        # width. The finishing pass must stop retrying and still record the
+        # layout instead of rescheduling forever inside the event loop.
+        self.app.show_page('Журнал операций')
+        self.settle()
+        page=self.app.current_page
+        host=self.app.page_host
+        host.winfo_width=lambda:1
+        self.app._height_retries.clear()
+        self.app._layout_applied.pop(page,None)
+        self.app._apply_canvas_scroll(self.app.host_canvas,host,
+                                      self.app.page_host_window)
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            # One event per iteration keeps a regressed retry chain from
+            # blocking the deadline check inside root.update().
+            self.root.tk.dooneevent(_tkinter.ALL_EVENTS|_tkinter.DONT_WAIT)
+            if self.app._layout_applied.get(page) and not self.app._height_jobs:
+                break
+        self.assertIn(page,self.app._layout_applied)
+        self.assertFalse(self.app._height_jobs)
+        self.assertFalse(self.app._height_retries)
 
     def test_journal_page_uses_the_free_space(self):
         self.app.show_page('Журнал операций')

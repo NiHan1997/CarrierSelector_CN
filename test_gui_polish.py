@@ -50,14 +50,18 @@ class PolishTests(unittest.TestCase):
     def test_scrollbar_hides_when_not_needed(self):
         from tkinter import ttk
         f=ttk.Frame(self.root);f.pack();sb=ttk.Scrollbar(f);sb.grid(row=0,column=0)
-        self.app.auto_scroll(sb,'0','1');self.assertEqual(sb.winfo_manager(),'')
-        self.app.auto_scroll(sb,'0','0.5');self.assertEqual(sb.winfo_manager(),'grid')
+        # Mapping is deferred one event-loop turn to avoid a Tk 8.6 X11
+        # show/hide feedback loop inside the scroll command.
+        def scroll(first,last):
+            self.app.auto_scroll(sb,first,last);self.root.update()
+        scroll('0','1');self.assertEqual(sb.winfo_manager(),'')
+        scroll('0','0.5');self.assertEqual(sb.winfo_manager(),'grid')
         # Boundary: content that stays hidden must keep the scrollbar visible.
         for last in ('0.999','0.9995','0.999999'):
-            self.app.auto_scroll(sb,'0',last)
+            scroll('0',last)
             self.assertEqual(sb.winfo_manager(),'grid',last)
-        self.app.auto_scroll(sb,'0','1');self.assertEqual(sb.winfo_manager(),'')
-        self.app.auto_scroll(sb,'0.0001','1');self.assertEqual(sb.winfo_manager(),'grid')
+        scroll('0','1');self.assertEqual(sb.winfo_manager(),'')
+        scroll('0.0001','1');self.assertEqual(sb.winfo_manager(),'grid')
     def test_usb_disconnect_clears(self):
         self.app.usb_ids=('device',);self.app.on_usb(self.app.usb_epoch,(),False);self.assertIsNone(self.app.view)
     def test_usb_reconnect_refresh(self):
