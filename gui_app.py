@@ -987,7 +987,9 @@ class Window:
         page=self.current_page
         canvas=self.page_canvases.get(page)
         if canvas is None:return
-        signature=(canvas.winfo_width(),int(self.font_size.get()),self.theme.get())
+        host=self.page_hosts[page]
+        signature=(canvas.winfo_width(),host.winfo_reqwidth(),host.winfo_reqheight(),
+                   int(self.font_size.get()),self.theme.get())
         if page not in self._layout_dirty and self._layout_applied.get(page)==signature:
             return
         self._sync_page_scroll()
@@ -1026,7 +1028,9 @@ class Window:
             self._reflow_active()
             self._apply_canvas_scroll(canvas,self.page_hosts[page],
                                       self.page_host_windows[page])
+            host=self.page_hosts[page]
             self._layout_applied[page]=(canvas.winfo_width(),
+                                        host.winfo_reqwidth(),host.winfo_reqheight(),
                                         int(self.font_size.get()),self.theme.get())
             self._layout_dirty.discard(page)
         except tk.TclError:
