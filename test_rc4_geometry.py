@@ -91,6 +91,9 @@ class PackageGeometryTests(unittest.TestCase):
             self.skipTest('work area below 1380x800; scroll fallback allowed')
         a=self.app
         for theme in ('dark','light'):
+            # The cache section below activates its page; return to the
+            # catalog before checking its rule again on the next iteration.
+            a.show_page('Пакеты')
             a.theme.set(theme);a.configure_style();self.settle()
             for slot in ('kOne','kTwo'):
                 a.plan_vars[slot].set(list(a.choice_maps[slot])[-1]);a.actions['RESET'][0][slot].set(True)
@@ -121,8 +124,10 @@ class PackageGeometryTests(unittest.TestCase):
             self.assertEqual(str(a.style.lookup('Catalog.Treeview.Heading','font')),
                              str(a._heading_font_owner.name))
             self.assertEqual(a._heading_font_owner.actual('weight'),'bold')
-            rules=[rule for rule in getattr(a,'_heading_rules',()) if rule.winfo_ismapped()]
+            rules=[rule for rule in getattr(a,'_heading_rules',())
+                   if getattr(rule,'_cs_tree',None) is a.tree]
             self.assertTrue(rules)
+            self.assertTrue(rules[0].winfo_ismapped())
             rule=rules[0]
             tree=a.tree
             rows=tree.get_children()
@@ -131,7 +136,10 @@ class PackageGeometryTests(unittest.TestCase):
             self.assertTrue(box)
             native=box[1]
             self.assertGreaterEqual(rule.winfo_rooty(),tree.winfo_rooty()+native-2)
-            self.assertLessEqual(rule.winfo_rooty(),tree.winfo_rooty()+native+2)
+            self.assertLessEqual(rule.winfo_rooty(),tree.winfo_rooty()+native+2,
+                                 (rule.winfo_rooty(),tree.winfo_rooty(),native,box,
+                                  a._heading_font_owner.metrics('linespace'),
+                                  rule.place_info(),rule.winfo_y()))
             # The line is static: resizing the window must not move it.
             static_y=rule.winfo_rooty()-tree.winfo_rooty()
             self.root.geometry('1200x780')
@@ -141,20 +149,28 @@ class PackageGeometryTests(unittest.TestCase):
             self.settle()
             self.assertEqual(rule.winfo_rooty()-tree.winfo_rooty(),static_y)
             self.assertEqual(a.style.lookup('Catalog.Treeview.Heading','foreground'),a.palette['fg'])
-            # The cache table uses the same static rule and must measure its
-            # own native heading boundary once rows exist.
-            cache_rule=rules[1]
-            cache_tree=a.cache_tree
-            if not cache_tree.get_children():
-                cache_tree.insert('','end',values=('Model','Board','27.2','21A','1','1','ok'))
-            a._refresh_heading_rules()
-            self.settle()
-            cache_box=cache_tree.bbox(cache_tree.get_children()[0])
-            self.assertTrue(cache_box)
-            self.assertGreaterEqual(cache_rule.winfo_rooty(),
-                                    cache_tree.winfo_rooty()+cache_box[1]-2)
-            self.assertLessEqual(cache_rule.winfo_rooty(),
-                                 cache_tree.winfo_rooty()+cache_box[1]+2)
+
+        # The cache table uses the same static rule and must measure its
+        # own native heading boundary once rows exist. Hidden shells are
+        # unmounted, so activate the cache page before reading its rule.
+        a.show_page('Управление кешем')
+        self.settle()
+        cache_rules=[rule for rule in a._heading_rules
+                     if getattr(rule,'_cs_tree',None) is a.cache_tree
+                     and rule.winfo_ismapped()]
+        self.assertTrue(cache_rules)
+        cache_rule=cache_rules[0]
+        cache_tree=a.cache_tree
+        if not cache_tree.get_children():
+            cache_tree.insert('','end',values=('Model','Board','27.2','21A','1','1','ok'))
+        a._refresh_heading_rules()
+        self.settle()
+        cache_box=cache_tree.bbox(cache_tree.get_children()[0])
+        self.assertTrue(cache_box)
+        self.assertGreaterEqual(cache_rule.winfo_rooty(),
+                                cache_tree.winfo_rooty()+cache_box[1]-2)
+        self.assertLessEqual(cache_rule.winfo_rooty(),
+                             cache_tree.winfo_rooty()+cache_box[1]+2)
 
     def test_catalog_columns_share_available_width(self):
         a=self.app

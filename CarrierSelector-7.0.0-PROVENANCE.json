@@ -25,7 +25,7 @@
     },
     "gui_app.py": {
       "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
-      "release_sha256": "36b4fe9bcee8b1b1da40be90b612d4e9ee3e2716fc758c39f964bcf73e09504a"
+      "release_sha256": "116ae4ecf7e0cfe25f2992853ce4cc6c9dc16e5e963244463550a3b487d82d30"
     },
     "gui_backend.py": {
       "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
@@ -53,7 +53,7 @@
     },
     "test_gui_polish.py": {
       "rc5_sha256": "ea8cea60a117349acac31ad7a8322b2aed7bbb7fefb7d038d2b6554d5810f758",
-      "release_sha256": "4ae85abdd800847623a5cdcc6f742e9917e1ad66ac3db014c62e792486799c82"
+      "release_sha256": "4d54319d84961850f7a37bd0415ed52cb69401445f640a58ee2b72386ac5888c"
     },
     "test_gui_window.py": {
       "rc5_sha256": "108ab5de0ef8328d42d0e1eade3c0ced253ebd554d51a70b5c6fe034d3981379",
@@ -77,7 +77,7 @@
     },
     "test_rc4_geometry.py": {
       "rc5_sha256": "15a37c02d8a7b6ece9062cd58093735b3dd9ace50fc1ee4cee5fd461d55dde21",
-      "release_sha256": "768846adfbe6070a73ccdd2bdcbbe14a56e836110eb90024116a89b32cbd489d"
+      "release_sha256": "39fa353e2fc2fcdbbe61270f66b7f3503d07e94912631c933cc536d4d7bc9ccc"
     },
     "test_rc4_gui_pages.py": {
       "rc5_sha256": "b046fc4dadfc17d0eb96770a57ac04ab6e1c3c793b7071bc5705e8adba22a6df",
@@ -136,7 +136,7 @@
       "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
     },
     "test_gui_adaptive_layout.py": {
-      "release_sha256": "9338f62634b563fdfa83ab3e8a424fa939684df8e04cdd47555c37c9ef3787b1"
+      "release_sha256": "1292cf418cfd736c087295b82b2f2a9c448cdae2fe15611362fe6b395c94194b"
     },
     "stress_final.py": {
       "release_sha256": "e84750527eee3ce15bbb3c4990557ca4e917ef29b33c7823fcfb965c445931bc"
@@ -144,6 +144,9 @@
     "tools/build_tcltk904_linux.sh": {
       "rc5_sha256": null,
       "release_sha256": "8f5bd855332941d824b4015f340bb697080fb895116234feb4cd3fba008dbd8d"
+    },
+    "tools/build_tcltk905_windows.py": {
+      "release_sha256": "83eb9304b52edede1e4d2d8cce4c159491ca7c4211ab19dd46ac2d68fa049c94"
     }
   },
   "self_hash": null,

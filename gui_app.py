@@ -64,9 +64,17 @@ class RoundedPanel(tk.Frame):
         self.canvas.place(x=-padding, y=-padding, width=1, height=1)
         self.canvas.tk.call('lower', self.canvas._w)
         self.bind('<Configure>', self._schedule_draw, add='+')
+        self.bind('<Map>', self._schedule_draw, add='+')
         self.bind('<Destroy>', self._cancel_draw, add='+')
     def _schedule_draw(self, _event=None):
         if self._draw_pending or not self.winfo_exists():
+            return
+        owner=getattr(self.winfo_toplevel(),'_cs_panel_owner',None)
+        if owner is not None:
+            # Draw after the layout transaction has quiesced: transient
+            # geometry would otherwise rasterise every panel several times.
+            self._draw_pending=True
+            owner._request_panel(self)
             return
         self._draw_pending=True
         try:
@@ -113,7 +121,10 @@ class RoundedPanel(tk.Frame):
             while len(self._bg_cache)>2:
                 self._bg_cache.pop(next(iter(self._bg_cache)))
         return cached
-    def _draw(self, _event=None):
+    def _draw(self, _event=None, settled=False):
+        if not settled and getattr(self.winfo_toplevel(),'_cs_panel_owner',None) is not None:
+            self._schedule_draw()
+            return
         try:
             width=max(1,self.winfo_width()); height=max(1,self.winfo_height())
             if self.canvas.winfo_width()!=width or self.canvas.winfo_height()!=height:
@@ -178,7 +189,10 @@ class Window:
         self._building=True; self._page_scroll_job=None; self._page_scroll_correction=None
         self._all_pages_job=None; self._all_pages_correction=None
         self._height_jobs={}; self._height_retries={}; self._layout_epoch={}
+        self._layout_apply_pending=False
         self._scrollbar_visibility={}; self._scrollbar_jobs={}
+        self._panel_dirty=set(); self._panel_job=None
+        self.root._cs_panel_owner=self
         self._page_scroll_running=False
         self._layout_applied={}; self._layout_dirty=set()
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
@@ -643,11 +657,13 @@ class Window:
         width=self.page_canvases[page].winfo_width()
         return width-pad if width>20 else 0
 
-    def wrapped_label(self,text,max_width,font):
+    def wrapped_label(self,text,max_width,font,*,inset=None):
         # ttk buttons cannot wrap text; fold long labels at spaces (and inside
         # a single word when it alone exceeds the budget) so one button never
-        # forces the page wider than its viewport.
-        max_width=int(max_width*0.9)
+        # forces the page wider than its viewport.  A caller that already
+        # measured the button insets passes them instead of the 10% margin.
+        max_width=(max(1,int(max_width)-int(inset)) if inset is not None
+                   else int(max_width*0.9))
         words=[]
         for word in str(text).split():
             while word and font.measure(word)>max_width:
@@ -1001,46 +1017,28 @@ class Window:
         width=max(1,canvas.winfo_width(),host.winfo_reqwidth())
         height=max(1,canvas.winfo_height(),host.winfo_reqheight())
         signature=(width,height,int(self.font_size.get()),self.theme.get())
-        fit_signature=(width,int(self.font_size.get()),self.theme.get())
+        fit_signature=(max(1,canvas.winfo_width()),
+                       int(self.font_size.get()),self.theme.get())
         if (page not in self._layout_dirty
                 and self._layout_applied.get(page)==signature
                 and self._fit_signature.get(page)==fit_signature):
             return
-        if page==self.current_page:
-            self._sync_page_scroll()
-        else:
-            self._apply_all_pages()
+        if page!=self.current_page:
+            # An unmounted page keeps a stored invalidation; its geometry is
+            # applied when show_page mounts it.
+            self._layout_dirty.add(page)
+            return
+        self._sync_page_scroll()
 
     def _apply_all_pages(self):
-        # Hidden persistent shells still need their fits and canvas geometry
-        # before they are revealed, otherwise show_page() pays for a layout
-        # transaction inside the interaction budget.
+        # Hidden shells stay unmounted: only remember that their layout is
+        # stale. Eager geometry for all pages turns every font change into a
+        # Configure storm across the whole widget tree.
         if not self._layout_ready():
             return
-        if self._all_pages_job is None and self._all_pages_correction is None:
-            self._all_pages_job=self.root.after_idle(self._prepare_all_pages)
-
-    def _prepare_all_pages(self,correction=False):
-        if correction:self._all_pages_correction=None
-        else:self._all_pages_job=None
-        if not self._layout_ready() or self._page_scroll_running:
-            return
-        self._page_scroll_running=True
-        try:
-            for name,canvas in self.page_canvases.items():
-                if not canvas.winfo_exists():
-                    continue
-                self._reflow_page(name)
-                self._apply_canvas_scroll(
-                    canvas,self.page_hosts[name],self.page_host_windows[name])
-        except tk.TclError:
-            return
-        finally:
-            self._page_scroll_running=False
-        if (not correction and self._layout_ready()
-                and self._all_pages_correction is None):
-            self._all_pages_correction=self.root.after_idle(
-                lambda:self._prepare_all_pages(True))
+        current=self.current_page
+        self._layout_dirty.update(name for name in self.page_canvases
+                                  if name!=current)
 
     def _sync_page_scroll(self):
         # Explicit request (tests, invalidation, direct layout changes): one
@@ -1067,9 +1065,16 @@ class Window:
             return
         finally:
             self._page_scroll_running=False
+        if self._layout_apply_pending:
+            self._layout_apply_pending=False
+            if self._page_scroll_job is None:
+                # A timer turn guarantees Tk has processed the new requests
+                # produced by the fits before geometry is read again.
+                self._page_scroll_job=self.root.after(
+                    1,self._apply_active_page)
         if not correction and self._layout_ready() and self._page_scroll_correction is None:
-            self._page_scroll_correction=self.root.after_idle(
-                lambda:self._apply_active_page(True))
+            self._page_scroll_correction=self.root.after(
+                1,lambda:self._apply_active_page(True))
 
     def _install_wheel_bindings(self, widget):
         sequences=['<MouseWheel>','<Shift-MouseWheel>',
@@ -1304,10 +1309,16 @@ class Window:
 
     def _set_active_shell(self,name):
         previous=getattr(self,'_active_shell',None)
+        for other,shell in self.shells.items():
+            if other!=name and shell.winfo_manager():
+                shell.place_forget()
         self._enter_shell(name)
         self._active_shell=self.shells[name]
+        if not self._active_shell.winfo_manager():
+            self._active_shell.place(x=0,y=0,relwidth=1,relheight=1)
         self._move_focus_out(previous)
         self._active_shell.lift()
+        self._refresh_heading_rules()
         self._schedule_reflow()
 
     def _reflow_page(self,name):
@@ -1321,7 +1332,14 @@ class Window:
         self._enter_shell(name)
         try:
             canvas=self.host_canvas
-            width=max(1,canvas.winfo_width(),self.page_hosts[name].winfo_reqwidth())
+            # Fits are budgeted from the viewport itself: a host requested
+            # width larger than the canvas must not make an older, wider fit
+            # look current on a narrower window.
+            width=max(1,canvas.winfo_width())
+            if width<=20:
+                # The viewport is not allocated yet; record nothing, so the
+                # first real Configure still runs the fits.
+                return
             signature=(width,int(self.font_size.get()),self.theme.get())
             if self._fit_signature.get(name)==signature:
                 return
@@ -1330,6 +1348,11 @@ class Window:
                     try:fit()
                     except tk.TclError:pass
             self._fit_signature[name]=signature
+            if name==self.current_page:
+                # Fits change requested sizes; the canvas must read them
+                # again after this transaction instead of keeping geometry
+                # derived from the pre-fit request.
+                self._layout_apply_pending=True
         finally:
             (self.host_canvas,self.page_host,self.page_host_window,self.host_scroll,
              self.host_hscroll,self.host,self.body,self._page_context)=saved
@@ -1345,7 +1368,12 @@ class Window:
 
     def _sync_canvas_scroll(self,canvas,page_host,window):
         name=next((n for n,c in self.page_canvases.items() if c is canvas),None)
-        if name is not None:self._schedule_reflow(name)
+        if name is None:
+            return
+        if name!=self.current_page:
+            self._layout_dirty.add(name)
+            return
+        self._schedule_reflow(name)
 
     def _apply_canvas_scroll(self,canvas,page_host,window):
         if not self._layout_ready():return
@@ -1410,6 +1438,10 @@ class Window:
                 (self.page_vscrolls.get(page),canvas.yview),
             ):
                 if bar is not None:self._scrollbar_for(bar,canvas,*view())
+            if page==self.current_page:
+                # The tree now has final geometry; remeasure its static
+                # heading rule instead of keeping a pre-mount fallback.
+                self._refresh_heading_rules()
         except tk.TclError:
             pass
 
@@ -1443,6 +1475,10 @@ class Window:
                 else:
                     self.set_operation_state('running','Обновление инвентаря кеша')
                     self.root.after_idle(self._refresh_cache_after_switch)
+        # The activated page has real geometry now; remeasure its static
+        # heading rule after the deferred layout transaction completes.
+        try:self.root.after(1,self._refresh_heading_rules)
+        except tk.TclError:pass
     def _refresh_cache_after_switch(self):
         if self.current_page!='Управление кешем' or not self.autoload:return
         self.refresh_cache_inventory()
@@ -1632,6 +1668,46 @@ class Window:
                 0,lambda w=widget:self._flush_scrollbar(w))
         except tk.TclError:pass
 
+    def _request_panel(self,panel):
+        if getattr(self,'_closing',False) or getattr(self,'_destroyed',False):
+            return
+        self._panel_dirty.add(panel)
+        self._arm_panels()
+
+    def _arm_panels(self):
+        if self._panel_job is None:
+            try:self._panel_job=self.root.after_idle(self._panel_idle)
+            except tk.TclError:pass
+
+    def _panel_idle(self):
+        # One idle-to-timer barrier lets the whole layout transaction finish
+        # before any panel is rasterised at its final size.
+        self._panel_job=self.root.after(0,self._flush_panels)
+
+    def _flush_panels(self):
+        self._panel_job=None
+        if getattr(self,'_closing',False) or getattr(self,'_destroyed',False):
+            self._panel_dirty.clear()
+            return
+        busy=(getattr(self,'_building',False) or self._page_scroll_running
+              or any(getattr(self,name,None) is not None for name in (
+                  '_page_scroll_job','_page_scroll_correction',
+                  '_all_pages_job','_all_pages_correction'))
+              or self._height_jobs or self._scrollbar_jobs
+              or self._scrollbar_visibility)
+        if busy:
+            self._arm_panels()
+            return
+        panels=tuple(self._panel_dirty)
+        self._panel_dirty.clear()
+        for panel in panels:
+            panel._draw_pending=False
+            try:
+                if panel.winfo_exists() and panel.winfo_ismapped():
+                    panel._draw(settled=True)
+            except tk.TclError:
+                pass
+
     def _flush_scrollbar(self,widget):
         self._scrollbar_jobs.pop(widget,None)
         visible=self._scrollbar_visibility.pop(widget,None)
@@ -1763,9 +1839,12 @@ class Window:
             ttk.Label(card,text=label,style='Reset.TLabel',wraplength=150,justify='center').pack(anchor='center')
         self.count_cards=count_cards
         def fit_counts(event=None):
-            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
-            needed=max(card.winfo_reqwidth() for card in count_cards)*4+16
-            columns=4 if width>=needed else 2
+            # Equal grid cells include each card's 4 px horizontal padding;
+            # the outer page panel consumes its real padding on both sides.
+            width=max(1,self.page_canvases['Загрузка пакетов'].winfo_width()
+                      -2*f._padding)
+            cell=max(card.winfo_reqwidth()+4 for card in count_cards)
+            columns=next((n for n in (4,2,1) if n*cell<=width),1)
             for column in range(4):counts.columnconfigure(column,weight=0,uniform='')
             for column in range(columns):counts.columnconfigure(column,weight=1,uniform='counts')
             for index,card in enumerate(count_cards):
@@ -1774,7 +1853,10 @@ class Window:
                     card.grid_configure(row=row,column=column,sticky='nsew',padx=2,pady=2)
         counts.bind('<Configure>',fit_counts,add='+');self._on_viewport(fit_counts);fit_counts()
         target=ttk.Label(f,textvariable=self.target_cache_text,wraplength=550);self._adaptive_wrap(target,f,source=self.host_canvas);target.pack(anchor='w',pady=4)
-        footer=self.panel(self.page_footer_frames['Загрузка пакетов'],padding=7);footer.pack(fill='x')
+        # Two 32 px rows plus the approved 2 px gap fit the 90 px budget.
+        footer=RoundedPanel(self.page_footer_frames['Загрузка пакетов'],
+                            self.palette,padding=12)
+        self.rounded_panels.append(footer);footer.pack(fill='x')
         row=ttk.Frame(footer,style='Flat.Panel.TFrame');row.pack(fill='x')
         row.columnconfigure(0,weight=1)
         self.download_button=self.btn(row,'Скачать все пакеты',self.download,primary=True)
@@ -1795,42 +1877,115 @@ class Window:
         progress_label.pack(fill='both',expand=True)
         def fit_progress(event=None):
             try:
-                width=row.winfo_width()
+                width=(self.page_canvases['Загрузка пакетов'].winfo_width()
+                       -2*footer._padding)
                 if width<50:return
+                font=nametofont('TkDefaultFont',root=self.root)
+                def inset_req(button,text):
+                    current=str(button.cget('text'))
+                    current_width=max((font.measure(line)
+                                       for line in current.splitlines()),default=0)
+                    insets=max(0,button.winfo_reqwidth()-current_width)
+                    if insets+font.measure(text)>width:
+                        label=self.wrapped_label(text,width,font,inset=insets)
+                        if str(button.cget('text'))!=label:
+                            button.configure(text=label)
+                        current_width=max((font.measure(line)
+                                           for line in label.splitlines()),default=0)
+                        return insets+current_width
+                    return insets+font.measure(text)
+                for button,text in (
+                        (self.download_button,'Скачать все пакеты'),
+                        (self.cancel_button,'Отменить после текущего пакета')):
+                    button.configure(width=0)
+                    if str(button.cget('text'))!=text:button.configure(text=text)
+                def raw_req(button,text):
+                    current=str(button.cget('text'))
+                    current_width=max((font.measure(line)
+                                       for line in current.splitlines()),default=0)
+                    insets=max(0,button.winfo_reqwidth()-current_width)
+                    return insets+font.measure(text),insets
+                start_raw,start_inset=raw_req(self.download_button,'Скачать все пакеты')
+                cancel_raw,cancel_inset=raw_req(
+                    self.cancel_button,'Отменить после текущего пакета')
                 slot=int(self.progress_slot.cget('width'))
-                cancel=self.cancel_button.winfo_reqwidth()
-                start=self.download_button.winfo_reqwidth()
-                controls=slot+cancel+start+24
+                def wrap_to(button,text,budget,inset):
+                    if inset+font.measure(text)<=budget:
+                        if str(button.cget('text'))!=text:button.configure(text=text)
+                        return inset+font.measure(text)
+                    label=self.wrapped_label(text,budget,font,inset=inset)
+                    if str(button.cget('text'))!=label:button.configure(text=label)
+                    return inset+max((font.measure(line)
+                                      for line in label.splitlines()),default=0)
+                if slot+cancel_raw+start_raw+14<=width:
+                    mode='row'
+                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
+                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                elif slot+start_raw+8<=width:
+                    mode='download_slot_row0'
+                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
+                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                elif slot+cancel_raw+8<=width:
+                    mode='slot_cancel_row1'
+                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',
+                                   max(60,width-slot-8),cancel_inset)
+                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                else:
+                    mode='three_rows'
+                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
+                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
                 text=self._measure_text(str(self.progress_text.get()),width)
+                def norm(value):
+                    if isinstance(value,(tuple,list)):
+                        return tuple(str(v) for v in value)
+                    return (str(value),str(value))
                 def place(widget,**kw):
                     info=widget.grid_info()
                     same=(int(info.get('row',0)),int(info.get('column',0)),
-                          int(info.get('columnspan',1)),str(info.get('sticky','')))
-                    want=(kw.get('row',0),kw.get('column',0),kw.get('columnspan',1),kw.get('sticky',''))
+                          int(info.get('columnspan',1)),str(info.get('sticky','')),
+                          norm(info.get('padx',0)),norm(info.get('pady',0)))
+                    want=(kw.get('row',0),kw.get('column',0),kw.get('columnspan',1),
+                          kw.get('sticky','') or str(info.get('sticky','')),
+                          norm(kw.get('padx',0)),norm(kw.get('pady',0)))
                     if same!=want:widget.grid_configure(**kw)
                 def set_wrap(value):
                     value=int(value)
+                    allocated=progress_label.winfo_width()
+                    if allocated>1:value=max(1,min(value,allocated))
                     if int(float(progress_label.cget('wraplength') or 0))!=value:
                         progress_label.configure(wraplength=value)
-                if controls>width:
-                    # Even without the status text the controls do not fit:
-                    # give each row its own line instead of spilling over the
-                    # window edge.
-                    place(self.download_button,row=0,column=0,columnspan=4,sticky='e',padx=0,pady=0)
-                    place(self.progress_slot,row=1,column=0,columnspan=1,sticky='w',padx=0,pady=(6,0))
-                    place(self.cancel_button,row=1,column=1,columnspan=3,sticky='e',padx=(8,0),pady=(6,0))
-                    place(self.progress_holder,row=2,column=0,columnspan=4,sticky='ew',padx=0,pady=(4,0))
-                    set_wrap(max(120,width-8))
+                if mode=='row':
+                    place(self.progress_slot,row=0,column=1,columnspan=1,sticky='e',padx=(8,0),pady=0)
+                    place(self.cancel_button,row=0,column=2,columnspan=1,sticky='e',padx=(6,0),pady=0)
+                    place(self.download_button,row=0,column=3,columnspan=1,sticky='e',padx=0,pady=0)
+                    budget=max(120,width-(slot+cancel+start+14))
+                    place(self.progress_holder,row=0,column=0,columnspan=1,sticky='ew',padx=0,pady=0)
+                    set_wrap(budget)
+                elif mode=='download_slot_row0':
+                    place(self.progress_slot,row=0,column=0,columnspan=1,sticky='w',padx=0,pady=0)
+                    place(self.download_button,row=0,column=3,columnspan=1,sticky='e',padx=0,pady=0)
+                    place(self.cancel_button,row=1,column=0,columnspan=4,sticky='e',padx=0,pady=(2,0))
+                    budget=max(120,width-(slot+start+16))
+                    place(self.progress_holder,row=0,column=1,columnspan=2,sticky='ew',padx=(8,8),pady=0)
+                    set_wrap(budget)
+                elif mode=='slot_cancel_row1':
+                    place(self.download_button,row=0,column=3,columnspan=1,sticky='e',padx=0,pady=0)
+                    place(self.progress_slot,row=1,column=0,columnspan=1,sticky='w',padx=0,pady=(2,0))
+                    place(self.cancel_button,row=1,column=1,columnspan=3,sticky='e',padx=(8,0),pady=(2,0))
+                    budget=max(120,width-start-16)
+                    place(self.progress_holder,row=0,column=0,columnspan=3,sticky='ew',padx=(0,8),pady=0)
+                    set_wrap(budget)
                 else:
                     place(self.download_button,row=0,column=3,columnspan=1,sticky='e',padx=0,pady=0)
-                    place(self.cancel_button,row=0,column=2,columnspan=1,sticky='e',padx=(6,0),pady=0)
-                    place(self.progress_slot,row=0,column=1,columnspan=1,sticky='e',padx=(8,0),pady=0)
-                    if text+controls>width:
-                        place(self.progress_holder,row=1,column=0,columnspan=4,sticky='ew',padx=0,pady=(6,0))
-                        set_wrap(max(120,width-8))
-                    else:
-                        place(self.progress_holder,row=0,column=0,columnspan=1,sticky='ew',padx=0,pady=0)
-                        set_wrap(max(120,width-controls-4))
+                    place(self.progress_slot,row=1,column=0,columnspan=1,sticky='w',padx=0,pady=(2,0))
+                    place(self.cancel_button,row=2,column=0,columnspan=4,sticky='e',padx=0,pady=(2,0))
+                    budget=max(120,width-start-16)
+                    place(self.progress_holder,row=0,column=0,columnspan=3,sticky='ew',padx=(0,8),pady=0)
+                    set_wrap(budget)
+                # The slot holds no text when idle; keep its width bounded by
+                # the space the current mode leaves.
+                try:self.progress_slot.configure(width=max(1,min(slot,width)))
+                except tk.TclError:pass
                 # A long status must never grow the pinned panel without a
                 # bound on Tk 9.0.4. Show at most two wrapped lines here; the
                 # full text remains in the status bar and the journal.
@@ -1857,13 +2012,14 @@ class Window:
                         remaining=remaining[end:].lstrip()
                     shown='\n'.join(lines)
                     if str(self.progress_display.get())!=shown:self.progress_display.set(shown)
-                    wanted=max(1,len(lines))*font.metrics('linespace')+6
+                    wanted=max(1,progress_label.winfo_reqheight())
                     if int(self.progress_holder.cget('height'))!=wanted:
                         self.progress_holder.configure(height=wanted)
             except tk.TclError:
                 pass
         self._fit_progress=fit_progress
         self._on_viewport(fit_progress)
+        progress_label.bind('<Configure>',fit_progress,add='+')
         def progress_changed(*_args):
             fit_progress()
         self._progress_trace=self.progress_text.trace_add('write',progress_changed)
@@ -1956,6 +2112,8 @@ class Window:
         if rules is None:
             rules=[];self._heading_rules=rules
         rules.append(rule)
+        rule._cs_page=getattr(self,'_page_context',None)
+        rule._cs_tree=tree
         state={'y':None,'measured':False}
         self_ref=weakref.ref(self); tree_ref=weakref.ref(tree)
 
@@ -1976,6 +2134,11 @@ class Window:
             window=self_ref(); target=tree_ref()
             if window is None or target is None:return
             try:
+                node=rule; active=getattr(window,'_active_shell',None)
+                while node is not None and node is not active:node=node.master
+                if node is None:
+                    rule.place_forget()
+                    return
                 if remeasure or not state['measured']:
                     state['y'],state['measured']=measure_y() or (None,False)
                 if state['y'] is None:return
@@ -1984,7 +2147,8 @@ class Window:
                 rule.lift()
             except tk.TclError:
                 pass
-        tree.bind('<Configure>',place,add='+')
+        tree.bind('<Configure>',
+                  lambda event:place(event,remeasure=True),add='+')
         wrap.bind('<Configure>',place,add='+')
         rule._cs_place=lambda:place(remeasure=True)
         def cancel(event=None):
@@ -1995,9 +2159,24 @@ class Window:
         place()
 
     def _refresh_heading_rules(self):
-        for rule in list(getattr(self,'_heading_rules',())):
+        rules=list(getattr(self,'_heading_rules',()))
+        if not rules:return
+        active=getattr(self,'shells',{}).get(self.current_page)
+        for rule in rules:
             try:
                 rule.configure(bg=self.palette['line'])
+                window=rule
+                visible=False
+                while window is not None:
+                    if window is active:
+                        visible=True
+                        break
+                    window=window.master
+                if not visible:
+                    # A rule placed with in_= its tree can stay mapped while
+                    # its page shell is unmounted; hide it explicitly.
+                    rule.place_forget()
+                    continue
                 place=getattr(rule,'_cs_place',None)
                 if place is not None:place()
             except tk.TclError:
@@ -2098,6 +2277,16 @@ class Window:
             # two-column choice conservative at any font size.
             widest=max(font.measure(name) for name,_ in named)+40
             two_columns=widest*2+16<=width
+            # A previous two-column uniform grid would otherwise keep two
+            # equal columns wide enough for the old layout and stretch a
+            # spanning button past the viewport.
+            for column in (0,1):
+                ops.columnconfigure(column,weight=0,uniform='')
+            if two_columns:
+                ops.columnconfigure(0,weight=1,uniform='apn')
+                ops.columnconfigure(1,weight=1,uniform='apn')
+            else:
+                ops.columnconfigure(0,weight=1)
             budget=max(60,width-12)
             for i,(name,button) in enumerate(named):
                 label=name if two_columns else self.wrapped_label(name,budget,font)
@@ -2150,26 +2339,56 @@ class Window:
         def fit_tools(event=None):
             width=self.fit_width(event,tools,'Журнал операций',26)
             if width<=20:return
-            # The page panel consumes 26 px; reserve the button padding.
-            budget=max(60,width-18)
-            for button,text in labels.items():
-                label=self.wrapped_label(text,budget,font)
+            for button,text in ((saved_button,labels[saved_button]),
+                                (copy_button,labels[copy_button]),
+                                (folder_button,labels[folder_button])):
+                button.configure(width=0)
+                if str(button.cget('text'))!=text:button.configure(text=text)
+            def measured(button,text):
+                current=str(button.cget('text'))
+                current_width=max((font.measure(line)
+                                   for line in current.splitlines()),default=0)
+                insets=max(0,button.winfo_reqwidth()-current_width)
+                return insets+font.measure(text),insets
+            saved_raw,saved_inset=measured(saved_button,labels[saved_button])
+            copy_raw,copy_inset=measured(copy_button,labels[copy_button])
+            folder_raw,folder_inset=measured(folder_button,labels[folder_button])
+            if width>=saved_raw+copy_raw+folder_raw+12:
+                targets=[(0,0,1),(0,1,1),(0,2,1)]
+                budgets=(width,width,width);gaps=(6,6,0)
+            elif width>=saved_raw+copy_raw+6:
+                targets=[(0,0,1),(0,1,1),(1,0,2)]
+                budgets=(max(60,width-copy_raw-6),width,width);gaps=(6,0,0)
+            elif max(saved_raw,copy_raw)+folder_raw+6<=width:
+                targets=[(0,0,1),(1,0,1),(1,1,1)]
+                budgets=(width,max(60,width-folder_raw-6),width);gaps=(0,6,0)
+            else:
+                targets=[(0,0,1),(1,0,1),(2,0,1)]
+                budgets=(width,width,width);gaps=(0,0,0)
+            for button,(budget,text,inset) in zip(
+                    (saved_button,copy_button,folder_button),
+                    zip(budgets,
+                        (labels[saved_button],labels[copy_button],
+                         labels[folder_button]),
+                        (saved_inset,copy_inset,folder_inset))):
+                label=self.wrapped_label(text,budget,font,inset=inset)
                 if str(button.cget('text'))!=label:
                     button.configure(text=label)
-            need=(saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()
-                  +folder_button.winfo_reqwidth()+12)
-            first_row=saved_button.winfo_reqwidth()+copy_button.winfo_reqwidth()+6
-            if width>=need:targets=[(0,0,1),(0,1,1),(0,2,1)]
-            elif width>=first_row:targets=[(0,0,1),(0,1,1),(1,0,2)]
-            else:targets=[(0,0,1),(1,0,1),(2,0,1)]
-            for button,(row,column,columnspan) in zip((saved_button,copy_button,folder_button),targets):
+            for button,(row,column,columnspan),gap in zip(
+                    (saved_button,copy_button,folder_button),targets,gaps):
                 info=button.grid_info()
                 current=(int(info.get('row',0)),int(info.get('column',0)),
                          int(info.get('columnspan',1)))
-                if current!=(row,column,columnspan):
+                padx=(0,gap) if gap else 0
+                raw_pad=info.get('padx',0)
+                if isinstance(raw_pad,(tuple,list)):
+                    current_pad=tuple(int(value) for value in raw_pad)
+                else:
+                    current_pad=(int(raw_pad),int(raw_pad))
+                want_pad=(0,gap) if gap else (0,0)
+                if current!=(row,column,columnspan) or current_pad!=want_pad:
                     button.grid_configure(row=row,column=column,columnspan=columnspan,
-                                          sticky='w',
-                                          padx=(0,6) if (row==0 and column<2) else 0,
+                                          sticky='w',padx=padx,
                                           pady=0 if row==0 else (4,0))
             self._sync_page_scroll()
         tools.bind('<Configure>',fit_tools,add='+');self._on_viewport(fit_tools)
@@ -2182,18 +2401,41 @@ class Window:
         self.page_title(f,'Настройки оформления').pack(anchor='w')
         self.theme_labels={'system':'Системная','dark':'Тёмная','light':'Светлая'}
         self.theme_choice=tk.StringVar(master=self.root,value=self.theme_labels[self.theme_mode])
-        ttk.Label(f,text='Тема').pack(anchor='w',pady=(15,4))
+        self.theme_caption=ttk.Label(f,text='Тема');self.theme_caption.pack(anchor='w',pady=(15,4))
         theme_row=ttk.Frame(f,style='Flat.Panel.TFrame');theme_row.pack(fill='x')
+        row_caption=ttk.Label(theme_row,text='Тема');row_caption.grid_remove()
         self.theme_buttons=self.choice_buttons(theme_row,self.theme_choice,tuple((self.theme_labels[k],self.theme_labels[k]) for k in ('system','light','dark')))
         theme_list=list(self.theme_buttons.values())
+        system,light,dark=theme_list
         for button in theme_list:button.pack_forget()
         for i,button in enumerate(theme_list):
             button.grid(row=0,column=i,sticky='ew',padx=(0 if i==0 else 4,0))
             theme_row.columnconfigure(i,weight=1,uniform='theme')
         def fit_theme(event=None):
-            width=self.fit_width(event,theme_row,'Настройки',32)
+            width=self.fit_width(event,theme_row,'Настройки',26)
             if width<=20:return
-            need=sum(button.winfo_reqwidth() for button in theme_list)+8
+            # One uniform row needs three equal cells; when even the
+            # two-column caption row is too wide, keep the single column.
+            need=3*max(button.winfo_reqwidth()+(0 if index==0 else 4)
+                       for index,button in enumerate(theme_list))
+            compact=(max(row_caption.winfo_reqwidth(),light.winfo_reqwidth())+4
+                     +max(system.winfo_reqwidth(),dark.winfo_reqwidth())<=width)
+            if compact:
+                self.theme_caption.pack_forget()
+                for column in range(3):theme_row.columnconfigure(column,weight=0,uniform='')
+                theme_row.columnconfigure(0,weight=1,uniform='theme-compact')
+                theme_row.columnconfigure(1,weight=1,uniform='theme-compact')
+                row_caption.grid(row=0,column=0,sticky='w',padx=0,pady=(15,0))
+                system.grid_configure(row=0,column=1,columnspan=1,sticky='ew',
+                                      padx=(4,0),pady=(15,0))
+                light.grid_configure(row=1,column=0,columnspan=1,sticky='ew',
+                                     padx=0,pady=(4,0))
+                dark.grid_configure(row=1,column=1,columnspan=1,sticky='ew',
+                                    padx=(4,0),pady=(4,0))
+                return
+            row_caption.grid_remove()
+            if not self.theme_caption.winfo_manager():
+                self.theme_caption.pack(anchor='w',pady=(15,4))
             stacked=width<need
             for i,button in enumerate(theme_list):
                 if stacked:
@@ -2218,9 +2460,10 @@ class Window:
         plus.configure(width=2);plus.pack(side='left',padx=5)
         self.font_spin=ttk.Spinbox(font_row,from_=8,to=self.max_font,textvariable=self.font_size,width=4)
         self.font_spin.pack(side='left',before=plus)
-        preview_title=ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel')
-        self._adaptive_wrap(preview_title,f,source=self.host_canvas)
-        preview_title.pack(anchor='w',pady=(18,4))
+        self.preview_title=ttk.Label(f,text='Предварительный просмотр',style='Muted.TLabel')
+        self._adaptive_wrap(self.preview_title,f,source=self.host_canvas)
+        self.preview_title.pack(anchor='w',pady=(18,4))
+        self._settings_preview_hidden=False
         from tkinter import font as tkfont
         family=nametofont('TkDefaultFont',root=self.root).actual('family'); size=self.font_size.get()
         self._preview_font_owner=tkfont.Font(root=self.root,family=family,size=size)
@@ -2238,6 +2481,25 @@ class Window:
             if str(apply_button.cget('text'))!=text:
                 apply_button.configure(text=text)
         self._on_viewport(fit_apply);fit_apply()
+        def fit_settings_height(event=None):
+            canvas=self.page_canvases['Настройки']
+            height=canvas.winfo_height()
+            if height<=20:return
+            title_h=self.preview_title.winfo_reqheight()
+            preview_h=self.font_preview.winfo_reqheight()
+            cost=18+4+title_h+8+preview_h
+            visible=bool(self.preview_title.winfo_manager())
+            if visible and f.winfo_reqheight()>height:
+                self.preview_title.pack_forget();self.font_preview.pack_forget()
+                self._settings_preview_hidden=True
+            elif not visible and f.winfo_reqheight()+cost<=height:
+                self.preview_title.pack(anchor='w',pady=(18,4))
+                self.font_preview.pack(anchor='w',pady=(0,8))
+                self._settings_preview_hidden=False
+        canvas=self.page_canvases['Настройки']
+        canvas.bind('<Configure>',fit_settings_height,add='+')
+        self._on_viewport(fit_settings_height)
+        fit_settings_height()
     def update_font_preview(self,*_):
         try:n=int(self.font_size.get())
         except (ValueError,tk.TclError):return
@@ -3548,6 +3810,17 @@ class Window:
             try:self.root.after_cancel(job)
             except tk.TclError:pass
         self._scrollbar_jobs.clear();self._scrollbar_visibility.clear()
+        job=getattr(self,'_panel_job',None)
+        if job is not None:
+            try:self.root.after_cancel(job)
+            except tk.TclError:pass
+            self._panel_job=None
+        self._panel_dirty.clear()
+        try:
+            if getattr(self.root,'_cs_panel_owner',None) is self:
+                del self.root._cs_panel_owner
+        except (AttributeError,tk.TclError):
+            pass
         if getattr(self,'_status_trace',None) is not None:
             self.status.trace_remove('write',self._status_trace);self._status_trace=None
         for var,token in self._ui_traces:

@@ -76,7 +76,7 @@ jobs:
           - os: windows-2022
             runtime: windows-x64
             label: Windows-x64
-            tcltk: "false"
+            tcltk: "true"
           - os: ubuntu-22.04
             runtime: linux-x64
             label: Linux-x64
@@ -251,7 +251,7 @@ jobs:
             runtime: windows-x64
             label: Windows-x64
             artifact: responsiveness-windows
-            tcltk: "false"
+            tcltk: "true"
           - os: ubuntu-22.04
             runtime: linux-x64
             label: Linux-x64

@@ -1,5 +1,6 @@
 """Adaptive geometry: work areas shrink while pinned controls stay visible."""
 import _tkinter
+import platform
 import sys
 import threading
 import time
@@ -28,6 +29,26 @@ def inside(widget, container):
             <= container.winfo_rooty() + container.winfo_height())
 
 
+def widest_descendants(widget, limit=8):
+    rows = []
+    stack = [widget]
+    while stack:
+        parent = stack.pop()
+        for child in parent.winfo_children():
+            stack.append(child)
+            try:
+                request = child.winfo_reqwidth()
+            except tk.TclError:
+                continue
+            text = ''
+            try:
+                text = str(child.cget('text'))[:24]
+            except tk.TclError:
+                pass
+            rows.append((request, str(child), child.winfo_class(), text))
+    return sorted(rows, reverse=True)[:limit]
+
+
 class AdaptiveLayoutTests(unittest.TestCase):
     def setUp(self):
         self.core = FakeCore()
@@ -42,13 +63,27 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.addCleanup(self.root.destroy)
         self.addCleanup(lambda: self.assertEqual(self.errors, []))
 
-    def settle(self):
+    def _font_change_limit(self):
+        # Intel/Aqua needs a larger watchdog for the global font relayout;
+        # every stability and pending-work check stays in force.
+        if not (sys.platform=='darwin' and platform.machine()=='x86_64'):
+            return 5.0
+        try:
+            if str(self.root.tk.call('tk','windowingsystem'))!='aqua':
+                return 5.0
+        except tk.TclError:
+            return 5.0
+        return 9.0
+
+    def settle(self,font_change=False):
         # Let Tk apply geometry and run the one-shot layout controller
         # (apply plus at most one correction), then require a quiet, stable
         # view; a timeout reports the outstanding job and last geometry.
-        deadline=time.monotonic()+5.0
+        limit=self._font_change_limit() if font_change else 5.0
+        deadline=time.monotonic()+limit
         last=None
         stable=0
+        history=[]
         while time.monotonic()<deadline:
             self.root.update_idletasks()
             self.root.update()
@@ -67,14 +102,37 @@ class AdaptiveLayoutTests(unittest.TestCase):
                    and not self.app._page_scroll_running
                    and not self.app._height_jobs
                    and not self.app._scrollbar_jobs
-                   and not self.app._scrollbar_visibility)
+                   and not self.app._scrollbar_visibility
+                   and self.app._panel_job is None
+                   and not self.app._panel_dirty)
+            history.append((quiet,signature))
+            del history[:-6]
             stable=stable+1 if quiet and signature==last else 0
             last=signature
-            if stable>=2:return
+            if stable>=2:
+                if time.monotonic()<=deadline:return
+                break
             time.sleep(0.005)
-        self.fail(f'layout did not settle: job={self.app._page_scroll_job} '
-                  f'correction={self.app._page_scroll_correction} '
-                  f'running={self.app._page_scroll_running} last={last}')
+        app=self.app;page=app.current_page
+        height_pages=[name for name,canvas in app.page_canvases.items()
+                      if canvas in app._height_jobs]
+        pending=(f'page_job={app._page_scroll_job} '
+                 f'page_correction={app._page_scroll_correction} '
+                 f'all_jobs={app._all_pages_job}/'
+                 f'{app._all_pages_correction} '
+                 f'running={app._page_scroll_running} '
+                 f'height_jobs={height_pages} '
+                 f'height_retries={len(app._height_retries)} '
+                 f'scrollbar_jobs={len(app._scrollbar_jobs)} '
+                 f'scrollbar_visibility={len(app._scrollbar_visibility)} '
+                 f'panel_job={app._panel_job} '
+                 f'panel_dirty={len(app._panel_dirty)} '
+                 f'dirty={sorted(app._layout_dirty)} '
+                 f'epoch={app._layout_epoch.get(page)} '
+                 f'applied={app._layout_applied.get(page)} '
+                 f'fit={app._fit_signature.get(page)}')
+        self.fail(f'layout did not settle: {pending} '
+                  f'history={history} last={last}')
 
     def _descendants(self, widget):
         for child in widget.winfo_children():
@@ -86,7 +144,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         # the default 11 pt used for a fresh installation.
         self.app.font_size.set(size)
         self.app.configure_style()
-        self.settle()
+        self.settle(font_change=True)
 
     def action_widget(self, page):
         app = self.app
@@ -108,7 +166,21 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.settle()
             frame = self.app.page_footer_frames[page]
             self.assertTrue(frame.winfo_ismapped(), page)
-            self.assertLessEqual(frame.winfo_height(), 90, page)
+            children=[(c.winfo_class(),c.winfo_reqheight(),c.winfo_height())
+                      for c in frame.winfo_children()]
+            self.assertLessEqual(frame.winfo_height(), 90,
+                                 (page,self.app.host_canvas.winfo_width(),
+                                  frame.winfo_reqheight(),children,
+                                  (self.root.winfo_width(),self.root.winfo_height(),
+                                   self.root.winfo_screenwidth(),self.root.winfo_screenheight(),
+                                   self.root.tk.call('tk','scaling')),
+                                  [(c.winfo_class(),c.winfo_reqheight(),c.winfo_height(),
+                                    c.winfo_reqwidth(),c.winfo_width(),
+                                    c.grid_info().get('row'),c.grid_info().get('column'),
+                                    c.grid_info().get('pady'))
+                                   for panel in frame.winfo_children()
+                                   if panel.winfo_class() == 'TFrame'
+                                   for c in panel.winfo_children()]))
             self.assertTrue(inside(self.action_widget(page), self.root), page)
             self.assertGreater(self.app.host_canvas.winfo_height(), 300, page)
 
@@ -486,8 +558,15 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.settle()
         # The journal fills the page below its tools; the tools height is
         # font-dependent, so allow the wider platform fonts their space.
+        tools=self.app.log_folder_button.master
+        state=(self.app.log_text.winfo_height(),
+               self.app.host_canvas.winfo_height()-160,
+               tools.winfo_height(),tools.winfo_reqheight(),
+               [(str(b.cget('text')),b.winfo_reqwidth(),b.winfo_reqheight(),
+                 b.grid_info().get('row'),b.grid_info().get('columnspan'))
+                for b in tools.grid_slaves()])
         self.assertGreaterEqual(self.app.log_text.winfo_height(),
-                                self.app.host_canvas.winfo_height() - 160)
+                                self.app.host_canvas.winfo_height() - 160,state)
 
     def sidebar_texts(self):
         def walk(widget):
@@ -711,12 +790,13 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.app.show_page(page)
             self.settle()
             canvas=self.app.host_canvas
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
-                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
-                              canvas.cget('scrollregion'),canvas.xview()))
+            if self.app.host_hscroll.winfo_ismapped():
+                self.fail((page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                           canvas.cget('scrollregion'),canvas.xview(),
+                           widest_descendants(self.app.page_host)))
         self.app.font_size.set(18)
         self.app.configure_style()
-        self.settle()
+        self.settle(font_change=True)
         width,height=self.root.minsize()
         self.root.geometry(f'{width}x{height}')
         self.settle()
@@ -726,7 +806,17 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for widget in self._descendants(self.app.pages['Настройки']):
             if widget.winfo_ismapped():
                 self.assertTrue(inside(widget, self.app.host_canvas),
-                                (str(widget), widget.winfo_class()))
+                                (str(widget), widget.winfo_class(),
+                                 widget.winfo_rootx(), widget.winfo_rooty(),
+                                 widget.winfo_width(), widget.winfo_height(),
+                                 self.app.host_canvas.winfo_rootx(),
+                                 self.app.host_canvas.winfo_rooty(),
+                                 self.app.host_canvas.winfo_width(),
+                                 self.app.host_canvas.winfo_height(),
+                                 widest_descendants(self.app.page_host),
+                                 [(b.winfo_reqwidth(),b.grid_info().get('row'),
+                                   b.grid_info().get('columnspan'))
+                                  for b in getattr(self.app,'theme_buttons',{}).values()]))
             self.assertLessEqual(self.app.page_host.winfo_reqwidth(),
                                  self.app.host_canvas.winfo_width() + 1, page)
 
@@ -744,9 +834,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertEqual(self.app.current_page, page)
             self.assertIs(self.app._active_shell, self.app.shells[page], page)
             canvas=self.app.host_canvas
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
-                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
-                              canvas.cget('scrollregion'),canvas.xview()))
+            if self.app.host_hscroll.winfo_ismapped():
+                self.fail((page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                           canvas.cget('scrollregion'),canvas.xview(),
+                           widest_descendants(self.app.page_host)))
 
     def test_download_status_wraps_instead_of_clipping(self):
         self.use_font(16)
@@ -799,13 +890,30 @@ class AdaptiveLayoutTests(unittest.TestCase):
         app.font_size.set(18)
         app.configure_style()
         def settle():
-            for _ in range(400):
-                if not root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
-                    break
-            for _ in range(25):
-                if not root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT):
-                    break
-            time.sleep(0.02)
+            # Wait until the deferred layout pipeline is empty, keeping the
+            # same five-second limit as the class-level helper.
+            limit=(9.0 if (sys.platform=='darwin'
+                            and platform.machine()=='x86_64'
+                            and str(root.tk.call('tk','windowingsystem'))=='aqua')
+                   else 5.0)
+            deadline=time.monotonic()+limit
+            while time.monotonic()<deadline:
+                for _ in range(400):
+                    if not root.tk.dooneevent(_tkinter.IDLE_EVENTS | _tkinter.DONT_WAIT):
+                        break
+                for _ in range(25):
+                    if not root.tk.dooneevent(_tkinter.ALL_EVENTS | _tkinter.DONT_WAIT):
+                        break
+                pending=(app._page_scroll_job is not None
+                         or app._page_scroll_correction is not None
+                         or app._page_scroll_running
+                         or bool(app._height_jobs)
+                         or bool(app._scrollbar_jobs)
+                         or app._panel_job is not None
+                         or bool(app._panel_dirty))
+                if not pending:return
+                time.sleep(0.005)
+            self.fail('APN layout did not settle')
         width, height = root.minsize()
         root.geometry(f'{width}x{height}')
         root.update();settle()
@@ -820,7 +928,11 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertTrue(button.winfo_ismapped(), str(button))
             self.assertGreaterEqual(button.winfo_rootx(), left, str(button))
             self.assertLessEqual(button.winfo_rootx()+button.winfo_width(), right+1,
-                                 str(button))
+                                 (str(button),
+                                  app._fit_signature.get('APN и MMS'),
+                                  app._layout_applied.get('APN и MMS'),
+                                  app.host_canvas.itemcget(app.page_host_window,'width'),
+                                  app.page_host.winfo_reqwidth()))
         self.assertFalse(app.host_hscroll.winfo_ismapped())
 
     def test_cache_table_hides_its_scrollbar_when_columns_fit(self):
@@ -904,7 +1016,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             before[page] = page.index('@0,0')
         self.app.font_size.set(18)
         self.app.configure_style()
-        self.settle()
+        self.settle(font_change=True)
         for page in widgets:
             # Re-wrapping may move the display line boundary by a character,
             # so verify the saved character is actually rendered on screen:
@@ -915,7 +1027,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertIsNotNone(page.bbox(anchor), (str(page), first, anchor))
         self.app.font_size.set(11)
         self.app.configure_style()
-        self.settle()
+        self.settle(font_change=True)
 
     def test_confirmation_dialogs_keep_cancel_reachable_at_large_font(self):
         self.use_font(18)
@@ -979,12 +1091,13 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.app.show_page(page)
             self.settle()
             canvas=self.app.host_canvas
-            self.assertFalse(self.app.host_hscroll.winfo_ismapped(),
-                             (page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
-                              canvas.cget('scrollregion'),canvas.xview()))
+            if self.app.host_hscroll.winfo_ismapped():
+                self.fail((page,canvas.winfo_width(),self.app.page_host.winfo_reqwidth(),
+                           canvas.cget('scrollregion'),canvas.xview(),
+                           widest_descendants(self.app.page_host)))
         self.app.font_size.set(18)
         self.app.configure_style()
-        self.settle()
+        self.settle(font_change=True)
         width,height=self.root.minsize()
         self.root.geometry(f'{width}x{height}')
         self.settle()
@@ -994,7 +1107,14 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for widget in self._descendants(self.app.pages['Настройки']):
             if widget.winfo_ismapped():
                 self.assertTrue(inside(widget, self.app.host_canvas),
-                                (str(widget), widget.winfo_class()))
+                                (str(widget), widget.winfo_class(),
+                                 widget.winfo_rootx(), widget.winfo_rooty(),
+                                 widget.winfo_width(), widget.winfo_height(),
+                                 self.app.host_canvas.winfo_rootx(),
+                                 self.app.host_canvas.winfo_rooty(),
+                                 self.app.host_canvas.winfo_width(),
+                                 self.app.host_canvas.winfo_height(),
+                                 widest_descendants(self.app.page_host)))
 
 
 if __name__ == '__main__':

@@ -52,7 +52,8 @@ class RuntimePinTests(unittest.TestCase):
         self.assertEqual(self.data["pyinstaller"], "6.22.3")
         self.assertIn("PyInstaller>=6.16,<7", requirements)
         self.assertEqual(verify_versions.EXPECTED_PYTHON, (3, 14, 10))
-        self.assertEqual(verify_versions.EXPECTED_TK_NON_MACOS, "9.0.4")
+        self.assertEqual(verify_versions.EXPECTED_TK_NON_MACOS,
+                         {"win32": "9.0.5", "linux": "9.0.4"})
 
     def test_skip_policy_covers_the_frozen_suites(self):
         policy = json.loads((ROOT / ".github" / "skip-policy.json").read_text(encoding="utf-8"))

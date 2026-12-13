@@ -1,12 +1,12 @@
 name: Pinned runtime
-description: Install the SHA-256 pinned Python 3.14.10 and, on macOS, Tcl/Tk 9.0.5
+description: Install the SHA-256 pinned Python 3.14.10 and Tcl/Tk 9.0.5 on macOS and Windows
 
 inputs:
   runtime-key:
     description: macos-arm64 | macos-x86_64 | linux-x64 | windows-x64
     required: true
   build-tcltk:
-    description: Build Tcl/Tk 9.0.5 from pinned sources (macOS only)
+    description: Build Tcl/Tk 9.0.5 from pinned sources (macOS and Windows)
     required: false
     default: "false"
 
@@ -15,7 +15,7 @@ outputs:
     description: Path to the pinned Python interpreter
     value: ${{ steps.verify-python.outputs.python }}
   tcltk-prefix:
-    description: Path to the Tcl/Tk 9.0.5 prefix (macOS)
+    description: Path to the Tcl/Tk 9.0.5 prefix (macOS; Windows installs into the Python runtime)
     value: ${{ steps.tcltk.outputs.prefix }}
 
 runs:
@@ -96,6 +96,45 @@ runs:
         test -x "$PY"
         "$PY" .github/scripts/verify_runtime.py
         echo "python=$PY" >> "$GITHUB_OUTPUT"
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (Windows)
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true'
+      shell: bash
+      env:
+        PY: ${{ steps.verify-python.outputs.python }}
+      run: |
+        set -euo pipefail
+        "$PY" -u tools/build_tcltk905_windows.py
+
+    - name: Install Tcl/Tk 9.0.5 into the pinned runtime (Windows)
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true'
+      shell: bash
+      env:
+        PY: ${{ steps.verify-python.outputs.python }}
+      run: |
+        set -euo pipefail
+        PYD=.runtime/python
+        R=.runtime/tcltk905-win
+        cp "$R/bin/tcl90.dll" "$R/bin/tcl9tk90.dll" \
+           "$R/bin/zlib1.dll" "$R/bin/libtommath.dll" "$PYD/DLLs/"
+        rm -rf "$PYD/tcl/tcl9.0" "$PYD/tcl/tk9.0" "$PYD/tcl/tcl9"
+        cp -r "$R/lib/tcl9.0" "$PYD/tcl/tcl9.0"
+        cp -r "$R/lib/tk9.0" "$PYD/tcl/tk9.0"
+        cp -r "$R/lib/tcl9" "$PYD/tcl/tcl9"
+        for d in dde1.4 registry1.3; do
+          rm -rf "$PYD/tcl/$d"
+          cp -r "$R/lib/$d" "$PYD/tcl/$d"
+        done
+        "$PY" - <<'PY'
+        import tkinter
+        root = tkinter.Tk()
+        actual = (str(root.tk.call('info', 'patchlevel')),
+                  str(root.tk.call('package', 'provide', 'Tk')),
+                  str(root.tk.call('tk', 'windowingsystem')))
+        root.destroy()
+        print('installed Tcl/Tk', actual)
+        assert actual == ('9.0.5', '9.0.5', 'win32'), actual
+        PY
 
     - name: Restore the pinned Tcl/Tk 9.0.4 sources (Linux)
       id: cache-tcltk-linux-src

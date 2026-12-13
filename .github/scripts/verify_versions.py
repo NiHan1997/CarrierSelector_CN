@@ -4,7 +4,8 @@
 The Python distribution is python-build-standalone 3.14.10+20261124, verified
 by SHA-256 before extraction and re-identified here. macOS additionally runs
 this script through tools/run_macos_tk905.sh, so Tk must be 9.0.5 Aqua; the
-Windows and Linux builds use the Tk 9.0.4 bundled in the same pinned archive.
+Windows build installs the Tcl/Tk 9.0.5 build made from the same pinned
+sources, and Linux uses the Tk 9.0.4 bundled in the pinned archive.
 
 Environment:
   CS_RUNTIME_KEY          macos-arm64 | macos-x86_64 | linux-x64 | windows-x64
@@ -23,7 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 RUNTIME = ROOT / ".github" / "runtime.json"
 EXPECTED_PYTHON = (3, 14, 10)
-EXPECTED_TK_NON_MACOS = "9.0.4"
+EXPECTED_TK_NON_MACOS = {"win32": "9.0.5", "linux": "9.0.4"}
 
 
 def fail(message: str) -> None:
@@ -73,9 +74,10 @@ def check_tk(key: str) -> None:
         if actual != ("9.0.5", "9.0.5", "aqua"):
             fail(f"macOS needs Tcl/Tk 9.0.5 Aqua, found {actual}")
         return
+    expected = EXPECTED_TK_NON_MACOS[sys.platform]
     patchlevel = str(tkinter.Tcl().eval("info patchlevel"))
-    if patchlevel != EXPECTED_TK_NON_MACOS:
-        fail(f"{sys.platform} Tk must be {EXPECTED_TK_NON_MACOS} (pinned PBS build), found {patchlevel}")
+    if patchlevel != expected:
+        fail(f"{sys.platform} Tk must be {expected}, found {patchlevel}")
     if float(tkinter.TkVersion) != 9.0:
         fail(f"unexpected TkVersion {tkinter.TkVersion}")
     expected_system = "win32" if sys.platform == "win32" else "x11"
@@ -91,8 +93,8 @@ def check_tk(key: str) -> None:
         root.destroy()
     if system != expected_system:
         fail(f"windowingsystem is {system}, expected {expected_system}")
-    if tk_level != EXPECTED_TK_NON_MACOS or tcl_level != EXPECTED_TK_NON_MACOS:
-        fail(f"expected Tcl/Tk {EXPECTED_TK_NON_MACOS}, found Tcl {tcl_level}, Tk {tk_level}")
+    if tk_level != expected or tcl_level != expected:
+        fail(f"expected Tcl/Tk {expected}, found Tcl {tcl_level}, Tk {tk_level}")
 
 
 def check_packages() -> None:
@@ -117,7 +119,7 @@ def main() -> int:
         "runtime": key,
         "python": platform.python_version(),
         "python_archive_sha256": data["python"]["platforms"][key]["sha256"],
-        "tk": "9.0.5" if key.startswith("macos-") else EXPECTED_TK_NON_MACOS,
+        "tk": "9.0.5" if key.startswith("macos-") else EXPECTED_TK_NON_MACOS[sys.platform],
         "packages": pinned_requirements(),
     }, indent=2))
     print("verify_versions: OK")
