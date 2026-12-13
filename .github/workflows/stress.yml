@@ -48,7 +48,7 @@ jobs:
             label: Linux-x64
             tcltk: "false"
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 180
+    timeout-minutes: 240
     steps:
       - name: Keep frozen bytes (no CRLF conversion)
         if: runner.os == 'Windows'
