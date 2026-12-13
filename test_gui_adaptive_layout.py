@@ -955,25 +955,42 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.app.stop_timers()
         self.assertIsNone(getattr(self.app, '_status_fit_job', None))
 
-    def test_search_row_layout_resets_column_spans(self):
-        # The first fit runs before the page has a width and chooses stack3;
-        # Tk keeps an omitted columnspan, so the row layout must reset it.
+    def test_search_layout_never_overlaps_grid_cells(self):
+        # The first fit runs before the page has a width and can choose
+        # stack3; Tk keeps an omitted grid option, so a later mode must not
+        # leave a columnspan that overlaps the neighbouring control. The
+        # final mode depends on the host width, so assert the invariant, not
+        # one particular row/column pair.
         self.settle()
-        entries = [widget for widget in self._descendants(self.app.pages['Пакеты'])
+        widgets = list(self._descendants(self.app.pages['Пакеты']))
+        entries = [widget for widget in widgets
                    if isinstance(widget, ttk.Entry)
                    and str(widget.cget('textvariable')) == str(self.app.query)]
         self.assertEqual(len(entries), 1)
         entry = entries[0]
-        buttons = [widget for widget in entry.master.winfo_children()
+        siblings = entry.master.winfo_children()
+        buttons = [widget for widget in siblings
                    if isinstance(widget, ttk.Button)
                    and str(widget.cget('text')) == 'Очистить']
+        labels = [widget for widget in siblings
+                  if isinstance(widget, ttk.Label)
+                  and 'Поиск пакетов' in str(widget.cget('text'))]
         self.assertEqual(len(buttons), 1)
-        info = entry.grid_info()
-        self.assertEqual((int(info['row']), int(info['column']),
-                          int(info['columnspan'])), (0, 1, 1))
-        info = buttons[0].grid_info()
-        self.assertEqual((int(info['row']), int(info['column']),
-                          int(info['columnspan'])), (0, 2, 1))
+        self.assertEqual(len(labels), 1)
+        cells = {}
+        for name, widget in (('label', labels[0]), ('entry', entry),
+                             ('clear', buttons[0])):
+            info = widget.grid_info()
+            row = int(info['row'])
+            column = int(info['column'])
+            span = int(info.get('columnspan', 1))
+            occupied = {(row, column + offset) for offset in range(span)}
+            for other, other_cells in cells.items():
+                self.assertFalse(
+                    occupied & other_cells,
+                    f'{name} {sorted(occupied)} overlaps {other} '
+                    f'{sorted(other_cells)}')
+            cells[name] = occupied
 
     def test_cache_table_hides_its_scrollbar_when_columns_fit(self):
         self.use_font(11)
