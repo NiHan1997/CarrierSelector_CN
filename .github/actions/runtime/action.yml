@@ -103,7 +103,7 @@ runs:
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: .runtime/tcltk905-win
-        key: tcltk905-win-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905_windows.py') }}
+        key: tcltk905-windows2022-${{ runner.arch }}-${{ inputs.runtime-key }}-noembed-v1-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905_windows.py') }}
 
     - name: Build Tcl/Tk 9.0.5 from verified sources (Windows)
       if: runner.os == 'Windows' && inputs.build-tcltk == 'true' && steps.cache-tcltk-win-build.outputs.cache-hit != 'true'
@@ -255,7 +255,7 @@ runs:
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
       with:
         path: .runtime/tcltk
-        key: tcltk905-macos-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905.sh') }}
+        key: tcltk905-macos15-${{ runner.arch }}-${{ inputs.runtime-key }}-minos11-zipfs0-v1-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905.sh', 'tools/patch_tk_no_console.py', 'tools/patch_tcl_init.py') }}
 
     - name: Build Tcl/Tk 9.0.5 from verified sources (macOS)
       if: runner.os == 'macOS' && inputs.build-tcltk == 'true' && steps.cache-tcltk-macos-build.outputs.cache-hit != 'true'
