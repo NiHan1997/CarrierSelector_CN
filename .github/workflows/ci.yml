@@ -291,18 +291,22 @@ jobs:
           PY: ${{ steps.runtime.outputs.python }}
           TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
           BUDGET_POLICY: ${{ matrix.budget_policy || 'required' }}
+          LABEL: ${{ matrix.label }}
         run: |
           set -euo pipefail
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a "$PY" .github/scripts/measure_responsiveness.py \
-              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" \
+              --platform-label "$LABEL" --out-dir responsiveness
           elif [ "$RUNNER_OS" = "macOS" ]; then
             CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
               bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
-              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" \
+              --platform-label "$LABEL" --out-dir responsiveness
           else
             "$PY" .github/scripts/measure_responsiveness.py \
-              --mode ci --budget-policy "$BUDGET_POLICY" --out-dir responsiveness
+              --mode ci --budget-policy "$BUDGET_POLICY" \
+              --platform-label "$LABEL" --out-dir responsiveness
           fi
       - name: Upload the responsiveness report
         if: always()

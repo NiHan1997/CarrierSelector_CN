@@ -74,6 +74,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--mode", choices=("reference", "ci"), default=None)
     parser.add_argument("--budget-policy", choices=("required", "informational"),
                         default="required")
+    parser.add_argument("--platform", default="")
     parser.add_argument("--measurement-sha", default="")
     parser.add_argument("--evaluation-sha", default="")
     parser.add_argument("--out", required=True)
@@ -96,16 +97,19 @@ def main(argv: list[str]) -> int:
     if validation:
         document = {
             "mode": mode,
+            "platform": args.platform or None,
             "budget_policy": args.budget_policy,
             "measurement_sha": args.measurement_sha,
             "evaluation_sha": args.evaluation_sha,
             "report_sha256": sha256(report_path),
+            "config_sha256": sha256(Path(args.config)),
             "validation_errors": validation,
             "performance_passed": False,
             "exit_code": 1,
         }
     else:
-        absolute, budgets = responsiveness.evaluate(report, config, mode)
+        absolute, budgets = responsiveness.evaluate(report, config, mode,
+                                                    args.platform or None)
         drift_config = config["drift"][mode]
         drift = drift_failures(report, baselines, float(drift_config["fraction"]),
                                float(drift_config["floor_ms"])) if baselines else []
@@ -113,10 +117,12 @@ def main(argv: list[str]) -> int:
         exit_code = responsiveness.policy_exit_code(failures, args.budget_policy)
         document = {
             "mode": mode,
+            "platform": args.platform or None,
             "budget_policy": args.budget_policy,
             "measurement_sha": args.measurement_sha,
             "evaluation_sha": args.evaluation_sha,
             "report_sha256": sha256(report_path),
+            "config_sha256": sha256(Path(args.config)),
             "baseline_sha256": [sha256(Path(path)) for path in args.baseline],
             "budgets": budgets,
             "absolute_failures": absolute,

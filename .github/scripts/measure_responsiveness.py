@@ -335,7 +335,16 @@ def validate_report(report) -> list[str]:
     return errors
 
 
-def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
+def stall_budget_for(config: dict, mode: str, platform: str | None) -> float:
+    if mode == "ci":
+        override = config["ci"].get("platform_overrides", {}).get(platform or "", {})
+        return float(override.get("heartbeat_stall_ms",
+                                  config["ci"]["heartbeat_stall_ms"]))
+    return float(config["reference"]["heartbeat_stall_ms"])
+
+
+def evaluate(report: dict, config: dict, mode: str,
+             platform: str | None = None) -> tuple[list[str], dict]:
     validation = validate_report(report)
     if validation:
         return [f"invalid report: {error}" for error in validation], {}
@@ -350,7 +359,7 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         post_budget = reference["post_invalidation_ms"] * factor
         heavy_budget = {name: value * heavy_factor
                         for name, value in reference["heavy_tabs_ms"].items()}
-        stall_budget = float(config["ci"]["heartbeat_stall_ms"])
+        stall_budget = stall_budget_for(config, mode, platform)
     else:
         ordinary_budget = reference["ordinary_tabs_ms"]
         feedback_budget = reference["feedback_ms"]
@@ -419,16 +428,19 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--mode", choices=("reference", "ci"), default="reference")
     parser.add_argument("--budget-policy", choices=("required", "informational"),
                         default="required")
+    parser.add_argument("--platform-label", default="")
     parser.add_argument("--out-dir", required=True)
     args = parser.parse_args(argv[1:])
     config = json.loads(CONFIG.read_text(encoding="utf-8"))
     samples = int(config["ci"]["samples"] if args.mode == "ci"
                   else config["reference"]["samples"])
     report = measure(samples)
-    failures, budgets = evaluate(report, config, args.mode)
+    failures, budgets = evaluate(report, config, args.mode,
+                                 args.platform_label or None)
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     payload = {"mode": args.mode, "budget_policy": args.budget_policy,
+               "platform": args.platform_label or None,
                "performance_passed": not failures, "budgets": budgets,
                "report": report, "failures": failures}
     (out / "responsiveness.json").write_text(

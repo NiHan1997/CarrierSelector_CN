@@ -17,6 +17,11 @@
     "factor": 3.0,
     "heavy_factor": 3.0,
     "heartbeat_stall_ms": 1500,
+    "platform_overrides": {
+      "macOS-Intel": {
+        "heartbeat_stall_ms": 3900
+      }
+    },
     "samples": 30
   },
   "drift": {

@@ -105,12 +105,22 @@ class ResponsivenessEvidenceTests(unittest.TestCase):
             json.dumps(payload), encoding="utf-8")
         return {label: folder}
 
-    def payload(self, policy: str = "required", failures=None,
-                performance: bool = True, stall: float = 10.0) -> dict:
-        return {"mode": "ci", "budget_policy": policy,
-                "performance_passed": performance,
-                "report": {"heartbeat_stall_max": stall},
-                "failures": failures or []}
+    def payload(self, policy: str = "required", stall: float = 10.0,
+                latency: float = 0.0) -> dict:
+        pages = release_gate.responsiveness.ORDINARY + release_gate.responsiveness.HEAVY
+        stats = {"median": latency, "p95": latency, "max": latency}
+        report = {
+            "tabs": {page: dict(stats) for page in pages},
+            "transitions": {f"{source}→{target}": dict(stats)
+                            for source in pages for target in pages if source != target},
+            "post_invalidation": {page: latency for page in pages},
+            "click": dict(stats),
+            "feedback_proxy": dict(stats),
+            "dialogs": dict(stats),
+            "update_controls": dict(stats),
+            "heartbeat_stall_max": stall,
+        }
+        return {"mode": "ci", "budget_policy": policy, "report": report}
 
     def test_required_platform_passes_with_a_measured_stall(self):
         status = release_gate.verify_responsiveness(
@@ -118,27 +128,22 @@ class ResponsivenessEvidenceTests(unittest.TestCase):
         self.assertEqual(status["Linux-x64"]["budget_policy"], "required")
 
     def test_required_platform_blocks_on_overruns_or_missing_heartbeat(self):
-        for payload in (self.payload(failures=["Пакеты: 500 ms > 300 ms"],
-                                     performance=False),
-                        self.payload(stall=-1.0)):
-            with self.subTest(payload=payload):
+        for payload in (self.payload(stall=1600.0), self.payload(stall=-1.0)):
+            with self.subTest(payload=payload["report"]["heartbeat_stall_max"]):
                 with self.assertRaises(SystemExit):
                     release_gate.verify_responsiveness(
                         self.evidence("Linux-x64", payload))
 
-    def test_intel_overruns_are_recorded_but_do_not_block(self):
+    def test_intel_allows_latency_overruns_but_not_heartbeat(self):
         status = release_gate.verify_responsiveness(
             self.evidence("macOS-Intel", self.payload(
-                policy="informational",
-                failures=["Пакеты: 795 ms > 300 ms"], performance=False)))
+                policy="informational", stall=1689.2, latency=800.0)))
         self.assertEqual(status["macOS-Intel"]["budget_policy"], "informational")
         self.assertFalse(status["macOS-Intel"]["performance_passed"])
-        self.assertEqual(status["macOS-Intel"]["failures"], 1)
-
-    def test_intel_must_declare_the_informational_policy(self):
         with self.assertRaises(SystemExit):
             release_gate.verify_responsiveness(
-                self.evidence("macOS-Intel", self.payload(policy="required")))
+                self.evidence("macOS-Intel", self.payload(
+                    policy="informational", stall=3900.1)))
 
     def test_missing_heartbeat_is_fatal_even_for_intel(self):
         with self.assertRaises(SystemExit):

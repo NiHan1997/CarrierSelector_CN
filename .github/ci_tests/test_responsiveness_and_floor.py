@@ -127,6 +127,23 @@ class BudgetPolicyTests(unittest.TestCase):
         self.assertEqual(responsiveness.policy_exit_code(failures, "informational"), 1)
         self.assertEqual(responsiveness.policy_exit_code(failures, "required"), 1)
 
+    def test_intel_heartbeat_override_boundaries(self):
+        config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
+        for stall in (3085.9, 3900.0):
+            failures, budgets = responsiveness.evaluate(
+                report(stall), config, "ci", "macOS-Intel")
+            self.assertFalse(any(item.startswith("event loop stall")
+                                 for item in failures), stall)
+            self.assertEqual(budgets["heartbeat_stall_ms"], 3900)
+        failures, _ = responsiveness.evaluate(report(3900.1), config, "ci", "macOS-Intel")
+        self.assertTrue(any(item.startswith("event loop stall") for item in failures))
+        failures, budgets = responsiveness.evaluate(
+            report(1500.0), config, "ci", "Linux-x64")
+        self.assertFalse(any(item.startswith("event loop stall") for item in failures))
+        self.assertEqual(budgets["heartbeat_stall_ms"], 1500)
+        failures, _ = responsiveness.evaluate(report(1689.2), config, "ci", "Linux-x64")
+        self.assertTrue(any(item.startswith("event loop stall") for item in failures))
+
     def test_post_invalidation_has_its_own_budget(self):
         config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
         failures, budgets = responsiveness.evaluate(report(10.0, post=250.0), config, "reference")
