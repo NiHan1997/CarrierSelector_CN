@@ -50,6 +50,7 @@ jobs:
         run: |
           python .github/scripts/release_gate.py \
             --repo "${GITHUB_REPOSITORY}" --sha "${GITHUB_SHA}" \
+            --plan .github/release-plans/7.0.0.json \
             --out artifacts --evidence gate-evidence
       - name: Assemble exactly four user assets and verify their checksums
         run: |

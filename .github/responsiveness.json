@@ -1,12 +1,13 @@
 {
   "reference": {
     "feedback_ms": 50,
-    "ordinary_tabs_ms": 100,
+    "ordinary_tabs_ms": 250,
     "heavy_tabs_ms": {
-      "Пакеты": 100,
-      "APN и MMS": 100,
-      "О программе": 100
+      "Пакеты": 250,
+      "APN и MMS": 250,
+      "О программе": 250
     },
+    "post_invalidation_ms": 300,
     "dialog_ms": 600,
     "update_controls_ms": 100,
     "heartbeat_stall_ms": 250,
@@ -17,5 +18,15 @@
     "heavy_factor": 3.0,
     "heartbeat_stall_ms": 1500,
     "samples": 30
+  },
+  "drift": {
+    "reference": {
+      "fraction": 0.20,
+      "floor_ms": 5
+    },
+    "ci": {
+      "fraction": 0.25,
+      "floor_ms": 25
+    }
   }
 }

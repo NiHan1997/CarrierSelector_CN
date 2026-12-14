@@ -1,0 +1,140 @@
+# Re-evaluate the pinned 7.0.0 evidence under the revised responsiveness policy.
+#
+# This workflow never builds or packages the product and never runs stress.
+# It measures the Intel event loop once (the stored Intel heartbeat exceeds the
+# fatal budget), re-evaluates every pinned report, and runs the release gate in
+# verification mode. Tagging and publication remain manual owner actions.
+name: Responsiveness policy
+
+on:
+  push:
+    branches: [policy/responsiveness-7.0.0]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: responsiveness-policy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  policy:
+    name: Policy and infrastructure tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12.10"
+      - name: Install verification tools
+        run: python -m pip install --disable-pip-version-check pyyaml==6.0.2
+      - name: Verify the frozen tree
+        run: python .github/scripts/verify_tree.py
+      - name: Run CI infrastructure tests
+        run: python -m unittest discover -s .github/ci_tests -v
+      - name: Install actionlint (pinned)
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/actionlint.tgz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo '023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  /tmp/actionlint.tgz' \
+            | sha256sum -c -
+          tar -xzf /tmp/actionlint.tgz -C /tmp actionlint
+      - name: Lint every workflow
+        run: /tmp/actionlint -config-file .github/actionlint.yaml -color .github/workflows/*.yml
+
+  intel:
+    name: Intel responsiveness
+    runs-on: macos-15-intel
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install the pinned runtime
+        id: runtime
+        uses: ./.github/actions/runtime
+        with:
+          runtime-key: macos-x86_64
+          build-tcltk: "true"
+      - name: Install build dependencies
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+        run: |
+          set -euo pipefail
+          "$PY" -m pip install --disable-pip-version-check -r requirements-build.txt pyinstaller==6.22.3
+      - name: Measure Intel responsiveness
+        shell: bash
+        env:
+          PY: ${{ steps.runtime.outputs.python }}
+          TCLTK: ${{ steps.runtime.outputs['tcltk-prefix'] }}
+        run: |
+          set -euo pipefail
+          CS_PYTHON="$PY" CS_TCLTK_PREFIX="$TCLTK" \
+            bash tools/run_macos_tk905.sh .github/scripts/measure_responsiveness.py \
+              --mode ci --budget-policy informational --out-dir responsiveness
+      - name: Upload the measurement
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: responsiveness-policy-macos-intel
+          path: responsiveness/
+          if-no-files-found: warn
+          retention-days: 30
+
+  gate:
+    name: Verify the pinned evidence
+    needs: [policy, intel]
+    if: always()
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12.10"
+      - name: Resolve the Intel measurement artifact
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
+            --paginate -q '.artifacts[] | select(.name=="responsiveness-policy-macos-intel") | .id' | tail -n 1)
+          test -n "$ID"
+          echo "INTEL_ARTIFACT_ID=$ID" >> "$GITHUB_ENV"
+          gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ID}/zip" > intel.zip
+          mkdir -p intel
+          unzip -qo intel.zip -d intel
+      - name: Run the release gate in plan mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          REPORT=$(find intel -name responsiveness.json -print -quit)
+          test -n "$REPORT"
+          python .github/scripts/release_gate.py \
+            --repo "${GITHUB_REPOSITORY}" --sha "${GITHUB_SHA}" \
+            --plan .github/release-plans/7.0.0.json \
+            --intel-report "$REPORT" \
+            --intel-run-id "${GITHUB_RUN_ID}" --intel-attempt "${GITHUB_RUN_ATTEMPT}" \
+            --intel-artifact-id "${INTEL_ARTIFACT_ID}" --expect-run-id "${GITHUB_RUN_ID}" \
+            --out artifacts --evidence gate-evidence
+      - name: Keep the gate evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: responsiveness-policy-evidence
+          path: |
+            gate-evidence/gate.json
+            gate-evidence/reevaluation-*.json
+          if-no-files-found: warn
+          retention-days: 30

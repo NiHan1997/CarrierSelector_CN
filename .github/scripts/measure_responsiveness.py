@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import sys
 import time
@@ -268,7 +269,66 @@ def measure(samples: int) -> dict:
         }
 
 
+def _numeric(value) -> bool:
+    return (isinstance(value, (int, float)) and not isinstance(value, bool)
+            and math.isfinite(value))
+
+
+def validate_report(report) -> list[str]:
+    """Reject missing, incomplete, negative or non-finite measurements."""
+    if not isinstance(report, dict):
+        return ["report is not an object"]
+    pages = len(ORDINARY) + len(HEAVY)
+    errors: list[str] = []
+    for key in ("tabs", "transitions", "post_invalidation", "click",
+                "feedback_proxy", "dialogs", "update_controls"):
+        if key not in report:
+            errors.append(f"missing {key}")
+    tabs = report.get("tabs")
+    if isinstance(tabs, dict):
+        if len(tabs) != pages:
+            errors.append(f"expected {pages} tabs, got {len(tabs)}")
+        for name, values in tabs.items():
+            if not isinstance(values, dict) or not all(
+                    _numeric(values.get(key)) for key in ("median", "p95", "max")):
+                errors.append(f"invalid tab statistics for {name}")
+    else:
+        errors.append("tabs are not an object")
+    transitions = report.get("transitions")
+    if isinstance(transitions, dict):
+        if len(transitions) != pages * (pages - 1):
+            errors.append(f"expected {pages * (pages - 1)} transitions, got {len(transitions)}")
+        for key, values in transitions.items():
+            if not isinstance(values, dict) or not all(
+                    _numeric(values.get(item)) for item in ("median", "p95", "max")):
+                errors.append(f"invalid transition statistics for {key}")
+    else:
+        errors.append("transitions are not an object")
+    post = report.get("post_invalidation")
+    if isinstance(post, dict):
+        if len(post) != pages:
+            errors.append(f"expected {pages} post_invalidation values, got {len(post)}")
+        for name, value in post.items():
+            if not _numeric(value):
+                errors.append(f"invalid post_invalidation value for {name}")
+    else:
+        errors.append("post_invalidation is not an object")
+    for key in ("click", "feedback_proxy", "dialogs", "update_controls"):
+        values = report.get(key)
+        if isinstance(values, dict):
+            if not all(_numeric(values.get(item)) for item in ("median", "p95", "max")):
+                errors.append(f"invalid {key} statistics")
+        else:
+            errors.append(f"{key} is not an object")
+    if not _numeric(report.get("heartbeat_stall_max")):
+        errors.append("heartbeat stall is missing or not finite")
+    return errors
+
+
 def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
+    validation = validate_report(report)
+    if validation:
+        return [f"invalid report: {error}" for error in validation], {}
     reference = config["reference"]
     if mode == "ci":
         factor = float(config["ci"]["factor"])
@@ -277,6 +337,7 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         feedback_budget = reference["feedback_ms"] * factor
         dialog_budget = reference["dialog_ms"] * factor
         update_budget = reference["update_controls_ms"] * factor
+        post_budget = reference["post_invalidation_ms"] * factor
         heavy_budget = {name: value * heavy_factor
                         for name, value in reference["heavy_tabs_ms"].items()}
         stall_budget = float(config["ci"]["heartbeat_stall_ms"])
@@ -285,6 +346,7 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         feedback_budget = reference["feedback_ms"]
         dialog_budget = reference["dialog_ms"]
         update_budget = reference["update_controls_ms"]
+        post_budget = reference["post_invalidation_ms"]
         heavy_budget = dict(reference["heavy_tabs_ms"])
         stall_budget = reference["heartbeat_stall_ms"]
 
@@ -301,9 +363,8 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
     # First visits include the first paint of a page's content and are
     # reported as startup preparation, not gated as navigation.
     for name, value in report["post_invalidation"].items():
-        budget = heavy_budget.get(name, ordinary_budget)
-        if value > budget:
-            failures.append(f"post_invalidation {name}: {value} ms > {budget} ms")
+        if value > post_budget:
+            failures.append(f"post_invalidation {name}: {value} ms > {post_budget} ms")
     # The full click includes the page switch; its target is the feedback
     # proxy below, so the total is reported but not gated against 100 ms.
     if report["feedback_proxy"]["p95"] > feedback_budget:
@@ -319,8 +380,9 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
         failures.append(f"event loop stall {stall} ms > {stall_budget} ms")
     budgets = {
         "ordinary_tabs_ms": ordinary_budget, "feedback_ms": feedback_budget,
-        "heavy_tabs_ms": heavy_budget, "dialog_ms": dialog_budget,
-        "update_controls_ms": update_budget, "heartbeat_stall_ms": stall_budget,
+        "heavy_tabs_ms": heavy_budget, "post_invalidation_ms": post_budget,
+        "dialog_ms": dialog_budget, "update_controls_ms": update_budget,
+        "heartbeat_stall_ms": stall_budget,
     }
     return failures, budgets
 
@@ -328,9 +390,14 @@ def evaluate(report: dict, config: dict, mode: str) -> tuple[list[str], dict]:
 UNMEASURED_STALL = "event loop stall was not measured"
 
 
+def fatal_failure(failure: str) -> bool:
+    """Measurement and heartbeat failures block every budget policy."""
+    return failure.startswith("invalid report:") or failure.startswith("event loop stall")
+
+
 def policy_exit_code(failures: list[str], policy: str) -> int:
-    """A broken measurement is always fatal; budget overruns follow policy."""
-    if UNMEASURED_STALL in failures:
+    """Measurement and heartbeat failures are fatal; latency follows policy."""
+    if any(fatal_failure(failure) for failure in failures):
         return 1
     if failures and policy == "required":
         return 1

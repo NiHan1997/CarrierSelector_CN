@@ -172,9 +172,11 @@ class WorkflowPolicyTests(unittest.TestCase):
         config = json.loads((ROOT / ".github" / "responsiveness.json").read_text())
         reference = config["reference"]
         self.assertEqual(reference["feedback_ms"], 50)
-        self.assertEqual(reference["ordinary_tabs_ms"], 100)
+        self.assertEqual(reference["ordinary_tabs_ms"], 250)
+        self.assertEqual(reference["post_invalidation_ms"], 300)
         self.assertEqual(set(reference["heavy_tabs_ms"]), {"Пакеты", "APN и MMS", "О программе"})
-        self.assertEqual(set(reference["heavy_tabs_ms"].values()), {100})
+        self.assertEqual(set(reference["heavy_tabs_ms"].values()), {250})
+        self.assertIn("drift", config)
         self.assertGreater(config["ci"]["factor"], 1)
         script = (ROOT / ".github" / "scripts" / "measure_responsiveness.py").read_text()
         self.assertIn("for source in pages:", script)

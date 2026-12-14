@@ -36,15 +36,23 @@ class FakeClock:
         return next(self.values)
 
 
-def report(stall: float) -> dict:
-    zeros = {"median": 0.0, "p95": 0.0, "max": 0.0}
+PAGES = responsiveness.ORDINARY + responsiveness.HEAVY
+
+
+def stats(value: float = 0.0) -> dict:
+    return {"median": value, "p95": value, "max": value}
+
+
+def report(stall: float, post: float = 0.0) -> dict:
     return {
-        "tabs": {"RESET": dict(zeros), "Пакеты": dict(zeros)},
-        "transitions": {},
-        "post_invalidation": {"RESET": 0.0, "Пакеты": 0.0},
-        "feedback_proxy": dict(zeros),
-        "dialogs": dict(zeros),
-        "update_controls": dict(zeros),
+        "tabs": {name: stats() for name in PAGES},
+        "transitions": {f"{source}→{target}": stats()
+                        for source in PAGES for target in PAGES if source != target},
+        "post_invalidation": {name: post for name in PAGES},
+        "click": stats(),
+        "feedback_proxy": stats(),
+        "dialogs": stats(),
+        "update_controls": stats(),
         "heartbeat_stall_max": stall,
     }
 
@@ -113,6 +121,31 @@ class BudgetPolicyTests(unittest.TestCase):
             responsiveness.policy_exit_code([responsiveness.UNMEASURED_STALL], "informational"), 1)
         self.assertEqual(
             responsiveness.policy_exit_code([responsiveness.UNMEASURED_STALL], "required"), 1)
+
+    def test_heartbeat_overrun_is_fatal_even_informational(self):
+        failures = ["event loop stall 1501.0 ms > 1500.0 ms"]
+        self.assertEqual(responsiveness.policy_exit_code(failures, "informational"), 1)
+        self.assertEqual(responsiveness.policy_exit_code(failures, "required"), 1)
+
+    def test_post_invalidation_has_its_own_budget(self):
+        config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
+        failures, budgets = responsiveness.evaluate(report(10.0, post=250.0), config, "reference")
+        self.assertEqual(failures, [])
+        self.assertEqual(budgets["post_invalidation_ms"], 300)
+        failures, _ = responsiveness.evaluate(report(10.0, post=301.0), config, "reference")
+        self.assertTrue(any(item.startswith("post_invalidation") for item in failures))
+        failures, budgets = responsiveness.evaluate(report(10.0, post=901.0), config, "ci")
+        self.assertTrue(any(item.startswith("post_invalidation") for item in failures))
+        self.assertEqual(budgets["post_invalidation_ms"], 900)
+
+    def test_incomplete_reports_are_fatal(self):
+        config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
+        broken = report(10.0)
+        del broken["click"]
+        failures, budgets = responsiveness.evaluate(broken, config, "ci")
+        self.assertEqual(budgets, {})
+        self.assertTrue(all(item.startswith("invalid report:") for item in failures))
+        self.assertEqual(responsiveness.policy_exit_code(failures, "informational"), 1)
 
 
 FAT_LISTING = """/bin/ls (architecture x86_64):

@@ -11,9 +11,13 @@ evidence.
 from __future__ import annotations
 
 import argparse
+import ast
+import base64
+import hashlib
 import io
 import json
 import os
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
@@ -213,14 +217,315 @@ def verify_stress(evidence: dict[str, Path]) -> None:
                 fail(f"stress for {label} reports {key}={report.get(key)}")
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_plan(path: Path) -> dict:
+    plan = json.loads(path.read_text(encoding="utf-8"))
+    for key in ("schema_version", "release", "repository_id", "product_sha",
+                "policy", "evaluator", "allowed_changed_paths", "product_runs",
+                "responsiveness", "baselines"):
+        if key not in plan:
+            fail(f"plan is missing {key}")
+    return plan
+
+
+def measurement_fingerprint(source: str) -> str:
+    """Hash the measurement functions and constants, not the evaluator."""
+    tree = ast.parse(source)
+    chunks: list[str] = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in {
+                "settle", "Heartbeat", "measure"}:
+            segment = ast.get_source_segment(source, node)
+            if segment:
+                chunks.append(segment)
+        elif isinstance(node, ast.Assign):
+            names = {target.id for target in node.targets
+                     if isinstance(target, ast.Name)}
+            if names & {"HEARTBEAT_INTERVAL_MS", "ORDINARY", "HEAVY"}:
+                segment = ast.get_source_segment(source, node)
+                if segment:
+                    chunks.append(segment)
+    if len(chunks) < 5:
+        fail("measurement protocol fingerprint could not be built")
+    return hashlib.sha256("\n".join(chunks).encode("utf-8")).hexdigest()
+
+
+def remote_text(client: "Client", repo: str, path: str, ref: str) -> str:
+    data = client.get(f"{API}/repos/{repo}/contents/{path}?ref={ref}")
+    return base64.b64decode(data["content"]).decode("utf-8")
+
+
+def download_artifact(client: "Client", repo: str, artifact_id: int,
+                      expected_name: str, work: Path, tag: str) -> tuple[str, Path]:
+    data = client.get(f"{API}/repos/{repo}/actions/artifacts/{artifact_id}")
+    if data.get("name") != expected_name:
+        fail(f"artifact {artifact_id} is {data.get('name')!r}, expected {expected_name!r}")
+    if data.get("expired"):
+        fail(f"artifact {artifact_id} {expected_name!r} is expired")
+    archive = work / f"{tag}-{artifact_id}.zip"
+    target = work / f"{tag}-{artifact_id}"
+    download(client, data["archive_download_url"], archive)
+    digest = sha256_file(archive)
+    extract(archive, target)
+    return digest, target
+
+
+def verify_run_entry(client: "Client", repo: str, entry: dict) -> tuple[dict, list[dict]]:
+    run = client.get(f"{API}/repos/{repo}/actions/runs/{entry['run_id']}")
+    if run.get("head_sha") != entry["head_sha"]:
+        fail(f"run {entry['run_id']} head SHA {run.get('head_sha')} != {entry['head_sha']}")
+    if run.get("event") not in ("push", "workflow_dispatch"):
+        fail(f"run {entry['run_id']} event {run.get('event')!r} is not push/dispatch")
+    if entry.get("workflow_path") and run.get("path") != entry["workflow_path"]:
+        fail(f"run {entry['run_id']} workflow {run.get('path')} != {entry['workflow_path']}")
+    if entry["attempt"] > run.get("run_attempt", 0):
+        fail(f"run {entry['run_id']} has no attempt {entry['attempt']}")
+    jobs = client.pages(
+        f"{API}/repos/{repo}/actions/runs/{entry['run_id']}/attempts/{entry['attempt']}/jobs")
+    by_id = {job["id"]: job for job in jobs}
+    permitted = {item["job_id"] for item in entry.get("permitted_failures", [])}
+    for expected in entry["required_jobs"]:
+        job = by_id.get(expected["id"])
+        if job is None:
+            fail(f"run {entry['run_id']} attempt {entry['attempt']} has no job {expected['id']}")
+        if job["name"] != expected["name"]:
+            fail(f"job {expected['id']} is {job['name']!r}, expected {expected['name']!r}")
+        if job["conclusion"] != expected["conclusion"]:
+            fail(f"job {job['name']} concluded {job['conclusion']}, "
+                 f"expected {expected['conclusion']}")
+    for job in jobs:
+        if job["conclusion"] != "success" and job["id"] not in permitted:
+            fail(f"run {entry['run_id']} job {job['name']} is {job['conclusion']} "
+                 "and is not a permitted policy failure")
+    if run.get("conclusion") == "success" and permitted:
+        fail(f"run {entry['run_id']} is successful but lists permitted failures")
+    return run, jobs
+
+
+def verify_acceptance(evidence: Path, label: str, artifact: Path, plan_entry: dict) -> dict:
+    rows = [path for path in evidence.rglob("acceptance.json") if path.is_file()]
+    if len(rows) != 1:
+        fail(f"evidence for {label} has no unique acceptance.json")
+    report = json.loads(rows[0].read_text(encoding="utf-8"))
+    failed = [row for row in report.get("checks", []) if row.get("status") != "PASS"]
+    if failed:
+        fail(f"acceptance for {label} has failed checks: {failed[:3]}")
+    if report.get("size") != artifact.stat().st_size:
+        fail(f"acceptance for {label} records size {report.get('size')}, "
+             f"artifact is {artifact.stat().st_size}")
+    if report.get("sha256") != plan_entry["sha256"]:
+        fail(f"acceptance for {label} records SHA-256 {report.get('sha256')}, "
+             f"plan has {plan_entry['sha256']}")
+    if sha256_file(artifact) != plan_entry["sha256"]:
+        fail(f"artifact for {label} does not match the planned SHA-256")
+    return report
+
+
+def reevaluate(report: Path, config: Path, baselines: list[Path], mode: str,
+               policy: str, measurement_sha: str, evaluation_sha: str,
+               out: Path) -> dict:
+    command = [sys.executable, str(Path(__file__).with_name("reevaluate_responsiveness.py")),
+               "--report", str(report), "--config", str(config),
+               "--mode", mode, "--budget-policy", policy,
+               "--measurement-sha", measurement_sha,
+               "--evaluation-sha", evaluation_sha, "--out", str(out)]
+    for baseline in baselines:
+        command += ["--baseline", str(baseline)]
+    result = subprocess.run(command, capture_output=True, text=True)
+    if result.returncode != 0:
+        fail(f"re-evaluation failed for {report.name}: {result.stdout[-500:]} {result.stderr[-500:]}")
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
+             out: Path, evidence: Path, intel_report: Path | None,
+             intel_run: dict | None) -> dict:
+    plan = load_plan(plan_path)
+    root = Path(__file__).resolve().parents[2]
+    if client.get(f"{API}/repos/{repo}").get("id") != plan["repository_id"]:
+        fail("repository id does not match the plan")
+    policy_path = root / plan["policy"]["path"]
+    evaluator_path = root / plan["evaluator"]["path"]
+    if sha256_file(policy_path) != plan["policy"]["sha256"]:
+        fail("responsiveness policy does not match the plan")
+    if sha256_file(evaluator_path) != plan["evaluator"]["sha256"]:
+        fail("re-evaluation script does not match the plan")
+
+    compare = client.get(f"{API}/repos/{repo}/compare/{plan['product_sha']}...{policy_sha}")
+    if compare.get("status") not in ("ahead", "identical"):
+        fail(f"policy commit is not ahead of the product commit: {compare.get('status')}")
+    changed = {item["filename"] for item in compare.get("files", [])}
+    extra = sorted(changed - set(plan["allowed_changed_paths"]))
+    if extra:
+        fail(f"policy commit changes files outside the allowlist: {extra}")
+    local_measure = (root / ".github/scripts/measure_responsiveness.py").read_text(encoding="utf-8")
+    remote_measure = remote_text(client, repo, ".github/scripts/measure_responsiveness.py",
+                                 plan["product_sha"])
+    if measurement_fingerprint(local_measure) != measurement_fingerprint(remote_measure):
+        fail("the measurement protocol changed between the product and policy commits")
+
+    work = evidence / "downloads"
+    work.mkdir(parents=True, exist_ok=True)
+    runs: list[dict] = []
+    for entry in plan["product_runs"]:
+        run, jobs = verify_run_entry(client, repo, entry)
+        runs.append({"run_id": run["id"], "attempt": entry["attempt"],
+                     "conclusion": run.get("conclusion"), "html_url": run["html_url"],
+                     "jobs": len(jobs)})
+
+    ci_entry = next(item for item in plan["product_runs"] if item["role"] == "ci")
+    stress_entry = next(item for item in plan["product_runs"] if item["role"] == "stress")
+    collected: dict[str, Path] = {}
+    for label, name in ARTIFACT_NAMES.items():
+        item = ci_entry["artifacts"][f"CarrierSelector-{label}"]
+        _, folder = download_artifact(client, repo, item["id"],
+                                      f"CarrierSelector-{label}", work, f"ci-{label}")
+        rows = [path for path in folder.rglob("*") if path.is_file() and path.name == name]
+        if len(rows) != 1:
+            fail(f"artifact CarrierSelector-{label} does not contain exactly {name}")
+        collected[label] = rows[0]
+        evidence_item = ci_entry["artifacts"].get(f"evidence-{label}")
+        if evidence_item:
+            _, evidence_folder = download_artifact(
+                client, repo, evidence_item["id"], f"evidence-{label}", work, f"accept-{label}")
+            verify_acceptance(evidence_folder, label, rows[0], item)
+    out.mkdir(parents=True, exist_ok=True)
+    for label, path in collected.items():
+        (out / path.name).write_bytes(path.read_bytes())
+
+    stress_evidence: dict[str, Path] = {}
+    for label in LABELS:
+        item = stress_entry["artifacts"][f"stress-{label}"]
+        _, folder = download_artifact(client, repo, item["id"], f"stress-{label}",
+                                      work, f"stress-{label}")
+        stress_evidence[label] = folder
+    verify_stress(stress_evidence)
+    source_item = ci_entry["artifacts"]["CarrierSelector-source"]
+    _, source_folder = download_artifact(client, repo, source_item["id"],
+                                         "CarrierSelector-source", work, "source")
+    sources = [path for path in source_folder.rglob(SOURCE_NAME) if path.is_file()]
+    if len(sources) != 1:
+        fail("source artifact does not contain exactly one source archive")
+
+    reports: dict[str, Path] = {}
+    for label, item in plan["responsiveness"].items():
+        if item.get("source") == "current_run":
+            if intel_report is None or not intel_report.is_file():
+                fail(f"responsiveness for {label} needs the current-run report")
+            reports[label] = intel_report
+        else:
+            _, folder = download_artifact(client, repo, item["artifact_id"],
+                                          f"responsiveness-{item['artifact_name']}",
+                                          work, f"resp-{label}")
+            rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
+            if len(rows) != 1:
+                fail(f"responsiveness artifact for {label} has no unique report")
+            reports[label] = rows[0]
+    statuses: dict[str, dict] = {}
+    for label, item in plan["responsiveness"].items():
+        baselines: list[Path] = []
+        for artifact_id in plan["baselines"]["ci"].get(label, []):
+            baseline_item = next((candidate for candidate in plan["responsiveness"].values()
+                                  if candidate.get("artifact_id") == artifact_id), None)
+            if artifact_id == item.get("artifact_id") and label in reports:
+                baselines.append(reports[label])
+                continue
+            baseline_name = (baseline_item["artifact_name"] if baseline_item
+                             else client.get(f"{API}/repos/{repo}/actions/artifacts/{artifact_id}")["name"])
+            _, folder = download_artifact(client, repo, artifact_id,
+                                          baseline_name, work, f"base-{label}-{artifact_id}")
+            rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
+            if len(rows) != 1:
+                fail(f"baseline artifact {artifact_id} for {label} has no unique report")
+            baselines.append(rows[0])
+        document = reevaluate(reports[label], policy_path, baselines, "ci",
+                              item["budget_policy"], plan["product_sha"], policy_sha,
+                              evidence / f"reevaluation-{label}.json")
+        if document.get("exit_code") != 0:
+            fail(f"responsiveness for {label} fails the policy: "
+                 f"{document.get('fatal_failures') or document.get('absolute_failures')}")
+        statuses[label] = {"budget_policy": item["budget_policy"],
+                          "performance_passed": document["performance_passed"],
+                          "report_sha256": document["report_sha256"],
+                          "source": item.get("source", "artifact")}
+    if intel_run:
+        if intel_run.get("run_id") != intel_run.get("expected_run_id"):
+            fail("Intel measurement did not run in the current workflow run")
+        run = client.get(f"{API}/repos/{repo}/actions/runs/{intel_run['run_id']}")
+        expected_path = plan.get("intel_current_run", {}).get("workflow_path")
+        if run.get("head_sha") != policy_sha:
+            fail("Intel measurement did not run on the policy commit")
+        if expected_path and run.get("path") != expected_path:
+            fail(f"Intel measurement workflow {run.get('path')} != {expected_path}")
+        artifact = client.get(
+            f"{API}/repos/{repo}/actions/artifacts/{intel_run['artifact_id']}")
+        if artifact.get("expired"):
+            fail("Intel responsiveness artifact is expired")
+        producer = artifact.get("workflow_run") or {}
+        if producer.get("id") != intel_run["run_id"]:
+            fail("Intel responsiveness artifact belongs to another run")
+        intel_run["artifact_name"] = artifact.get("name")
+
+    summary = {
+        "mode": "plan",
+        "release": plan["release"],
+        "product_sha": plan["product_sha"],
+        "policy_sha": policy_sha,
+        "plan_sha256": sha256_file(plan_path),
+        "runs": runs,
+        "assets": sorted(ARTIFACT_NAMES.values()),
+        "source_archive": sources[0].name,
+        "responsiveness_status": statuses,
+        "intel_current_run": intel_run or {},
+    }
+    (evidence / "gate.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(summary, indent=2))
+    print("release_gate: OK")
+    return summary
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--repo", required=True)
-    parser.add_argument("--sha", required=True)
+    parser.add_argument("--sha", required=False, default="")
+    parser.add_argument("--plan", default="")
+    parser.add_argument("--intel-report", default="")
+    parser.add_argument("--intel-run-id", type=int, default=0)
+    parser.add_argument("--intel-attempt", type=int, default=0)
+    parser.add_argument("--intel-artifact-id", type=int, default=0)
+    parser.add_argument("--expect-run-id", type=int, default=0)
     parser.add_argument("--out", required=True)
     parser.add_argument("--evidence", default="gate-evidence")
     parser.add_argument("--token-env", default="GH_TOKEN")
     args = parser.parse_args(argv[1:])
+
+    token = os.environ.get(args.token_env, "")
+    if not token:
+        fail(f"{args.token_env} is empty")
+    client = Client(token)
+    out = Path(args.out).resolve()
+    evidence = Path(args.evidence).resolve()
+    work = evidence / "downloads"
+    work.mkdir(parents=True, exist_ok=True)
+
+    if args.plan:
+        if not args.sha:
+            fail("--sha is required with --plan")
+        intel_run = None
+        if args.intel_run_id:
+            intel_run = {"run_id": args.intel_run_id, "attempt": args.intel_attempt,
+                         "artifact_id": args.intel_artifact_id,
+                         "expected_run_id": args.expect_run_id}
+        run_plan(client, args.repo, Path(args.plan), args.sha, out, evidence,
+                 Path(args.intel_report) if args.intel_report else None, intel_run)
+        return 0
 
     token = os.environ.get(args.token_env, "")
     if not token:

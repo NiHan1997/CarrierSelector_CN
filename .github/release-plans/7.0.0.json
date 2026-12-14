@@ -1,0 +1,136 @@
+{
+  "schema_version": 1,
+  "release": "7.0.0",
+  "repository_id": 1458920400,
+  "product_sha": "9c7b7bac0598f6bbd93e6912237953a67aff7984",
+  "policy": {
+    "path": ".github/responsiveness.json",
+    "sha256": "860aa774fec8eb794966a2194a51c621f3fedc23a0ebd780801900d5e04cc29f"
+  },
+  "evaluator": {
+    "path": ".github/scripts/reevaluate_responsiveness.py",
+    "sha256": "e964abadfb3078963ed92ca32ed5867afbe7da6c66e5fea334c2be78be4a1b63"
+  },
+  "allowed_changed_paths": [
+    ".github/CI.md",
+    ".github/ci_tests/test_release_gate.py",
+    ".github/ci_tests/test_responsiveness_and_floor.py",
+    ".github/ci_tests/test_workflows.py",
+    ".github/release-plans/7.0.0.json",
+    ".github/responsiveness.json",
+    ".github/scripts/measure_responsiveness.py",
+    ".github/scripts/reevaluate_responsiveness.py",
+    ".github/scripts/release_gate.py",
+    ".github/workflows/release.yml",
+    ".github/workflows/responsiveness-policy.yml"
+  ],
+  "product_runs": [
+    {
+      "role": "ci",
+      "run_id": 49159097206,
+      "attempt": 1,
+      "workflow_path": ".github/workflows/ci.yml",
+      "head_sha": "9c7b7bac0598f6bbd93e6912237953a67aff7984",
+      "expected_conclusion": "failure",
+      "permitted_failures": [
+        {"job_id": 151223614156, "kind": "latency_budget"}
+      ],
+      "required_jobs": [
+        {"id": 151223492715, "name": "Source policy and CI self-tests", "conclusion": "success"},
+        {"id": 151223614076, "name": "Coverage (Linux)", "conclusion": "success"},
+        {"id": 151223614113, "name": "Build and accept macOS-Intel", "conclusion": "success"},
+        {"id": 151223614115, "name": "Responsiveness (macOS-Intel watchdog)", "conclusion": "success"},
+        {"id": 151223614117, "name": "Responsiveness (Linux-x64 watchdog)", "conclusion": "success"},
+        {"id": 151223614121, "name": "Build and accept Linux-x64", "conclusion": "success"},
+        {"id": 151223614122, "name": "Build and accept macOS-Apple-Silicon", "conclusion": "success"},
+        {"id": 151223614124, "name": "Responsiveness (Windows-x64 watchdog)", "conclusion": "success"},
+        {"id": 151223614134, "name": "Build and accept Windows-x64", "conclusion": "success"},
+        {"id": 151223614156, "name": "Responsiveness (macOS-Apple-Silicon watchdog)", "conclusion": "failure"},
+        {"id": 151223614670, "name": "Source archive", "conclusion": "success"}
+      ],
+      "artifacts": {
+        "CarrierSelector-Linux-x64": {
+          "id": 16695671012,
+          "sha256": "bdd91ca1204afefa98fd85ca7fab69a8a81fd5e2bdccc9aab651380c24087501"
+        },
+        "CarrierSelector-Windows-x64": {
+          "id": 16695333871,
+          "sha256": "559b597e53feceb1988bc3d180dc054716afd5d9241b7fa79cd184eb02d38ff9"
+        },
+        "CarrierSelector-macOS-Apple-Silicon": {
+          "id": 16695427687,
+          "sha256": "20c9903422932863d72b9ba613d3cc4775045ce764b3cd200bac5af17489476a"
+        },
+        "CarrierSelector-macOS-Intel": {
+          "id": 16697041478,
+          "sha256": "1f69dd63444eabb429c114809dd2c6d1454f3fd4edd9d5e13de0cc572de7dc60"
+        },
+        "evidence-Linux-x64": {"id": 16695860076},
+        "evidence-Windows-x64": {"id": 16696050518},
+        "evidence-macOS-Apple-Silicon": {"id": 16695288033},
+        "evidence-macOS-Intel": {"id": 16696524002},
+        "CarrierSelector-source": {"id": 16695271550},
+        "coverage-linux": {"id": 16694993860}
+      }
+    },
+    {
+      "role": "stress",
+      "run_id": 49159097254,
+      "attempt": 1,
+      "workflow_path": ".github/workflows/stress.yml",
+      "head_sha": "9c7b7bac0598f6bbd93e6912237953a67aff7984",
+      "expected_conclusion": "success",
+      "permitted_failures": [],
+      "required_jobs": [
+        {"id": 151224688968, "name": "Stress Linux-x64", "conclusion": "success"},
+        {"id": 151224689190, "name": "Stress Windows-x64", "conclusion": "success"},
+        {"id": 151224689286, "name": "Stress macOS-Apple-Silicon", "conclusion": "success"},
+        {"id": 151224689355, "name": "Stress macOS-Intel", "conclusion": "success"}
+      ],
+      "artifacts": {
+        "stress-Linux-x64": {"id": 16695213798},
+        "stress-Windows-x64": {"id": 16695164804},
+        "stress-macOS-Apple-Silicon": {"id": 16696440682},
+        "stress-macOS-Intel": {"id": 16699663097}
+      }
+    }
+  ],
+  "responsiveness": {
+    "Linux-x64": {
+      "artifact_id": 16693964977,
+      "artifact_name": "responsiveness-linux",
+      "budget_policy": "required"
+    },
+    "Windows-x64": {
+      "artifact_id": 16695590876,
+      "artifact_name": "responsiveness-windows",
+      "budget_policy": "required"
+    },
+    "macOS-Apple-Silicon": {
+      "artifact_id": 16695812052,
+      "artifact_name": "responsiveness-macos",
+      "budget_policy": "required"
+    },
+    "macOS-Intel": {
+      "source": "current_run",
+      "artifact_name": "responsiveness-policy-macos-intel",
+      "budget_policy": "informational"
+    }
+  },
+  "baselines": {
+    "reference": {
+      "report_sha256": "a0c46c3d3b0f85eceefb856435e4d61d972e8e574007409aa9af238b04e78fdb",
+      "machine": "Apple M5, macOS 27.2.1 (26B131)",
+      "provenance": "python-build-standalone 3.14.10 + Tcl/Tk 9.0.5 built from pinned sources; measure_responsiveness.py --mode reference"
+    },
+    "ci": {
+      "Linux-x64": [16693964977],
+      "Windows-x64": [16695590876],
+      "macOS-Apple-Silicon": [16695812052, 16697518992],
+      "macOS-Intel": [16696952386]
+    }
+  },
+  "intel_current_run": {
+    "workflow_path": ".github/workflows/responsiveness-policy.yml"
+  }
+}

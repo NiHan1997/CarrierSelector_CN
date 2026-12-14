@@ -145,5 +145,31 @@ class ResponsivenessEvidenceTests(unittest.TestCase):
                     policy="informational", stall=-1.0)))
 
 
+class PlanTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
+    def test_measurement_fingerprint_ignores_the_evaluator(self):
+        source = (ROOT / ".github" / "scripts" / "measure_responsiveness.py").read_text()
+        baseline = release_gate.measurement_fingerprint(source)
+        evaluator_changed = source.replace("def evaluate(", "def evaluate_renamed(")
+        self.assertEqual(baseline, release_gate.measurement_fingerprint(evaluator_changed))
+        measurement_changed = source.replace("HEARTBEAT_INTERVAL_MS = 50",
+                                             "HEARTBEAT_INTERVAL_MS = 60")
+        self.assertNotEqual(baseline,
+                            release_gate.measurement_fingerprint(measurement_changed))
+        settle_changed = source.replace("def settle(root) -> None:",
+                                        "def settle(root, extra=None) -> None:")
+        self.assertNotEqual(baseline,
+                            release_gate.measurement_fingerprint(settle_changed))
+
+    def test_an_incomplete_plan_is_rejected(self):
+        plan = Path(self.temp.name) / "plan.json"
+        plan.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
+        with self.assertRaises(SystemExit):
+            release_gate.load_plan(plan)
+
+
 if __name__ == "__main__":
     unittest.main()
