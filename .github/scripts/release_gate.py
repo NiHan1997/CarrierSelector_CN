@@ -241,7 +241,7 @@ def measurement_fingerprint(source: str) -> str:
     chunks: list[str] = []
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.ClassDef)) and node.name in {
-                "settle", "Heartbeat", "measure"}:
+                "settle", "Heartbeat", "measure", "ms", "percentile"}:
             segment = ast.get_source_segment(source, node)
             if segment:
                 chunks.append(segment)
@@ -277,6 +277,49 @@ def download_artifact(client: "Client", repo: str, artifact_id: int,
     return digest, target
 
 
+def attempt_window(jobs: list[dict]) -> tuple[str | None, str | None]:
+    starts = [job["started_at"] for job in jobs if job.get("started_at")]
+    ends = [job["completed_at"] for job in jobs if job.get("completed_at")]
+    return (min(starts) if starts else None, max(ends) if ends else None)
+
+
+def checked_download(client: "Client", repo: str, artifact_id: int, name: str,
+                     work: Path, tag: str, run_id: int, head_sha: str,
+                     window: tuple[str | None, str | None]) -> tuple[str, Path]:
+    meta = client.get(f"{API}/repos/{repo}/actions/artifacts/{artifact_id}")
+    producer = meta.get("workflow_run") or {}
+    if producer.get("id") != run_id:
+        fail(f"artifact {artifact_id} belongs to run {producer.get('id')}, not {run_id}")
+    if head_sha and producer.get("head_sha") != head_sha:
+        fail(f"artifact {artifact_id} was produced for {producer.get('head_sha')}, "
+             f"not {head_sha}")
+    created = meta.get("created_at")
+    if created and window[0] and created < window[0]:
+        fail(f"artifact {artifact_id} predates attempt {run_id}")
+    if created and window[1] and created > window[1]:
+        fail(f"artifact {artifact_id} postdates attempt {run_id}")
+    return download_artifact(client, repo, artifact_id, name, work, tag)
+
+
+def job_log_text(client: "Client", repo: str, job_id: int) -> str:
+    url = f"{API}/repos/{repo}/actions/jobs/{job_id}/logs"
+    request = Request(url, headers={
+        "Authorization": f"Bearer {client.token}",
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "CarrierSelector-release-gate",
+    })
+    try:
+        with urlopen(request, timeout=300) as response:  # noqa: S310 - fixed api.github.com
+            data = response.read()
+    except HTTPError as error:
+        fail(f"job log {job_id} returned {error.code}")
+    if data[:2] == b"PK":
+        with zipfile.ZipFile(io.BytesIO(data)) as bundle:
+            return "\n".join(bundle.read(name).decode("utf-8", "replace")
+                             for name in bundle.namelist())
+    return data.decode("utf-8", "replace")
+
+
 def verify_run_entry(client: "Client", repo: str, entry: dict) -> tuple[dict, list[dict]]:
     run = client.get(f"{API}/repos/{repo}/actions/runs/{entry['run_id']}")
     if run.get("head_sha") != entry["head_sha"]:
@@ -304,8 +347,18 @@ def verify_run_entry(client: "Client", repo: str, entry: dict) -> tuple[dict, li
         if job["conclusion"] != "success" and job["id"] not in permitted:
             fail(f"run {entry['run_id']} job {job['name']} is {job['conclusion']} "
                  "and is not a permitted policy failure")
+    expected_conclusion = entry.get("expected_conclusion")
+    if expected_conclusion and run.get("conclusion") != expected_conclusion:
+        fail(f"run {entry['run_id']} concluded {run.get('conclusion')}, "
+             f"expected {expected_conclusion}")
     if run.get("conclusion") == "success" and permitted:
         fail(f"run {entry['run_id']} is successful but lists permitted failures")
+    for item in entry.get("permitted_failures", []):
+        if item.get("kind") != "latency_budget":
+            fail(f"unsupported permitted failure kind {item.get('kind')!r}")
+        job = by_id.get(item["job_id"])
+        if job is None or job.get("conclusion") != "failure":
+            fail(f"permitted failure {item['job_id']} is not a failed job in this attempt")
     return run, jobs
 
 
@@ -314,7 +367,10 @@ def verify_acceptance(evidence: Path, label: str, artifact: Path, plan_entry: di
     if len(rows) != 1:
         fail(f"evidence for {label} has no unique acceptance.json")
     report = json.loads(rows[0].read_text(encoding="utf-8"))
-    failed = [row for row in report.get("checks", []) if row.get("status") != "PASS"]
+    checks = report.get("checks") or []
+    if not checks:
+        fail(f"acceptance for {label} has no checks")
+    failed = [row for row in checks if row.get("status") != "PASS"]
     if failed:
         fail(f"acceptance for {label} has failed checks: {failed[:3]}")
     if report.get("size") != artifact.stat().st_size:
@@ -374,42 +430,60 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
     work = evidence / "downloads"
     work.mkdir(parents=True, exist_ok=True)
     runs: list[dict] = []
+    windows: dict[str, tuple[str | None, str | None]] = {}
+    entries: dict[str, dict] = {}
     for entry in plan["product_runs"]:
         run, jobs = verify_run_entry(client, repo, entry)
+        windows[entry["role"]] = attempt_window(jobs)
+        entries[entry["role"]] = entry
         runs.append({"run_id": run["id"], "attempt": entry["attempt"],
                      "conclusion": run.get("conclusion"), "html_url": run["html_url"],
                      "jobs": len(jobs)})
 
-    ci_entry = next(item for item in plan["product_runs"] if item["role"] == "ci")
-    stress_entry = next(item for item in plan["product_runs"] if item["role"] == "stress")
+    ci_entry = entries["ci"]
+    stress_entry = entries["stress"]
+    ci_run_id = ci_entry["run_id"]
+    stress_run_id = stress_entry["run_id"]
+    product_sha = plan["product_sha"]
     collected: dict[str, Path] = {}
     for label, name in ARTIFACT_NAMES.items():
-        item = ci_entry["artifacts"][f"CarrierSelector-{label}"]
-        _, folder = download_artifact(client, repo, item["id"],
-                                      f"CarrierSelector-{label}", work, f"ci-{label}")
+        label_name = f"CarrierSelector-{label}"
+        item = ci_entry["artifacts"][label_name]
+        _, folder = checked_download(client, repo, item["id"], label_name, work,
+                                     f"ci-{label}", ci_run_id, product_sha, windows["ci"])
         rows = [path for path in folder.rglob("*") if path.is_file() and path.name == name]
         if len(rows) != 1:
-            fail(f"artifact CarrierSelector-{label} does not contain exactly {name}")
+            fail(f"artifact {label_name} does not contain exactly {name}")
         collected[label] = rows[0]
         evidence_item = ci_entry["artifacts"].get(f"evidence-{label}")
-        if evidence_item:
-            _, evidence_folder = download_artifact(
-                client, repo, evidence_item["id"], f"evidence-{label}", work, f"accept-{label}")
-            verify_acceptance(evidence_folder, label, rows[0], item)
+        if not evidence_item:
+            fail(f"plan does not pin evidence-{label}")
+        _, evidence_folder = checked_download(
+            client, repo, evidence_item["id"], f"evidence-{label}", work,
+            f"accept-{label}", ci_run_id, product_sha, windows["ci"])
+        verify_acceptance(evidence_folder, label, rows[0], item)
+    for name, item in ci_entry["artifacts"].items():
+        if name in {f"CarrierSelector-{label}" for label in LABELS} | {
+                f"evidence-{label}" for label in LABELS} | {"CarrierSelector-source"}:
+            continue
+        checked_download(client, repo, item["id"], name, work, f"extra-{name}",
+                         ci_run_id, product_sha, windows["ci"])
     out.mkdir(parents=True, exist_ok=True)
     for label, path in collected.items():
         (out / path.name).write_bytes(path.read_bytes())
 
     stress_evidence: dict[str, Path] = {}
     for label in LABELS:
-        item = stress_entry["artifacts"][f"stress-{label}"]
-        _, folder = download_artifact(client, repo, item["id"], f"stress-{label}",
-                                      work, f"stress-{label}")
+        name = f"stress-{label}"
+        item = stress_entry["artifacts"][name]
+        _, folder = checked_download(client, repo, item["id"], name, work, name,
+                                     stress_run_id, product_sha, windows["stress"])
         stress_evidence[label] = folder
     verify_stress(stress_evidence)
     source_item = ci_entry["artifacts"]["CarrierSelector-source"]
-    _, source_folder = download_artifact(client, repo, source_item["id"],
-                                         "CarrierSelector-source", work, "source")
+    _, source_folder = checked_download(client, repo, source_item["id"],
+                                        "CarrierSelector-source", work, "source",
+                                        ci_run_id, product_sha, windows["ci"])
     sources = [path for path in source_folder.rglob(SOURCE_NAME) if path.is_file()]
     if len(sources) != 1:
         fail("source artifact does not contain exactly one source archive")
@@ -417,17 +491,55 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
     reports: dict[str, Path] = {}
     for label, item in plan["responsiveness"].items():
         if item.get("source") == "current_run":
-            if intel_report is None or not intel_report.is_file():
-                fail(f"responsiveness for {label} needs the current-run report")
-            reports[label] = intel_report
-        else:
-            _, folder = download_artifact(client, repo, item["artifact_id"],
-                                          f"responsiveness-{item['artifact_name']}",
-                                          work, f"resp-{label}")
-            rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
-            if len(rows) != 1:
-                fail(f"responsiveness artifact for {label} has no unique report")
-            reports[label] = rows[0]
+            continue
+        _, folder = checked_download(client, repo, item["artifact_id"],
+                                     item["artifact_name"], work, f"resp-{label}",
+                                     ci_run_id, product_sha, windows["ci"])
+        rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
+        if len(rows) != 1:
+            fail(f"responsiveness artifact for {label} has no unique report")
+        reports[label] = rows[0]
+
+    if intel_run:
+        if intel_run.get("run_id") != intel_run.get("expected_run_id"):
+            fail("Intel measurement did not run in the current workflow run")
+        run = client.get(f"{API}/repos/{repo}/actions/runs/{intel_run['run_id']}")
+        expected = plan.get("intel_current_run", {})
+        if run.get("head_sha") != policy_sha:
+            fail("Intel measurement did not run on the policy commit")
+        if expected.get("workflow_path") and run.get("path") != expected["workflow_path"]:
+            fail(f"Intel measurement workflow {run.get('path')} != {expected['workflow_path']}")
+        if intel_run.get("attempt") != run.get("run_attempt"):
+            fail("Intel measurement attempt is not the current run attempt")
+        attempt_jobs = client.pages(
+            f"{API}/repos/{repo}/actions/runs/{intel_run['run_id']}"
+            f"/attempts/{intel_run['attempt']}/jobs")
+        job = next((candidate for candidate in attempt_jobs
+                    if candidate["id"] == intel_run.get("job_id")), None)
+        if job is None:
+            fail("Intel measurement job is not part of the current attempt")
+        if expected.get("job_name") and job["name"] != expected["job_name"]:
+            fail(f"Intel measurement job is {job['name']!r}, "
+                 f"expected {expected['job_name']!r}")
+        log = job_log_text(client, repo, job["id"])
+        if f"Artifact ID {intel_run['artifact_id']}" not in log:
+            fail("the Intel artifact was not uploaded by the current-run job")
+        _, intel_folder = checked_download(
+            client, repo, intel_run["artifact_id"], expected.get("artifact_name",
+                                                                 "responsiveness-policy-macos-intel"),
+            work, "intel", intel_run["run_id"], policy_sha,
+            attempt_window(attempt_jobs))
+        rows = [path for path in intel_folder.rglob("responsiveness.json") if path.is_file()]
+        if len(rows) != 1:
+            fail("Intel responsiveness artifact has no unique report")
+        if intel_report is None or not intel_report.is_file():
+            fail("the current-run Intel report was not provided")
+        if sha256_file(rows[0]) != sha256_file(intel_report):
+            fail("the provided Intel report differs from the uploaded artifact")
+        reports["macOS-Intel"] = rows[0]
+        intel_run["artifact_name"] = expected.get("artifact_name",
+                                                  "responsiveness-policy-macos-intel")
+
     statuses: dict[str, dict] = {}
     for label, item in plan["responsiveness"].items():
         baselines: list[Path] = []
@@ -439,14 +551,17 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
                 continue
             baseline_name = (baseline_item["artifact_name"] if baseline_item
                              else client.get(f"{API}/repos/{repo}/actions/artifacts/{artifact_id}")["name"])
-            _, folder = download_artifact(client, repo, artifact_id,
-                                          baseline_name, work, f"base-{label}-{artifact_id}")
+            _, folder = checked_download(client, repo, artifact_id, baseline_name, work,
+                                         f"base-{label}-{artifact_id}", ci_run_id,
+                                         product_sha, windows["ci"])
             rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
             if len(rows) != 1:
                 fail(f"baseline artifact {artifact_id} for {label} has no unique report")
             baselines.append(rows[0])
+        measurement_sha = (policy_sha if item.get("source") == "current_run"
+                           else plan["product_sha"])
         document = reevaluate(reports[label], policy_path, baselines, "ci",
-                              item["budget_policy"], plan["product_sha"], policy_sha,
+                              item["budget_policy"], measurement_sha, policy_sha,
                               evidence / f"reevaluation-{label}.json")
         if document.get("exit_code") != 0:
             fail(f"responsiveness for {label} fails the policy: "
@@ -455,23 +570,6 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
                           "performance_passed": document["performance_passed"],
                           "report_sha256": document["report_sha256"],
                           "source": item.get("source", "artifact")}
-    if intel_run:
-        if intel_run.get("run_id") != intel_run.get("expected_run_id"):
-            fail("Intel measurement did not run in the current workflow run")
-        run = client.get(f"{API}/repos/{repo}/actions/runs/{intel_run['run_id']}")
-        expected_path = plan.get("intel_current_run", {}).get("workflow_path")
-        if run.get("head_sha") != policy_sha:
-            fail("Intel measurement did not run on the policy commit")
-        if expected_path and run.get("path") != expected_path:
-            fail(f"Intel measurement workflow {run.get('path')} != {expected_path}")
-        artifact = client.get(
-            f"{API}/repos/{repo}/actions/artifacts/{intel_run['artifact_id']}")
-        if artifact.get("expired"):
-            fail("Intel responsiveness artifact is expired")
-        producer = artifact.get("workflow_run") or {}
-        if producer.get("id") != intel_run["run_id"]:
-            fail("Intel responsiveness artifact belongs to another run")
-        intel_run["artifact_name"] = artifact.get("name")
 
     summary = {
         "mode": "plan",
@@ -500,6 +598,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--intel-run-id", type=int, default=0)
     parser.add_argument("--intel-attempt", type=int, default=0)
     parser.add_argument("--intel-artifact-id", type=int, default=0)
+    parser.add_argument("--intel-job-id", type=int, default=0)
     parser.add_argument("--expect-run-id", type=int, default=0)
     parser.add_argument("--out", required=True)
     parser.add_argument("--evidence", default="gate-evidence")
@@ -522,6 +621,7 @@ def main(argv: list[str]) -> int:
         if args.intel_run_id:
             intel_run = {"run_id": args.intel_run_id, "attempt": args.intel_attempt,
                          "artifact_id": args.intel_artifact_id,
+                         "job_id": args.intel_job_id,
                          "expected_run_id": args.expect_run_id}
         run_plan(client, args.repo, Path(args.plan), args.sha, out, evidence,
                  Path(args.intel_report) if args.intel_report else None, intel_run)

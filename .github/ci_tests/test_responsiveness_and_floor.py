@@ -147,6 +147,27 @@ class BudgetPolicyTests(unittest.TestCase):
         self.assertTrue(all(item.startswith("invalid report:") for item in failures))
         self.assertEqual(responsiveness.policy_exit_code(failures, "informational"), 1)
 
+    def test_negative_latency_is_fatal(self):
+        config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
+        broken = report(10.0)
+        broken["tabs"]["RESET"]["median"] = -1.0
+        failures, budgets = responsiveness.evaluate(broken, config, "ci")
+        self.assertEqual(budgets, {})
+        self.assertTrue(all(item.startswith("invalid report:") for item in failures))
+        self.assertEqual(responsiveness.policy_exit_code(failures, "informational"), 1)
+
+    def test_unexpected_page_sets_are_fatal(self):
+        config = json.loads(responsiveness.CONFIG.read_text(encoding="utf-8"))
+        broken = report(10.0)
+        broken["tabs"].pop("RESET")
+        failures, budgets = responsiveness.evaluate(broken, config, "ci")
+        self.assertEqual(budgets, {})
+        self.assertTrue(any("unexpected tab set" in item for item in failures))
+        broken = report(10.0)
+        broken["transitions"].pop(next(iter(broken["transitions"])))
+        failures, _ = responsiveness.evaluate(broken, config, "ci")
+        self.assertTrue(any("unexpected transition set" in item for item in failures))
+
 
 FAT_LISTING = """/bin/ls (architecture x86_64):
 \t/usr/lib/libSystem.B.dylib (compatibility version 1.0.0, current version 1.0.0)

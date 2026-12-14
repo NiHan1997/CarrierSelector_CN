@@ -274,11 +274,23 @@ def _numeric(value) -> bool:
             and math.isfinite(value))
 
 
+def _latency(value) -> bool:
+    return _numeric(value) and value >= 0
+
+
+def _statistics(values) -> bool:
+    return (isinstance(values, dict)
+            and all(_latency(values.get(key)) for key in ("median", "p95", "max")))
+
+
 def validate_report(report) -> list[str]:
     """Reject missing, incomplete, negative or non-finite measurements."""
     if not isinstance(report, dict):
         return ["report is not an object"]
-    pages = len(ORDINARY) + len(HEAVY)
+    pages = tuple(ORDINARY) + tuple(HEAVY)
+    expected_tabs = set(pages)
+    expected_transitions = {f"{source}→{target}" for source in pages
+                            for target in pages if source != target}
     errors: list[str] = []
     for key in ("tabs", "transitions", "post_invalidation", "click",
                 "feedback_proxy", "dialogs", "update_controls"):
@@ -286,41 +298,39 @@ def validate_report(report) -> list[str]:
             errors.append(f"missing {key}")
     tabs = report.get("tabs")
     if isinstance(tabs, dict):
-        if len(tabs) != pages:
-            errors.append(f"expected {pages} tabs, got {len(tabs)}")
+        if set(tabs) != expected_tabs:
+            errors.append(f"unexpected tab set: {sorted(tabs)}")
         for name, values in tabs.items():
-            if not isinstance(values, dict) or not all(
-                    _numeric(values.get(key)) for key in ("median", "p95", "max")):
+            if not _statistics(values):
                 errors.append(f"invalid tab statistics for {name}")
     else:
         errors.append("tabs are not an object")
     transitions = report.get("transitions")
     if isinstance(transitions, dict):
-        if len(transitions) != pages * (pages - 1):
-            errors.append(f"expected {pages * (pages - 1)} transitions, got {len(transitions)}")
+        if set(transitions) != expected_transitions:
+            errors.append(f"unexpected transition set ({len(transitions)} entries)")
         for key, values in transitions.items():
-            if not isinstance(values, dict) or not all(
-                    _numeric(values.get(item)) for item in ("median", "p95", "max")):
+            if not _statistics(values):
                 errors.append(f"invalid transition statistics for {key}")
     else:
         errors.append("transitions are not an object")
     post = report.get("post_invalidation")
     if isinstance(post, dict):
-        if len(post) != pages:
-            errors.append(f"expected {pages} post_invalidation values, got {len(post)}")
+        if set(post) != expected_tabs:
+            errors.append(f"unexpected post_invalidation set: {sorted(post)}")
         for name, value in post.items():
-            if not _numeric(value):
+            if not _latency(value):
                 errors.append(f"invalid post_invalidation value for {name}")
     else:
         errors.append("post_invalidation is not an object")
     for key in ("click", "feedback_proxy", "dialogs", "update_controls"):
         values = report.get(key)
-        if isinstance(values, dict):
-            if not all(_numeric(values.get(item)) for item in ("median", "p95", "max")):
-                errors.append(f"invalid {key} statistics")
-        else:
+        if not isinstance(values, dict):
             errors.append(f"{key} is not an object")
-    if not _numeric(report.get("heartbeat_stall_max")):
+        elif not _statistics(values):
+            errors.append(f"invalid {key} statistics")
+    stall = report.get("heartbeat_stall_max")
+    if not _numeric(stall) or stall < -1:
         errors.append("heartbeat stall is missing or not finite")
     return errors
 

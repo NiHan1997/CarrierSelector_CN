@@ -80,6 +80,10 @@ def main(argv: list[str]) -> int:
     args = parser.parse_args(argv[1:])
 
     report_path = Path(args.report)
+    inputs = [report_path.resolve()] + [Path(path).resolve() for path in args.baseline]
+    if Path(args.out).resolve() in inputs:
+        print("reevaluate: refusing to overwrite an input report", file=sys.stderr)
+        return 1
     report, stored_mode = load_report(report_path)
     mode = args.mode or stored_mode
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))

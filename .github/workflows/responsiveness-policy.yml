@@ -107,8 +107,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" \
-            --paginate -q '.artifacts[] | select(.name=="responsiveness-policy-macos-intel") | .id' | tail -n 1)
+          JOB_ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
+            --paginate -q '.jobs[] | select(.name=="Intel responsiveness") | .id' | head -n 1)
+          test -n "$JOB_ID"
+          echo "INTEL_JOB_ID=$JOB_ID" >> "$GITHUB_ENV"
+          ID=$(gh api "repos/${GITHUB_REPOSITORY}/actions/jobs/${JOB_ID}/logs" --allow-escape-sequences \
+            | grep -oE 'Artifact ID [0-9]+' | tail -n 1 | awk '{print $3}')
           test -n "$ID"
           echo "INTEL_ARTIFACT_ID=$ID" >> "$GITHUB_ENV"
           gh api "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ID}/zip" > intel.zip
@@ -126,7 +130,8 @@ jobs:
             --plan .github/release-plans/7.0.0.json \
             --intel-report "$REPORT" \
             --intel-run-id "${GITHUB_RUN_ID}" --intel-attempt "${GITHUB_RUN_ATTEMPT}" \
-            --intel-artifact-id "${INTEL_ARTIFACT_ID}" --expect-run-id "${GITHUB_RUN_ID}" \
+            --intel-artifact-id "${INTEL_ARTIFACT_ID}" --intel-job-id "${INTEL_JOB_ID}" \
+            --expect-run-id "${GITHUB_RUN_ID}" \
             --out artifacts --evidence gate-evidence
       - name: Keep the gate evidence
         if: always()

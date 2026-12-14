@@ -9,7 +9,7 @@
   },
   "evaluator": {
     "path": ".github/scripts/reevaluate_responsiveness.py",
-    "sha256": "e964abadfb3078963ed92ca32ed5867afbe7da6c66e5fea334c2be78be4a1b63"
+    "sha256": "966ec57d38d8df433be84608ca31293a10009670f646ddb0a59a196e23df7968"
   },
   "allowed_changed_paths": [
     ".github/CI.md",
@@ -131,6 +131,8 @@
     }
   },
   "intel_current_run": {
-    "workflow_path": ".github/workflows/responsiveness-policy.yml"
+    "workflow_path": ".github/workflows/responsiveness-policy.yml",
+    "job_name": "Intel responsiveness",
+    "artifact_name": "responsiveness-policy-macos-intel"
   }
 }
