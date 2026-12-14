@@ -151,6 +151,15 @@ class ResponsivenessEvidenceTests(unittest.TestCase):
                 self.evidence("macOS-Intel", self.payload(
                     policy="informational", stall=-1.0)))
 
+    def test_platforms_must_declare_their_policy(self):
+        with self.assertRaises(SystemExit):
+            release_gate.verify_responsiveness(
+                self.evidence("Linux-x64", self.payload(
+                    policy="informational", latency=10000.0)))
+        with self.assertRaises(SystemExit):
+            release_gate.verify_responsiveness(
+                self.evidence("macOS-Intel", self.payload(policy="required")))
+
 
 class PlanTests(unittest.TestCase):
     def setUp(self):

@@ -200,7 +200,10 @@ def verify_responsiveness(evidence: dict[str, Path]) -> dict[str, dict]:
             fail(f"responsiveness for {label} is not a CI measurement")
         report = payload.get("report", payload)
         failures, _ = responsiveness.evaluate(report, config, "ci", label)
-        policy = payload.get("budget_policy", "required")
+        policy = payload.get("budget_policy")
+        required_policy = "informational" if label == "macOS-Intel" else "required"
+        if policy != required_policy:
+            fail(f"responsiveness for {label} must declare {required_policy}")
         if responsiveness.policy_exit_code(failures, policy):
             fail(f"responsiveness for {label} fails the policy: {failures[:3]}")
         statuses[label] = {"budget_policy": policy,
