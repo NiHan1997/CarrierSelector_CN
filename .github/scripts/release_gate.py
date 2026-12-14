@@ -22,7 +22,8 @@ import sys
 import zipfile
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.request import Request, urlopen
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from common import ARTIFACT_NAMES, SOURCE_NAME  # noqa: E402
@@ -122,6 +123,19 @@ def check_jobs(client: Client, repo: str, run: dict, expected: set[str]) -> None
         fail(f"{run['html_url']}: jobs not successful: {failed}")
 
 
+class _StripAuthOnRedirect(HTTPRedirectHandler):
+    """Never forward the API token to the artifact blob host."""
+
+    def redirect_request(self, request, fp, code, msg, headers, newurl):
+        new = super().redirect_request(request, fp, code, msg, headers, newurl)
+        if new is None:
+            return None
+        if urlsplit(newurl).netloc != urlsplit(request.full_url).netloc:
+            new.headers.pop("Authorization", None)
+            new.unredirected_hdrs.pop("Authorization", None)
+        return new
+
+
 def download(client: Client, url: str, target: Path) -> None:
     request = Request(url, headers={
         "Authorization": f"Bearer {client.token}",
@@ -129,7 +143,8 @@ def download(client: Client, url: str, target: Path) -> None:
         "User-Agent": "CarrierSelector-release-gate",
     })
     try:
-        with urlopen(request, timeout=300) as response:  # noqa: S310 - value from api.github.com
+        with build_opener(_StripAuthOnRedirect()).open(  # noqa: S310 - value from api.github.com
+                request, timeout=300) as response:
             data = response.read()
     except HTTPError as error:
         fail(f"artifact download returned {error.code}")
@@ -309,7 +324,8 @@ def job_log_text(client: "Client", repo: str, job_id: int) -> str:
         "User-Agent": "CarrierSelector-release-gate",
     })
     try:
-        with urlopen(request, timeout=300) as response:  # noqa: S310 - fixed api.github.com
+        with build_opener(_StripAuthOnRedirect()).open(  # noqa: S310 - fixed api.github.com
+                request, timeout=300) as response:
             data = response.read()
     except HTTPError as error:
         fail(f"job log {job_id} returned {error.code}")

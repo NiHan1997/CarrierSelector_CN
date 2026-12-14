@@ -5,9 +5,11 @@ foreign run, and that stop the release from silently dropping a platform.
 """
 from __future__ import annotations
 
+import http.server
 import json
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -169,6 +171,48 @@ class PlanTests(unittest.TestCase):
         plan.write_text(json.dumps({"schema_version": 1}), encoding="utf-8")
         with self.assertRaises(SystemExit):
             release_gate.load_plan(plan)
+
+
+class DownloadRedirectTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
+    def serve(self, handler):
+        server = http.server.HTTPServer(("127.0.0.1", 0), handler)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.shutdown)
+        return server
+
+    def test_the_api_token_is_not_forwarded_to_the_blob_host(self):
+        class Blob(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                authorized = bool(self.headers.get("Authorization"))
+                self.send_response(401 if authorized else 200)
+                self.end_headers()
+                if not authorized:
+                    self.wfile.write(b"payload")
+
+            def log_message(self, *args):
+                pass
+
+        blob = self.serve(Blob)
+        blob_url = f"http://127.0.0.1:{blob.server_port}/blob"
+
+        class Redirect(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", blob_url)
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        redirect = self.serve(Redirect)
+        target = Path(self.temp.name) / "artifact.zip"
+        release_gate.download(release_gate.Client("token"),
+                              f"http://127.0.0.1:{redirect.server_port}/zip", target)
+        self.assertEqual(target.read_bytes(), b"payload")
 
 
 if __name__ == "__main__":
