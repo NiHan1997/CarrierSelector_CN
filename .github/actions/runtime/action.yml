@@ -1,0 +1,304 @@
+name: Pinned runtime
+description: Install the SHA-256 pinned Python 3.14.10 and Tcl/Tk 9.0.5 on macOS and Windows
+
+inputs:
+  runtime-key:
+    description: macos-arm64 | macos-x86_64 | linux-x64 | windows-x64
+    required: true
+  build-tcltk:
+    description: Build Tcl/Tk 9.0.5 from pinned sources (macOS and Windows)
+    required: false
+    default: "false"
+
+outputs:
+  python:
+    description: Path to the pinned Python interpreter
+    value: ${{ steps.verify-python.outputs.python }}
+  tcltk-prefix:
+    description: Path to the Tcl/Tk 9.0.5 prefix (macOS; Windows installs into the Python runtime)
+    value: ${{ steps.tcltk.outputs.prefix }}
+
+runs:
+  using: composite
+  steps:
+    # Only the downloaded archive is cached. Its pinned SHA is verified on
+    # every run with the host interpreter, then the tree is extracted fresh,
+    # so a modified cache cannot masquerade as the pinned runtime.
+    - name: Restore the pinned Python archive
+      id: cache-python
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/downloads
+        key: pbs-archive-${{ runner.os }}-${{ runner.arch }}-${{ inputs.runtime-key }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Download, verify and extract Python (Linux/macOS)
+      if: runner.os != 'Windows'
+      shell: bash
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/downloads
+        read -r FILE URL SHA < <(python3 - <<'PY'
+        import json, os
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["python"]["platforms"][os.environ["RUNTIME_KEY"]]
+        url = data["python"]["url_template"].format(release=data["python"]["release"], file=entry["file"])
+        print(entry["file"], url, entry["sha256"])
+        PY
+        )
+        if [ ! -f ".runtime/downloads/$FILE" ]; then
+          curl -fL --retry 3 --retry-delay 5 -o ".runtime/downloads/$FILE" "$URL"
+        fi
+        if command -v sha256sum >/dev/null 2>&1; then
+          ACTUAL=$(sha256sum ".runtime/downloads/$FILE" | awk '{print $1}')
+        else
+          ACTUAL=$(shasum -a 256 ".runtime/downloads/$FILE" | awk '{print $1}')
+        fi
+        if [ "$ACTUAL" != "$SHA" ]; then
+          echo "runtime checksum mismatch: $ACTUAL != $SHA" >&2
+          exit 1
+        fi
+        rm -rf .runtime/python
+        mkdir -p .runtime/python
+        tar -xzf ".runtime/downloads/$FILE" -C .runtime/python --strip-components=1
+        echo "CS_PYTHON_ARCHIVE_SHA=$SHA" >> "$GITHUB_ENV"
+
+    - name: Download, verify and extract Python (Windows)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        $ErrorActionPreference = 'Stop'
+        $runtime = Get-Content .github/runtime.json -Raw | ConvertFrom-Json
+        $entry = $runtime.python.platforms.$env:RUNTIME_KEY
+        $url = $runtime.python.url_template.Replace('{release}', $runtime.python.release).Replace('{file}', $entry.file)
+        New-Item -ItemType Directory -Force -Path .runtime/downloads | Out-Null
+        $archive = ".runtime/downloads/$($entry.file)"
+        if (-not (Test-Path $archive)) { Invoke-WebRequest -Uri $url -OutFile $archive }
+        $actual = (Get-FileHash -Algorithm SHA256 $archive).Hash.ToLower()
+        if ($actual -ne $entry.sha256) { throw "runtime checksum mismatch: $actual != $($entry.sha256)" }
+        Remove-Item -Recurse -Force .runtime/python -ErrorAction SilentlyContinue
+        New-Item -ItemType Directory -Force -Path .runtime/python | Out-Null
+        tar -xzf $archive -C .runtime/python --strip-components=1
+        "CS_PYTHON_ARCHIVE_SHA=$($entry.sha256)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+    - name: Verify the Python runtime identity
+      id: verify-python
+      shell: bash
+      env:
+        RUNTIME_KEY: ${{ inputs.runtime-key }}
+        CS_RUNTIME_KEY: ${{ inputs.runtime-key }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = "Windows" ]; then PY=".runtime/python/python.exe"; else PY=".runtime/python/bin/python3.14"; fi
+        test -x "$PY"
+        "$PY" .github/scripts/verify_runtime.py
+        echo "python=$PY" >> "$GITHUB_OUTPUT"
+
+    - name: Record the runner image identity
+      id: image
+      if: runner.os == 'Windows' || runner.os == 'macOS'
+      shell: bash
+      run: |
+        set -euo pipefail
+        echo "id=${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the built Tcl/Tk 9.0.5 (Windows)
+      id: cache-tcltk-win-build
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk905-win
+        key: tcltk905-windows2022-${{ runner.arch }}-${{ inputs.runtime-key }}-${{ steps.image.outputs.id }}-noembed-v1-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905_windows.py') }}
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (Windows)
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true' && steps.cache-tcltk-win-build.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        PY: ${{ steps.verify-python.outputs.python }}
+      run: |
+        set -euo pipefail
+        "$PY" -u tools/build_tcltk905_windows.py
+
+    - name: Install Tcl/Tk 9.0.5 into the pinned runtime (Windows)
+      if: runner.os == 'Windows' && inputs.build-tcltk == 'true'
+      shell: bash
+      env:
+        PY: ${{ steps.verify-python.outputs.python }}
+      run: |
+        set -euo pipefail
+        PYD=.runtime/python
+        R=.runtime/tcltk905-win
+        cp "$R/bin/tcl90.dll" "$R/bin/tcl9tk90.dll" \
+           "$R/bin/zlib1.dll" "$R/bin/libtommath.dll" "$PYD/DLLs/"
+        rm -rf "$PYD/tcl/tcl9.0" "$PYD/tcl/tk9.0" "$PYD/tcl/tcl9"
+        cp -r "$R/lib/tcl9.0" "$PYD/tcl/tcl9.0"
+        cp -r "$R/lib/tk9.0" "$PYD/tcl/tk9.0"
+        cp -r "$R/lib/tcl9" "$PYD/tcl/tcl9"
+        for d in dde1.4 registry1.3; do
+          rm -rf "$PYD/tcl/$d"
+          cp -r "$R/lib/$d" "$PYD/tcl/$d"
+        done
+        "$PY" - <<'PY'
+        import tkinter
+        root = tkinter.Tk()
+        actual = (str(root.tk.call('info', 'patchlevel')),
+                  str(root.tk.call('package', 'provide', 'Tk')),
+                  str(root.tk.call('tk', 'windowingsystem')))
+        root.destroy()
+        print('installed Tcl/Tk', actual)
+        assert actual == ('9.0.5', '9.0.5', 'win32'), actual
+        PY
+
+    - name: Restore the pinned Tcl/Tk 9.0.4 sources (Linux)
+      id: cache-tcltk-linux-src
+      if: runner.os == 'Linux'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk904-src
+        key: tcltk904-src-linux-${{ runner.arch }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Download and verify Tcl/Tk 9.0.4 sources (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/tcltk904-src
+        for name in tcl tk; do
+          read -r FILE URL SHA < <(python3 - "$name" <<'PY'
+        import json, sys
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["tcltk"]["linux"][sys.argv[1]]
+        print(entry["file"], entry["url"], entry["sha256"])
+        PY
+          )
+          if [ ! -f ".runtime/tcltk904-src/$FILE" ]; then
+            curl -fL --retry 3 --retry-delay 5 -o ".runtime/tcltk904-src/$FILE" "$URL"
+          fi
+          ACTUAL=$(sha256sum ".runtime/tcltk904-src/$FILE" | awk '{print $1}')
+          if [ "$ACTUAL" != "$SHA" ]; then
+            echo "$FILE checksum mismatch: $ACTUAL != $SHA" >&2
+            exit 1
+          fi
+        done
+
+    - name: Restore the built Xft Tcl/Tk 9.0.4 (Linux)
+      id: cache-tcltk-linux-build
+      if: runner.os == 'Linux'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk904
+        key: tcltk904-xft-linux-${{ runner.arch }}-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk904_linux.sh') }}
+
+    - name: Build Xft Tcl/Tk 9.0.4 in the pinned container (Linux)
+      if: runner.os == 'Linux' && steps.cache-tcltk-linux-build.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        IMAGE=$(python3 - <<'PY'
+        import json
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        print(data["tcltk"]["linux"]["image"])
+        PY
+        )
+        rm -rf .runtime/tcltk904
+        mkdir -p .runtime/tcltk904
+        docker run --rm \
+          -e CS_TCLTK_SRC_DIR=/src \
+          -e CS_TCLTK_OUT=/out \
+          -e CS_TCLTK_JOBS="$(nproc)" \
+          -v "$PWD/.runtime/tcltk904-src:/src:ro" \
+          -v "$PWD/.runtime/tcltk904:/out" \
+          -v "$PWD/tools/build_tcltk904_linux.sh:/build.sh:ro" \
+          "$IMAGE" \
+          bash -c 'yum install -y -q libXft-devel libX11-devel libXext-devel libXrender-devel fontconfig-devel zip >/tmp/yum.log 2>&1 && bash /build.sh'
+
+    - name: Verify the Xft Tcl/Tk 9.0.4 build (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        TKINTER=$(ls .runtime/python/lib/python3.14/lib-dynload/_tkinter*.so | head -1)
+        test -n "$TKINTER"
+        python3 .github/scripts/verify_tcltk904_linux.py --prefix .runtime/tcltk904 --tkinter "$TKINTER"
+
+    - name: Install the Xft Tcl/Tk libraries into the pinned runtime (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        set -euo pipefail
+        LIBDIR="$GITHUB_WORKSPACE/.runtime/python/lib"
+        test -f "$LIBDIR/libtcl9.0.so"
+        test -f "$LIBDIR/libtcl9tk9.0.so"
+        if ! command -v xvfb-run >/dev/null 2>&1 || ! fc-list 2>/dev/null | grep -qi dejavu; then
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb fonts-dejavu-core
+        fi
+        export TCL_LIBRARY="$LIBDIR/tcl9.0"
+        export TK_LIBRARY="$LIBDIR/tk9.0"
+        PY="$GITHUB_WORKSPACE/.runtime/python/bin/python3.14"
+        # Negative control: the stock python-build-standalone libraries must
+        # still report the x11 font system. If they do not, the runtime changed
+        # and this integration has to be re-reviewed before release.
+        xvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect x11
+        cp .runtime/tcltk904/lib/libtcl9.0.so "$LIBDIR/libtcl9.0.so"
+        cp .runtime/tcltk904/lib/libtcl9tk9.0.so "$LIBDIR/libtcl9tk9.0.so"
+        xvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect xft
+        echo "TCL_LIBRARY=$TCL_LIBRARY" >> "$GITHUB_ENV"
+        echo "TK_LIBRARY=$TK_LIBRARY" >> "$GITHUB_ENV"
+
+    - name: Restore the pinned Tcl/Tk source archives (macOS)
+      id: cache-tcltk-src
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk-src
+        key: tcltk905-src-${{ inputs.runtime-key }}-${{ hashFiles('.github/runtime.json') }}
+
+    - name: Restore the built Tcl/Tk 9.0.5 (macOS)
+      id: cache-tcltk-macos-build
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: .runtime/tcltk
+        key: tcltk905-macos15-${{ runner.arch }}-${{ inputs.runtime-key }}-${{ steps.image.outputs.id }}-minos11-zipfs0-v1-${{ hashFiles('.github/runtime.json', 'tools/build_tcltk905.sh', 'tools/patch_tk_no_console.py', 'tools/patch_tcl_init.py') }}
+
+    - name: Build Tcl/Tk 9.0.5 from verified sources (macOS)
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true' && steps.cache-tcltk-macos-build.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        mkdir -p .runtime/tcltk-src
+        for name in tcl tk; do
+          read -r FILE URL SHA < <(python3 - "$name" <<'PY'
+        import json, sys
+        data = json.load(open(".github/runtime.json", encoding="utf-8"))
+        entry = data["tcltk"]["macos"][sys.argv[1]]
+        print(entry["file"], entry["url"], entry["sha256"])
+        PY
+          )
+          if [ ! -f ".runtime/tcltk-src/$FILE" ]; then
+            curl -fL --retry 3 --retry-delay 5 -o ".runtime/tcltk-src/$FILE" "$URL"
+          fi
+          ACTUAL=$(shasum -a 256 ".runtime/tcltk-src/$FILE" | awk '{print $1}')
+          if [ "$ACTUAL" != "$SHA" ]; then
+            echo "$FILE checksum mismatch: $ACTUAL != $SHA" >&2
+            exit 1
+          fi
+        done
+        rm -rf .runtime/tcltk
+        CS_TCLTK_SRC_DIR="$PWD/.runtime/tcltk-src" \
+        CS_TCLTK_OUT="$PWD/.runtime/tcltk" \
+        CS_TCLTK_JOBS="$(sysctl -n hw.ncpu)" \
+          bash tools/build_tcltk905.sh
+
+    - name: Verify Tcl/Tk 9.0.5 (macOS)
+      id: tcltk
+      if: runner.os == 'macOS' && inputs.build-tcltk == 'true'
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 .github/scripts/verify_tcltk.py --prefix .runtime/tcltk --version 9.0.5
+        echo "prefix=$PWD/.runtime/tcltk" >> "$GITHUB_OUTPUT"

@@ -1,0 +1,188 @@
+{
+  "iPhone13,1": {
+    "source_sha256": "ce958e0537bf2051f307999091ee157d8ce3551e60fd372e3223f1426be07000",
+    "sha256": "9a9152211a576b775909c637e8c529743d45a578de16792be20d7017b5448158",
+    "model": "iPhone 12 mini",
+    "reviewed": true
+  },
+  "iPhone13,2": {
+    "source_sha256": "f576e83c02d941ccbd89f04a62d5f6d9e11f37661a975172e4d4aa2316647baf",
+    "sha256": "3396e8e58b6bf7ba39a6caaca00247028b9d6f45d1d860fa0e076938a1391c32",
+    "model": "iPhone 12",
+    "reviewed": true
+  },
+  "iPhone13,3": {
+    "source_sha256": "88657ea8b24c3724cd886fa590cec82de0d644ccd84decb8a0037140630be3e5",
+    "sha256": "c8c0ffe5f93a3cd2baf1c98e800a4687694a2cd831873035c8b4de5ba5801d38",
+    "model": "iPhone 12 Pro",
+    "reviewed": true
+  },
+  "iPhone13,4": {
+    "source_sha256": "aee97b824dc02b7c7167e73c0afb1edeb222d64fabc58e109fe32beadab8902c",
+    "sha256": "f9b50a2edf5871882c07d23574c44b2402b29028e1c0d9ade42a874db2a1aa7e",
+    "model": "iPhone 12 Pro Max",
+    "reviewed": true
+  },
+  "iPhone14,4": {
+    "source_sha256": "765e2a036767fff5d5642a17da53b3967bc0e94d77f1027e24e2c36dafac9ae9",
+    "sha256": "82b29eb5415c69cf865fc471edae458e7eb221305e6942028fec1fd890a555b9",
+    "model": "iPhone 13 mini",
+    "reviewed": true
+  },
+  "iPhone14,5": {
+    "source_sha256": "7470afea2e61198d7ee9d8829f8d34421f69081681a38a5555eeaaaa0edd8e2b",
+    "sha256": "7b51c1b1135d5da5c66478a74baeb4128ae8f4118a99c9a9ea4812ccb36d0923",
+    "model": "iPhone 13",
+    "reviewed": true
+  },
+  "iPhone14,2": {
+    "source_sha256": "5db742d049eb899c88220412f7f1ebb9076f38b71abfe318f6f8072fe0d1c03d",
+    "sha256": "17f4f914eed0f4e79ebe695c441dc746069b5a3b67047bf20ee63182f6039382",
+    "model": "iPhone 13 Pro",
+    "reviewed": true
+  },
+  "iPhone14,3": {
+    "source_sha256": "203fa2040ddee0be6855f48e920c4151faa59b8925d1f0bc2dc8607ad4a50a57",
+    "sha256": "cece28d37c45c24bc5b83aaf451369c4b5f554db61f42f0f07acf3572d3ccd44",
+    "model": "iPhone 13 Pro Max",
+    "reviewed": true
+  },
+  "iPhone14,6": {
+    "source_sha256": "2858ecbee8485af9a8be4d95dcc054e147e1c4cc81868336737b14dfb2de2f37",
+    "sha256": "74a70352539d78cedfea400078152126039703d7294458fee7cafdb0d79c370b",
+    "model": "iPhone SE (3rd generation)",
+    "reviewed": true
+  },
+  "iPhone14,7": {
+    "source_sha256": "60c7d0282ed67a4e722ff4d8d60944cd45e16b758dc8ad3b2f3db659f9c390e6",
+    "sha256": "c732df427ea916ba50ae97bbf0de2db6692e59d08361de796e9dc221ca6dd4c3",
+    "model": "iPhone 14",
+    "reviewed": true
+  },
+  "iPhone14,8": {
+    "source_sha256": "8e880710e25a358552e8ad8f2f7930f69c7b1b388163798b514db6662a809949",
+    "sha256": "83cd4ee1be0e0a14a8afdc3a49cbe516a3e7c5ce603d4ad533d293f72ef30645",
+    "model": "iPhone 14 Plus",
+    "reviewed": true
+  },
+  "iPhone15,2": {
+    "source_sha256": "913ad9001b56bbff072f1ef601426bc1d2a05c011a0f188e751a48fa7280d09f",
+    "sha256": "dff7d851b6a6ca77c968b78dbcaae91e4b65c06dafabec4914334cc9165f00cb",
+    "model": "iPhone 14 Pro",
+    "reviewed": true
+  },
+  "iPhone15,3": {
+    "source_sha256": "fe56d3e7457b56b32adca8a0190865319bca91cedbc82140e5511fd39be4b918",
+    "sha256": "bf9ee5896a3dd54a536638e099dc67d89044e419aec34b1fedc3ccdb110c6f74",
+    "model": "iPhone 14 Pro Max",
+    "reviewed": true
+  },
+  "iPhone15,4": {
+    "source_sha256": "8857fc2c660c1a26702e08319a3d82d8074a4e1540e2f1e83dbdcd7b01913d29",
+    "sha256": "a238d8143f83d62982fa9461d03093aebd2b014e81d24d0cf1173fb66622c3b7",
+    "model": "iPhone 15",
+    "reviewed": true
+  },
+  "iPhone15,5": {
+    "source_sha256": "d5edfa33cfbbb0767be23011950ba5b1eec6dc0c21d2bcc62883bcee36f4a530",
+    "sha256": "9480ae824b8b4eace4c09bd73752983f84192721e5f9c184de4e38196d813032",
+    "model": "iPhone 15 Plus",
+    "reviewed": true
+  },
+  "iPhone16,1": {
+    "source_sha256": "5dace5293be70614771c1127c36ea14a4cfecf5b18e7c3d5f99d6cb5a74236df",
+    "sha256": "17a87050bd5ac8e388d744b8394f866f5f6a964f9ccce2597ec1ffcea2b12604",
+    "model": "iPhone 15 Pro",
+    "reviewed": true
+  },
+  "iPhone16,2": {
+    "source_sha256": "6ebbc1d3661fd44c4b7a55a92ad68291c5710d62be3b6214b690d2bb1ad028cf",
+    "sha256": "0aac564391e2114f8dac18796ae953ab653e113837c5787f708679e482fd9da0",
+    "model": "iPhone 15 Pro Max",
+    "reviewed": true
+  },
+  "iPhone17,3": {
+    "source_sha256": "2876307dd0a11a091a942ad87c79214de4aa8722a7d5c31118a272afdb39f957",
+    "sha256": "9863219c34fa9bb6725c4aaf71df983bba5def315c69de20bcc02e25d6c7bb79",
+    "model": "iPhone 16",
+    "reviewed": true
+  },
+  "iPhone17,4": {
+    "source_sha256": "e6db5b7204b15269ead759019d537679f61e7af374a0e313ddcf2803bf56a2c1",
+    "sha256": "bb4001b40405fe39cfa6b7f67b492d85a4f6d2819389abf83311efb8a2112cce",
+    "model": "iPhone 16 Plus",
+    "reviewed": true
+  },
+  "iPhone17,1": {
+    "source_sha256": "882323240765e4af1909fd3b8a48f542acb93115c638ac1fc2d7a3d713b86e60",
+    "sha256": "31d429344e66a92b118324c6b83c686c13254a67d1cd1e1d57f5085f67b557dc",
+    "model": "iPhone 16 Pro",
+    "reviewed": true
+  },
+  "iPhone17,2": {
+    "source_sha256": "3810a8fc124225684d40a29aa5e108c52604859dac5c35563f1e53ec4ba718d2",
+    "sha256": "5b23e19fa0112c2549ff4533d5d1e5a0710bf4416554ad38eb5d66ca160c99d7",
+    "model": "iPhone 16 Pro Max",
+    "reviewed": true
+  },
+  "iPhone17,5": {
+    "source_sha256": "515f3747268b138a1dcc0035848ce511044aee459b7bf019248ffdc862e836ec",
+    "sha256": "621731012c92fcdfd8739309008bf142be35f0978242834dbb02b742ed2be313",
+    "model": "iPhone 16e",
+    "reviewed": true
+  },
+  "iPhone18,1": {
+    "source_sha256": "55eb39760ef65f5b0a53308d33bdd8743a3f7ea73ee432a5fa9847943f1438ab",
+    "sha256": "ef5d3ad54d6932214a823ce9f1b5ce00ee4d2bdc92d19a67ff7a931d6cdc6271",
+    "model": "iPhone 17 Pro",
+    "reviewed": true
+  },
+  "iPhone18,2": {
+    "source_sha256": "5f9a179be8efadee8d015e150f8c2e2d6d9eeb6f34c0089237887af205c24bc7",
+    "sha256": "f3b1c07d77c342cdb92d594541230dcc5fb69d5b5332860a3923af5d2e77f43e",
+    "model": "iPhone 17 Pro Max",
+    "reviewed": true
+  },
+  "iPhone18,3": {
+    "source_sha256": "0cb757c1b760854b8a46e184476afd3b94f7f77ebb0dea76c746905f44a5afbb",
+    "sha256": "c2ca090730313594e4edf3e9cd47d5f8a8dbb25fd32cfb1e24ab3ce4874da608",
+    "model": "iPhone 17",
+    "reviewed": true
+  },
+  "iPhone18,4": {
+    "source_sha256": "31f8ada40df03d56dcc0a169f0cd73cf2c61d4a13f3505ccbf3e47f8592ceefc",
+    "sha256": "2f26f222a96324d9c50c848c8d38118778bb653589dfd07918a60635231e41c0",
+    "model": "iPhone Air",
+    "reviewed": true
+  },
+  "iPhone18,5": {
+    "source_sha256": "fa72d80e2932f460ec95833e834831115fea380a09812d14fd81d4099944d695",
+    "sha256": "90026cd741dacce87f880d80aa1a42148bb3e8fc5004ab1ce9bf4a90aa899002",
+    "model": "iPhone 17e",
+    "reviewed": true
+  },
+  "iPhone19,2": {
+    "source_sha256": "41776bb115ac0dff842700aa39cd55bc4b7beb20a9b935f1df05281371d3f655",
+    "sha256": "4ee56145d4c3293832d3fc4a2fb003e15edbd9bbf5d7cce610fbe8959a1fe4ef",
+    "model": "iPhone 18 Pro",
+    "reviewed": true
+  },
+  "iPhone19,3": {
+    "source_sha256": "e050c1264957a2db5f812de13a7733b316a914b910cc0c81d0e732e6d5403781",
+    "sha256": "2355b60c424c63eb854c7275b6a9b9623a6888cb618848c1f43a7228e8118342",
+    "model": "iPhone 18 Pro Max",
+    "reviewed": true
+  },
+  "iPhone19,7": {
+    "source_sha256": "e050c1264957a2db5f812de13a7733b316a914b910cc0c81d0e732e6d5403781",
+    "sha256": "2355b60c424c63eb854c7275b6a9b9623a6888cb618848c1f43a7228e8118342",
+    "model": "iPhone 18 Pro Max",
+    "reviewed": true
+  },
+  "iPhone19,4": {
+    "source_sha256": "5d8df3c8913b212b3090da7e56ea5b7ed1e7b976270d615297866b792628e034",
+    "sha256": "6e63284935a4f19f58a70aba085b845bc9b7a10f5bbcce313bf94ac277321a75",
+    "model": "iPhone Duo",
+    "reviewed": true
+  }
+}

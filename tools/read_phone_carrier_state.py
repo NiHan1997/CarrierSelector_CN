@@ -65,6 +65,27 @@ def imsi_matches_plmn(imsi: object, mcc: object, mnc: object) -> bool:
                for variant in {mnc_text, mnc_text.zfill(2), mnc_text.zfill(3)})
 
 
+def select_single_line_identity(candidates: list[tuple[str, str, str]],
+                                mcc: object, mnc: object) -> tuple[tuple[str, str, str] | None,
+                                                                  bool, str]:
+    """Choose one identifier set for a single kTwo/eSIM row.
+
+    Candidates are (source, IMSI, ICCID).  A set whose IMSI does not belong to
+    the row's MCC/MNC must never become usable: if no set matches, or more than
+    one identity remains, the line is conflicted and cannot be written.
+    """
+    if not candidates:
+        return None, False, ""
+    matching = [item for item in candidates if imsi_matches_plmn(item[1], mcc, mnc)]
+    if not matching:
+        return None, True, "plmn_mismatch"
+    pairs = {(item[1], item[2]) for item in matching}
+    if len(pairs) != 1:
+        return None, True, "ambiguous"
+    return matching[0], False, ""
+
+
+
 async def read_states() -> dict[str, object]:
     """Return device metadata and every cellular line reported over lockdown."""
     from pymobiledevice3.exceptions import MissingValueError, PyMobileDevice3Exception
@@ -183,18 +204,15 @@ async def read_states() -> dict[str, object]:
                         continue
                     if cand_imsi and cand_iccid:
                         candidates.append((name, cand_imsi, cand_iccid))
-                matching = [item for item in candidates if imsi_matches_plmn(item[1], mcc, mnc)]
-                options = matching or candidates
-                pairs = {(item[1], item[2]) for item in options}
-                chosen = options[0] if len(pairs) == 1 else None
+                chosen, conflict, reason = select_single_line_identity(candidates, mcc, mnc)
                 if chosen is not None:
                     identity_from = chosen[0]
                     imsi = imsi or chosen[1]
                     iccid = iccid or chosen[2]
                     identity_conflict = False
-                elif len(pairs) > 1:
+                elif conflict:
                     identity_conflict = True
-                    conflict_reason = "ambiguous"
+                    conflict_reason = reason
             gid1 = row.get("GID1") or fallback.get("GID1")
             if not gid1 and len(rows) == 1:
                 try:

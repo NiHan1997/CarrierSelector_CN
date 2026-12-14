@@ -1,0 +1,457 @@
+{
+  "format": 1,
+  "target_version": "27.2.1",
+  "target_build": "24B156",
+  "revert": {
+    "path": "mts-modern/MTS_ru.bundle",
+    "identifier": "com.apple.MTS_ru",
+    "label": "MTS_ru 73.0",
+    "ios": "27.2"
+  },
+  "families": [
+    {
+      "name": "iPhone 12 family",
+      "products": [
+        "iPhone13,1",
+        "iPhone13,2",
+        "iPhone13,3",
+        "iPhone13,4"
+      ],
+      "hardwares": [
+        "D52gAP",
+        "D53gAP",
+        "D53pAP",
+        "D54pAP"
+      ],
+      "donors": [
+        {
+          "key": "telia68-d52g",
+          "path": "telia-d52g/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-d52g",
+          "path": "telia62-d52g/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "catalog_root": "ios2721-d52g",
+      "extra_roots": [
+        "ios2662-d52g"
+      ]
+    },
+    {
+      "name": "iPhone 13 family",
+      "products": [
+        "iPhone14,4",
+        "iPhone14,5",
+        "iPhone14,2",
+        "iPhone14,3"
+      ],
+      "hardwares": [
+        "D16AP",
+        "D17AP",
+        "D63AP",
+        "D64AP"
+      ],
+      "donors": [
+        {
+          "key": "telia68-d63",
+          "path": "telia-d63/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-d63",
+          "path": "telia62-d63/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "catalog_root": "ios2721-d63",
+      "extra_roots": [
+        "ios2662-d63"
+      ]
+    },
+    {
+      "name": "iPhone SE (3rd generation)",
+      "products": [
+        "iPhone14,6"
+      ],
+      "hardwares": [
+        "D49AP"
+      ],
+      "donors": [
+        {
+          "key": "telia68-d49",
+          "path": "telia-d49/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-d49",
+          "path": "telia62-d49/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "catalog_root": "ios2721-d49",
+      "extra_roots": [
+        "ios2662-d49"
+      ]
+    },
+    {
+      "name": "iPhone 14 family",
+      "catalog_root": "ios2721-d73",
+      "products": [
+        "iPhone15,2",
+        "iPhone15,3",
+        "iPhone14,7",
+        "iPhone14,8"
+      ],
+      "hardwares": [
+        "D73AP",
+        "D74AP",
+        "D27AP",
+        "D28AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-d73",
+          "path": "mtn-d73/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-d73",
+          "path": "telia-d73/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-d73",
+          "path": "telia62-d73/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "extra_roots": [
+        "full-d73",
+        "ios2662-d73"
+      ]
+    },
+    {
+      "name": "iPhone 15 family",
+      "catalog_root": "ios2721-d83",
+      "products": [
+        "iPhone16,1",
+        "iPhone16,2",
+        "iPhone15,4",
+        "iPhone15,5"
+      ],
+      "hardwares": [
+        "D83AP",
+        "D84AP",
+        "D37AP",
+        "D38AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-d83",
+          "path": "mtn-d83/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-d83",
+          "path": "telia-d83/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        },
+        {
+          "key": "vodafone73-d83",
+          "path": "vodafone-d83/Vodafone_ro.bundle",
+          "identifier": "com.apple.Vodafone_ro",
+          "label": "Vodafone_ro 73.0",
+          "legacy": false,
+          "ios": "27.2"
+        },
+        {
+          "key": "telia62-d83",
+          "path": "telia62-d83/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "extra_roots": [
+        "full-d83",
+        "ios2662-d83"
+      ]
+    },
+    {
+      "name": "iPhone 16 family",
+      "catalog_root": "ios2721-d93",
+      "products": [
+        "iPhone17,1",
+        "iPhone17,2",
+        "iPhone17,3",
+        "iPhone17,4"
+      ],
+      "hardwares": [
+        "D93AP",
+        "D94AP",
+        "D47AP",
+        "D48AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-d93",
+          "path": "mtn-d93/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-d93",
+          "path": "telia-d93/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-d93",
+          "path": "telia62-d93/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "extra_roots": [
+        "full-d93",
+        "ios2662-d93"
+      ]
+    },
+    {
+      "name": "iPhone 16e",
+      "products": [
+        "iPhone17,5"
+      ],
+      "hardwares": [
+        "V59AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-v59",
+          "path": "mtn-v59/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-v59",
+          "path": "telia-v59/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        },
+        {
+          "key": "telia62-v59",
+          "path": "telia62-v59/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 62.0",
+          "legacy": true,
+          "tested": false,
+          "ios": "18.3"
+        }
+      ],
+      "catalog_root": "ios2721-v59",
+      "extra_roots": [
+        "ios2662-v59"
+      ]
+    },
+    {
+      "name": "iPhone 17 family",
+      "catalog_root": "ios2721-v53",
+      "products": [
+        "iPhone18,1",
+        "iPhone18,2",
+        "iPhone18,3"
+      ],
+      "hardwares": [
+        "V53AP",
+        "V54AP",
+        "V57AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-v54",
+          "path": "mtn-v54/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-v54",
+          "path": "telia-v54/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        }
+      ],
+      "extra_roots": [
+        "full-v54",
+        "ios2662-v53"
+      ]
+    },
+    {
+      "name": "iPhone 17e",
+      "products": [
+        "iPhone18,5"
+      ],
+      "hardwares": [
+        "V159AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-v159",
+          "path": "mtn-v159/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-v159",
+          "path": "telia-v159/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        }
+      ],
+      "catalog_root": "ios2721-v159",
+      "extra_roots": [
+        "ios2662-v159"
+      ]
+    },
+    {
+      "name": "iPhone Air",
+      "products": [
+        "iPhone18,4"
+      ],
+      "hardwares": [
+        "D23AP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-d23",
+          "path": "mtn-d23/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        },
+        {
+          "key": "telia68-d23",
+          "path": "telia-d23/Telia_dk.bundle",
+          "identifier": "com.apple.Telia_dk",
+          "label": "Telia_dk 68.0",
+          "legacy": true,
+          "ios": "26.3"
+        }
+      ],
+      "catalog_root": "ios2721-d23",
+      "extra_roots": [
+        "ios2662-d23"
+      ]
+    },
+    {
+      "name": "iPhone 18 family",
+      "catalog_root": "ios2721-v63",
+      "products": [
+        "iPhone19,2",
+        "iPhone19,4",
+        "iPhone19,7"
+      ],
+      "hardwares": [
+        "V63AP",
+        "V68AP",
+        "V64sAP"
+      ],
+      "donors": [
+        {
+          "key": "mtn72-v63",
+          "path": "mtn-v63/MTN_cy.bundle",
+          "identifier": "com.apple.MTN_cy",
+          "label": "MTN_cy 72.0",
+          "legacy": false,
+          "ios": "27.0"
+        }
+      ],
+      "extra_roots": [
+        "full-v63"
+      ]
+    },
+    {
+      "name": "iPhone 18 Pro Max (V64)",
+      "catalog_root": "ios2721-v63",
+      "products": [
+        "iPhone19,3"
+      ],
+      "hardwares": [
+        "V64AP"
+      ],
+      "donors": [],
+      "extra_roots": [
+        "full-v64"
+      ]
+    }
+  ],
+  "root_ios": {
+    "ios2721-": "27.2",
+    "full-": "27.0",
+    "ios2662-": "26.6"
+  }
+}

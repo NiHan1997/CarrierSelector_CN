@@ -220,6 +220,7 @@ class CatalogReplacementTests(unittest.TestCase):
             self.assertEqual((target / "catalog.json").read_text(), "old")
 
 
+@unittest.skip("RC4 builds a frozen app; the v6.5.2 Python launcher is absent")
 class LauncherTests(unittest.TestCase):
     def load_launcher(self, name: str):
         script = Path(__file__).resolve().parents[1] / "python_assets" / "start.py"

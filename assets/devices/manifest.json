@@ -1,0 +1,250 @@
+{
+  "iPhone13,1": {
+    "model": "iPhone 12 mini",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2021-iphone12-mini-colors.png",
+    "original_sha256": "80de743ae2181f795357aa64f697eca9e187f5464ba29abfd31dad12b96c37ef",
+    "file": "iPhone13_1.png",
+    "sha256": "ce958e0537bf2051f307999091ee157d8ce3551e60fd372e3223f1426be07000"
+  },
+  "iPhone13,2": {
+    "model": "iPhone 12",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2021-iphone12-colors.png",
+    "original_sha256": "b20589fa15261db160f33ae685f882b8f2c2f4bc74f3b7cfeea828c8d8c169d8",
+    "file": "iPhone13_2.png",
+    "sha256": "f576e83c02d941ccbd89f04a62d5f6d9e11f37661a975172e4d4aa2316647baf"
+  },
+  "iPhone13,3": {
+    "model": "iPhone 12 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-12-pro/iphone12-pro-colors.jpg",
+    "original_sha256": "df5a109197702dd12b29cc18d031f9292b748ca4a472751aba019c41c4964635",
+    "file": "iPhone13_3.png",
+    "sha256": "88657ea8b24c3724cd886fa590cec82de0d644ccd84decb8a0037140630be3e5"
+  },
+  "iPhone13,4": {
+    "model": "iPhone 12 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-12-pro-max/iphone12-pro-max-colors.jpg",
+    "original_sha256": "62930059df4361650f82dd2831f8aba42a8566e2488250b858e22ecb96eaea0a",
+    "file": "iPhone13_4.png",
+    "sha256": "aee97b824dc02b7c7167e73c0afb1edeb222d64fabc58e109fe32beadab8902c"
+  },
+  "iPhone14,4": {
+    "model": "iPhone 13 mini",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2022-iphone13-mini-colors.png",
+    "original_sha256": "980d1e1d8db13ae6d5644e13211c08f1e7a03745622c3efe797b18a29d724af9",
+    "file": "iPhone14_4.png",
+    "sha256": "765e2a036767fff5d5642a17da53b3967bc0e94d77f1027e24e2c36dafac9ae9"
+  },
+  "iPhone14,5": {
+    "model": "iPhone 13",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2022-spring-iphone13-colors.png",
+    "original_sha256": "5769035bf5e83c2342e13ae71b5d1a7cf04288fc6ff8f1befdb34e46c9c2ff7c",
+    "file": "iPhone14_5.png",
+    "sha256": "7470afea2e61198d7ee9d8829f8d34421f69081681a38a5555eeaaaa0edd8e2b"
+  },
+  "iPhone14,2": {
+    "model": "iPhone 13 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2022-spring-iphone13-pro-colors.png",
+    "original_sha256": "dcf2510a9e611bee84bd16917ab56b6066393852e46d230c340d75025ebccdf6",
+    "file": "iPhone14_2.png",
+    "sha256": "5db742d049eb899c88220412f7f1ebb9076f38b71abfe318f6f8072fe0d1c03d"
+  },
+  "iPhone14,3": {
+    "model": "iPhone 13 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/2022-spring-iphone13-pro-max-colors.png",
+    "original_sha256": "26c5d61d34f2e48566e6446eb9d12682eeeca2e658d0574480b3e3631a868b96",
+    "file": "iPhone14_3.png",
+    "sha256": "203fa2040ddee0be6855f48e920c4151faa59b8925d1f0bc2dc8607ad4a50a57"
+  },
+  "iPhone14,6": {
+    "model": "iPhone SE (3rd generation)",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-se-3rd-gen-colors.png",
+    "original_sha256": "d5114fb70fff1ac8781564c3ce78394084d2255179784b85c5efa278771f2891",
+    "file": "iPhone14_6.png",
+    "sha256": "2858ecbee8485af9a8be4d95dcc054e147e1c4cc81868336737b14dfb2de2f37"
+  },
+  "iPhone14,7": {
+    "model": "iPhone 14",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-colors-spring-2023.png",
+    "original_sha256": "a73b1f8a13f9ff9b3bc066896f745e16d9ec5c4ee6c77e3b58ea98ab9e96b6ef",
+    "file": "iPhone14_7.png",
+    "sha256": "60c7d0282ed67a4e722ff4d8d60944cd45e16b758dc8ad3b2f3db659f9c390e6"
+  },
+  "iPhone14,8": {
+    "model": "iPhone 14 Plus",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-plus-colors-spring-2023.png",
+    "original_sha256": "7c91b723b6d73e38c7467bb68ac9f79de3cb895b40df6b172618879ae6979c2c",
+    "file": "iPhone14_8.png",
+    "sha256": "8e880710e25a358552e8ad8f2f7930f69c7b1b388163798b514db6662a809949"
+  },
+  "iPhone15,2": {
+    "model": "iPhone 14 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-pro-colors.png",
+    "original_sha256": "0f00a4cb89635d6d97437264979b51ba80cd3eeb727e97ff9fe1037660d42b9e",
+    "file": "iPhone15_2.png",
+    "sha256": "913ad9001b56bbff072f1ef601426bc1d2a05c011a0f188e751a48fa7280d09f"
+  },
+  "iPhone15,3": {
+    "model": "iPhone 14 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-14-pro-max-colors.png",
+    "original_sha256": "8d397286a0269672dbc302c66fce3caee1f29ee300d7c265eb9428dd90a9b7a8",
+    "file": "iPhone15_3.png",
+    "sha256": "fe56d3e7457b56b32adca8a0190865319bca91cedbc82140e5511fd39be4b918"
+  },
+  "iPhone15,4": {
+    "model": "iPhone 15",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15.png",
+    "original_sha256": "57742189fd91b8f61bfdefdad8f7692787cd9df55371d837195d0774444dbe5e",
+    "file": "iPhone15_4.png",
+    "sha256": "8857fc2c660c1a26702e08319a3d82d8074a4e1540e2f1e83dbdcd7b01913d29"
+  },
+  "iPhone15,5": {
+    "model": "iPhone 15 Plus",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15-plus.png",
+    "original_sha256": "c6876c9136398acd001d129abe803f534b690edfced3b7c09b6b973324e4de94",
+    "file": "iPhone15_5.png",
+    "sha256": "d5edfa33cfbbb0767be23011950ba5b1eec6dc0c21d2bcc62883bcee36f4a530"
+  },
+  "iPhone16,1": {
+    "model": "iPhone 15 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15-pro.png",
+    "original_sha256": "e91c699fc07e1ad330f7857beb030df4530e1064e379551588501578447b3465",
+    "file": "iPhone16_1.png",
+    "sha256": "5dace5293be70614771c1127c36ea14a4cfecf5b18e7c3d5f99d6cb5a74236df"
+  },
+  "iPhone16,2": {
+    "model": "iPhone 15 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/fall-2023-iphone-colors-iphone-15-pro-max.png",
+    "original_sha256": "22ed10c6986c2c529df0a3d7428d3d5248a9f9760bd7bca13ad590362fd433a6",
+    "file": "iPhone16_2.png",
+    "sha256": "6ebbc1d3661fd44c4b7a55a92ad68291c5710d62be3b6214b690d2bb1ad028cf"
+  },
+  "iPhone17,3": {
+    "model": "iPhone 16",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-colors.png",
+    "original_sha256": "5a9bd8dc9b8be344305533504b1ddca10f029e8ff34950f465748bcfa640119a",
+    "file": "iPhone17_3.png",
+    "sha256": "2876307dd0a11a091a942ad87c79214de4aa8722a7d5c31118a272afdb39f957"
+  },
+  "iPhone17,4": {
+    "model": "iPhone 16 Plus",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-plus-colors.png",
+    "original_sha256": "d7aaf8608af76ac82622a1577239d93682767ac8189312debdd1a470e35704c8",
+    "file": "iPhone17_4.png",
+    "sha256": "e6db5b7204b15269ead759019d537679f61e7af374a0e313ddcf2803bf56a2c1"
+  },
+  "iPhone17,1": {
+    "model": "iPhone 16 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-pro-colors.png",
+    "original_sha256": "88d15adf63c09d41a0b29be563941bbabccbfcf3f09a80ed06a9a9ac1469de06",
+    "file": "iPhone17_1.png",
+    "sha256": "882323240765e4af1909fd3b8a48f542acb93115c638ac1fc2d7a3d713b86e60"
+  },
+  "iPhone17,2": {
+    "model": "iPhone 16 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16-pro-max-colors.png",
+    "original_sha256": "0c178501af4a8640e409593154edfe49378b3096b75073b4c11e54bcd1e362a5",
+    "file": "iPhone17_2.png",
+    "sha256": "3810a8fc124225684d40a29aa5e108c52604859dac5c35563f1e53ec4ba718d2"
+  },
+  "iPhone17,5": {
+    "model": "iPhone 16e",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-16e/iphone-16e-colors.png",
+    "original_sha256": "632b9158c4491acdab9ba88f20fabd48a8e08edd45bf38a9c23cf76f8f7ff8d9",
+    "file": "iPhone17_5.png",
+    "sha256": "515f3747268b138a1dcc0035848ce511044aee459b7bf019248ffdc862e836ec"
+  },
+  "iPhone18,1": {
+    "model": "iPhone 17 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17-pro-colors.png",
+    "original_sha256": "bddaa4243446641f17fb77e5961b63598632e54f531e0c126b7ce8c166c0cf4c",
+    "file": "iPhone18_1.png",
+    "sha256": "55eb39760ef65f5b0a53308d33bdd8743a3f7ea73ee432a5fa9847943f1438ab"
+  },
+  "iPhone18,2": {
+    "model": "iPhone 17 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17-pro-max-colors.png",
+    "original_sha256": "feaffd90d5ed9aaaddc093f1356a68f8ee5199ef0f428d6ecc63d793cb9d602b",
+    "file": "iPhone18_2.png",
+    "sha256": "5f9a179be8efadee8d015e150f8c2e2d6d9eeb6f34c0089237887af205c24bc7"
+  },
+  "iPhone18,3": {
+    "model": "iPhone 17",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17-colors.png",
+    "original_sha256": "781cab3829cf48ba6c5414b8fe705a5ce27542fe30376bb82de67709779d48fb",
+    "file": "iPhone18_3.png",
+    "sha256": "0cb757c1b760854b8a46e184476afd3b94f7f77ebb0dea76c746905f44a5afbb"
+  },
+  "iPhone18,4": {
+    "model": "iPhone Air",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-air-colors.png",
+    "original_sha256": "2a4f2b0474fcde404a082da827970d3aae0d9368b7683610fab4e49a9d564733",
+    "file": "iPhone18_4.png",
+    "sha256": "31f8ada40df03d56dcc0a169f0cd73cf2c61d4a13f3505ccbf3e47f8592ceefc"
+  },
+  "iPhone18,5": {
+    "model": "iPhone 17e",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-17e/iphone-17e-colors.png",
+    "original_sha256": "8b6fb3200c0ebc290161fe69d1b72a594e915cd281b7f6f994b2d0452c0ce1ac",
+    "file": "iPhone18_5.png",
+    "sha256": "fa72d80e2932f460ec95833e834831115fea380a09812d14fd81d4099944d695"
+  },
+  "iPhone19,2": {
+    "model": "iPhone 18 Pro",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-18-pro-colors.png",
+    "original_sha256": "a447c5e74abd6d244cc84d46fb5fa4935d932ace2627b72448d5f35cacd5b93e",
+    "file": "iPhone19_2.png",
+    "sha256": "41776bb115ac0dff842700aa39cd55bc4b7beb20a9b935f1df05281371d3f655"
+  },
+  "iPhone19,3": {
+    "model": "iPhone 18 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-18-pro-max-colors.png",
+    "original_sha256": "b4e1cb5a51847761fb79a6671f6c8ee12bb8704b6614acee039908d5e06c00e8",
+    "file": "iPhone19_3.png",
+    "sha256": "e050c1264957a2db5f812de13a7733b316a914b910cc0c81d0e732e6d5403781"
+  },
+  "iPhone19,7": {
+    "model": "iPhone 18 Pro Max",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-18-pro-max-colors.png",
+    "original_sha256": "b4e1cb5a51847761fb79a6671f6c8ee12bb8704b6614acee039908d5e06c00e8",
+    "file": "iPhone19_7.png",
+    "sha256": "e050c1264957a2db5f812de13a7733b316a914b910cc0c81d0e732e6d5403781"
+  },
+  "iPhone19,4": {
+    "model": "iPhone Duo",
+    "source_page": "https://support.apple.com/en-mide/108044",
+    "source_url": "https://cdsassets.apple.com/live/7WUAS350/images/iphone/iphone-duo/iphone-duo-colors.png",
+    "original_sha256": "9a6fbcc87587bc2fb62980fed71e0b8b9742fc4ec3bdc0a13a46ac4e712b5d2d",
+    "file": "iPhone19_4.png",
+    "sha256": "5d8df3c8913b212b3090da7e56ea5b7ed1e7b976270d615297866b792628e034"
+  }
+}

@@ -1,37 +1,6 @@
-# Apple carrier bundles: downloaded by tools/fetch_catalog.py, never committed
-/embedded_catalog/
-
-# Builds and packaging
-/build*/
-/dist*/
-/out*/
-/release/
-*.zip
-*.7z
-*.ipcc
-# ...unless they are the disposable synthetic fixtures the tests need
-!tests/fixtures/**/*.ipcc
-
-# Runtime data and diagnostics (may contain device information)
-/logs/
-logs/
-*.log
-*.logarchive
-phone-state-*.json
-
-# Python and local environments
 __pycache__/
 *.pyc
-.venv/
-/test_venv/
-.runtime*/
-.pyinstaller-cache*/
-
-# Local editor settings (never published)
-.vscode/
-
-# OS junk
+build-output/
 .DS_Store
-._*
-Thumbs.db
-desktop.ini
+# Branding layout for the DMG must survive a clean checkout.
+!.github/dmg/.DS_Store

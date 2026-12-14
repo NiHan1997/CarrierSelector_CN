@@ -1,0 +1,390 @@
+{
+  "schema": 1,
+  "baseline_archive": "CarrierSelector-RC4-baseline-37af7a0.zip",
+  "baseline_sha256": "ebbbb41268bbefc79e913b354195f0d5360277bab6eb5203839837ea8df00ad6",
+  "user_baseline_git_short": "37af7a0",
+  "historical_mismatches_before_RC4": {
+    "SOURCE-SHA256.txt": [
+      {
+        "path": "carrier_app.py",
+        "historical_sha256": "d641a721a93f5f00d4696057ea9403396ca25cfcb7129df52d21a6506c834977",
+        "archive_sha256": "52bc2b1682a62d6f2e11ac1bdda5c84ab389a7fcb3f382fef0db579e04d1ad89"
+      },
+      {
+        "path": "tools/build_selector_ipcc.py",
+        "historical_sha256": "ba176c4d0dbfced74194d27d9d61baf6f57022d297c8654238999c4a3c4d1186",
+        "archive_sha256": "575a21e76a059faee4f1ddae618cf0fe2b4a3864e8fdf3951decd7dafa6a0aa8"
+      },
+      {
+        "path": "tools/install_prepared_pair.py",
+        "historical_sha256": "ad0b682400d40cb703ca90115b3e2cf5c8e553e723e7fcf3cb801e49795b6b90",
+        "archive_sha256": "55cc77a85a510deccc88cb8141a64cd3d85b13a00b10dc17df67821cedd2446b"
+      },
+      {
+        "path": "tools/read_phone_carrier_state.py",
+        "historical_sha256": "500002f500670b2d9d507029a2829deb2408d32e0187c59fc3831d2877c4b68b",
+        "archive_sha256": "04cd1bca8c65958101a46002a373b83c54c44ec21738e1a762623da0cf64e2a3"
+      },
+      {
+        "path": "carrier_cdn/errors.py",
+        "historical_sha256": "84f9e00a68a99bd6bc8bb90d2812d82e9113211783d6c38ba475c1d48ba9332e",
+        "archive_sha256": "b293f08832cd6b9d4a1bdc4afc252646c74adb2fe3c1d98fb58d84fdad8dfded"
+      },
+      {
+        "path": "carrier_cdn/http.py",
+        "historical_sha256": "e7bd9cb56b12882a4d324978d19e0395ceaf9e85c61e9a50034e73f4c0c7a7c0",
+        "archive_sha256": "b937233129087c388eb83f64ff6c3c7219190481f2dc88a5702be2f0af912d94"
+      },
+      {
+        "path": "carrier_cdn/discovery.py",
+        "historical_sha256": "b714566f4be74719f77405b947a6833fce382e8b432a07f95d917dbb780ac37d",
+        "archive_sha256": "68fdf3df88c2bd17dc85ed0abac15874cb9f101b35053b2db1ee12a140a5c83f"
+      },
+      {
+        "path": "carrier_cdn/cache.py",
+        "historical_sha256": "b0edf3585f71a96645cfc467b18d85d5af736032ec54fd891edb7bc055382279",
+        "archive_sha256": "8a1a30f165d740b9607d1cc9c08b7ae32d57108a19da7b8eb591cd2d15477cab"
+      },
+      {
+        "path": "carrier_cdn/index.py",
+        "historical_sha256": "290920d2f88750b42c33efbdb3890ecf5516547d62a7cb628427c0c0b4bc22ec",
+        "archive_sha256": "2dd8550b3ca16415fdaa3f24cd3b6cf8750fa2bd1d7267dc5515165d6ad2dfe9"
+      },
+      {
+        "path": "carrier_cdn/provider.py",
+        "historical_sha256": "64565b5297629223c3bbb0c1d061c9c54d9be838a6af52f5aa13eb24f7fa39d3",
+        "archive_sha256": "f9e3969e1ea7d5c8c3d23af860e034fb24e7842a72c58b2e1369ff5b05e35875"
+      },
+      {
+        "path": "carrier_cdn/ipsw.py",
+        "historical_sha256": "ee6602e46165b6ba86f5e1db480d204ae1f6200e83112b7d5b63fcc7d9ebd03e",
+        "archive_sha256": "1b01a525f672a39e973ab5255ef82acb5ebf6c881895ce70746f3b1e6630ac1c"
+      }
+    ],
+    "RC3-SHA256.txt": [
+      {
+        "path": "README-BUILD.md",
+        "historical_sha256": "48bb815bb0ee7728eef462ab153d62a1d9f36bbaf979199039cdb8d2a2a29f42",
+        "archive_sha256": "89fa097bdba17ba926091388d4130062fb29e50489769e5f25df092ec167ed67"
+      },
+      {
+        "path": "carrier_app.py",
+        "historical_sha256": "d641a721a93f5f00d4696057ea9403396ca25cfcb7129df52d21a6506c834977",
+        "archive_sha256": "52bc2b1682a62d6f2e11ac1bdda5c84ab389a7fcb3f382fef0db579e04d1ad89"
+      },
+      {
+        "path": "carrier_cdn/cache.py",
+        "historical_sha256": "b0edf3585f71a96645cfc467b18d85d5af736032ec54fd891edb7bc055382279",
+        "archive_sha256": "8a1a30f165d740b9607d1cc9c08b7ae32d57108a19da7b8eb591cd2d15477cab"
+      },
+      {
+        "path": "carrier_cdn/discovery.py",
+        "historical_sha256": "b714566f4be74719f77405b947a6833fce382e8b432a07f95d917dbb780ac37d",
+        "archive_sha256": "68fdf3df88c2bd17dc85ed0abac15874cb9f101b35053b2db1ee12a140a5c83f"
+      },
+      {
+        "path": "carrier_cdn/errors.py",
+        "historical_sha256": "84f9e00a68a99bd6bc8bb90d2812d82e9113211783d6c38ba475c1d48ba9332e",
+        "archive_sha256": "b293f08832cd6b9d4a1bdc4afc252646c74adb2fe3c1d98fb58d84fdad8dfded"
+      },
+      {
+        "path": "carrier_cdn/http.py",
+        "historical_sha256": "e7bd9cb56b12882a4d324978d19e0395ceaf9e85c61e9a50034e73f4c0c7a7c0",
+        "archive_sha256": "b937233129087c388eb83f64ff6c3c7219190481f2dc88a5702be2f0af912d94"
+      },
+      {
+        "path": "carrier_cdn/index.py",
+        "historical_sha256": "290920d2f88750b42c33efbdb3890ecf5516547d62a7cb628427c0c0b4bc22ec",
+        "archive_sha256": "2dd8550b3ca16415fdaa3f24cd3b6cf8750fa2bd1d7267dc5515165d6ad2dfe9"
+      },
+      {
+        "path": "carrier_cdn/ipsw.py",
+        "historical_sha256": "ee6602e46165b6ba86f5e1db480d204ae1f6200e83112b7d5b63fcc7d9ebd03e",
+        "archive_sha256": "1b01a525f672a39e973ab5255ef82acb5ebf6c881895ce70746f3b1e6630ac1c"
+      },
+      {
+        "path": "carrier_cdn/provider.py",
+        "historical_sha256": "64565b5297629223c3bbb0c1d061c9c54d9be838a6af52f5aa13eb24f7fa39d3",
+        "archive_sha256": "f9e3969e1ea7d5c8c3d23af860e034fb24e7842a72c58b2e1369ff5b05e35875"
+      },
+      {
+        "path": "gui_app.py",
+        "historical_sha256": "f52e4febe7f4bd2b28274bd26c9bb7114f355b0a1a101ee33c67f5ec9bb8ddf1",
+        "archive_sha256": "df8f6f6c8ef79807d9d7d4f9a11346d3d035a8132b21bf1c0ec141bde468f21d"
+      },
+      {
+        "path": "gui_backend.py",
+        "historical_sha256": "b365f74a2146175fc34743737887568aa0dfa50ae403adfb677cb9b5e67d5fd2",
+        "archive_sha256": "500efbdbdef17102a7627594923ad97233d7ee1ed938d155a1423ae506ab9846"
+      },
+      {
+        "path": "gui_polish.py",
+        "historical_sha256": "40fecca074795f30cb7785244777b549623c0c972f9ceb409517a5841aa1a7e4",
+        "archive_sha256": "62d255861b3319f689ecd82f49e2b5cbe83a23fc480db70b4f1597058bcecefd"
+      },
+      {
+        "path": "test_gui_polish.py",
+        "historical_sha256": "aedbc9df72e6dde48b2b3ff1125ccd147c9a4842ff6ccc077e2b317f3c21e983",
+        "archive_sha256": "75c14e84cd774ffb36e2911bf6916c55a89efa9269b26dbb0c5864f277bc2661"
+      },
+      {
+        "path": "test_rc2_regressions.py",
+        "historical_sha256": "a428ac776dcfda1d13460c717317f1eb5d8652851edd9e2037ab829bf7f0b494",
+        "archive_sha256": "a3a3b57492823f2cc3fa262d96e004de5e564d4f3d2c84997536dbe5beef3f21"
+      },
+      {
+        "path": "tools/build_selector_ipcc.py",
+        "historical_sha256": "ba176c4d0dbfced74194d27d9d61baf6f57022d297c8654238999c4a3c4d1186",
+        "archive_sha256": "575a21e76a059faee4f1ddae618cf0fe2b4a3864e8fdf3951decd7dafa6a0aa8"
+      },
+      {
+        "path": "tools/install_prepared_pair.py",
+        "historical_sha256": "ad0b682400d40cb703ca90115b3e2cf5c8e553e723e7fcf3cb801e49795b6b90",
+        "archive_sha256": "55cc77a85a510deccc88cb8141a64cd3d85b13a00b10dc17df67821cedd2446b"
+      },
+      {
+        "path": "tools/read_phone_carrier_state.py",
+        "historical_sha256": "500002f500670b2d9d507029a2829deb2408d32e0187c59fc3831d2877c4b68b",
+        "archive_sha256": "04cd1bca8c65958101a46002a373b83c54c44ec21738e1a762623da0cf64e2a3"
+      }
+    ]
+  },
+  "patches": [
+    {
+      "name": "CarrierSelector-RC4-01-virtual-bench.patch",
+      "sha256": "ed840f06e05a7a64dd84bf70651597d2ce1b42b20e952f8be6f24914c3316ff6"
+    },
+    {
+      "name": "CarrierSelector-RC4-02-mts-recovery-catalog.patch",
+      "sha256": "91d07bfc98790919d2b9b3110b7493363f969e89f836bfc64d4970a7301d2073"
+    },
+    {
+      "name": "CarrierSelector-RC4-03-navigation-scroll.patch",
+      "sha256": "af0a3731c44d976281d7ecc9f64e32d5271181c2592ce04cbb778feb2f52a845"
+    },
+    {
+      "name": "CarrierSelector-RC4-04-release-identity.patch",
+      "sha256": "c223b20d085b898fe286d9c0225897d975aa060644240caddd335a25da257d71"
+    },
+    {
+      "name": "CarrierSelector-RC4-05-presentation.patch",
+      "sha256": "cf168523640a2af14d674114d6a760c2836068a825cd4e99cb44e5fb478586e7"
+    },
+    {
+      "name": "CarrierSelector-RC4-06-layout-lifecycle.patch",
+      "sha256": "70d5305bd17913958325de1784d407e4c237b37ff2262e19a5d4516df2254b38"
+    },
+    {
+      "name": "CarrierSelector-RC4-07-macos-runtime.patch",
+      "sha256": "05e4329be513819fffdcbf6e1c68d2883b52d0d14894f471407e7acb31474752"
+    },
+    {
+      "name": "CarrierSelector-RC4-08-operation-matrix.patch",
+      "sha256": "5982f243b75015624cd278b2c0c80e79c53ac2677abe16b19c104a539dea69b9"
+    }
+  ],
+  "manual_corrections": [
+    "patch 07: ZipFS resources extracted and launcher uses resources-9.0.5",
+    "patch 08: strict resolved-path equality on macOS"
+  ],
+  "macos_test_evidence": "User transcript: 221 tests in 31.625s, OK; Tcl/Tk 9.0.5 Aqua, before local build gate.",
+  "scope": "Local-only build inputs reconstructed from user archive and patches. Historical manifests preserved; provenance before the archive and physical device operations not verified. No release authorization.",
+  "changed_from_archive": [
+    {
+      "path": "BUILD-macOS.command",
+      "archive_sha256": "1caf403a74a08a30615dc441de3a6b892361e8118690f705bd7b8c8eeee8d8f3",
+      "rc4_sha256": "a54119bec044e1ee0b3aa2e0be0cb205c442154d025072c506e9d335b8566bed"
+    },
+    {
+      "path": "README-BUILD.md",
+      "archive_sha256": "89fa097bdba17ba926091388d4130062fb29e50489769e5f25df092ec167ed67",
+      "rc4_sha256": "e1d361ffdf6280d73eae7f6fc1cee4783b9b4985109fa0c3d1ba61b831662c9e"
+    },
+    {
+      "path": "build_native.py",
+      "archive_sha256": "a57e8a3f84c34ec6295d06d9febf936ed07957a0c996cb3348251c55e9536004",
+      "rc4_sha256": "7d458db184b9c25d66f8c1a967aa8adf9955cb15a3f1c5b53ff45cd28e1b2b6f"
+    },
+    {
+      "path": "carrier_cdn/provider.py",
+      "archive_sha256": "f9e3969e1ea7d5c8c3d23af860e034fb24e7842a72c58b2e1369ff5b05e35875",
+      "rc4_sha256": "37d579d27492959632f6770af4ba424922ad326f364d4ab6d3b47bc685df372e"
+    },
+    {
+      "path": "embedded_catalog/catalog.json",
+      "archive_sha256": "aa723f35ec649426339a7b152fc462d942890b7a54dc75021038b8454d3e0c2f",
+      "rc4_sha256": "86c051f77004316282741b8e4ad956e990dcd52cab27ba6dfc223592a479c8a8"
+    },
+    {
+      "path": "gui_app.py",
+      "archive_sha256": "df8f6f6c8ef79807d9d7d4f9a11346d3d035a8132b21bf1c0ec141bde468f21d",
+      "rc4_sha256": "a4cbb5cef885d7a685a8b432e8a143a79a596b1303d49f3ba4c60470edc8911c"
+    },
+    {
+      "path": "gui_backend.py",
+      "archive_sha256": "500efbdbdef17102a7627594923ad97233d7ee1ed938d155a1423ae506ab9846",
+      "rc4_sha256": "95c5d441cbe86e88917c5ec68bb791e406c076a8e4fbf44239e56e5d5f030828"
+    },
+    {
+      "path": "release_info.py",
+      "archive_sha256": null,
+      "rc4_sha256": "2e7625539cde4f3233121d705e92a9c7f9212243789f56731a13e65033a10e48"
+    },
+    {
+      "path": "test_core_audit.py",
+      "archive_sha256": "d627deffa92014601ef1cbe393322249d1f862e753ef6b1efd786f4445961d3a",
+      "rc4_sha256": "e54d2c1894aa8ab81efa277cd7d44e4cf0f0cad28bc4af21b87cd3e51baacc61"
+    },
+    {
+      "path": "test_gui_polish.py",
+      "archive_sha256": "75c14e84cd774ffb36e2911bf6916c55a89efa9269b26dbb0c5864f277bc2661",
+      "rc4_sha256": "186b2b0c0b2c720eb9510a7ced01491d8d9de9331481c90d2ebe0e7b95772f64"
+    },
+    {
+      "path": "test_rc4_build_gate.py",
+      "archive_sha256": null,
+      "rc4_sha256": "59f4d2585d120d516c9fd89634e9b6ae6d86ab07215769146838a0d3749079fe"
+    },
+    {
+      "path": "test_rc4_operations.py",
+      "archive_sha256": null,
+      "rc4_sha256": "51a3bd9f36fc0e463a71feab38c5d65f11ed6de7edc9d7c384b4e0ee2436bcea"
+    },
+    {
+      "path": "test_rc4_presentation.py",
+      "archive_sha256": null,
+      "rc4_sha256": "7b8d3369bbdd7a670eedb82e808a402c1f2d5bc3fec44db78f228699ecdfceab"
+    },
+    {
+      "path": "test_release_info.py",
+      "archive_sha256": null,
+      "rc4_sha256": "e102b73e47b0afcbb04443217c972924f84c8569e17cc8dda2bc7f37a958be28"
+    },
+    {
+      "path": "test_virtual_iphone_bench.py",
+      "archive_sha256": "850278214ec1a5821c8a7d586f647b2b3e89d18d0e064fb0644c53b40e0aab02",
+      "rc4_sha256": "5703045229f4af8f9c2d7b0b76956ebdc273e375bd85ef607d9936f1603d7d76"
+    },
+    {
+      "path": "tools/find_update_pair.py",
+      "archive_sha256": null,
+      "rc4_sha256": "192e1d27f49aa7c68278a38d9cda5da46e58e64e1035bf55bb6b1eddfc5661b4"
+    },
+    {
+      "path": "tools/run_macos_tk905.sh",
+      "archive_sha256": null,
+      "rc4_sha256": "f7bbd5b8a016433acd168ae758b623c29dd5558dcbc305b9351c7062aa6b98fb"
+    },
+    {
+      "path": "virtual_iphone_bench.py",
+      "archive_sha256": "f2c2a33134eb7b53ad314aa60952a51fbae0df154cc78188c9ea3cf690e718d2",
+      "rc4_sha256": "e475d87973451c348d00d5acb5a91467be9fb8bacead5b6748b383d51605bb3c"
+    },
+    {
+      "path": "test_rc4_geometry.py",
+      "archive_sha256": null,
+      "rc4_sha256": "0a80731268cc677e5beab8e7d8b1bb1bc539e603a87791043bd8cb9e65e1a187"
+    },
+    {
+      "path": "carrier_app.py",
+      "archive_sha256": "52bc2b1682a62d6f2e11ac1bdda5c84ab389a7fcb3f382fef0db579e04d1ad89",
+      "rc4_sha256": "c14ea03bc4b0772cda9b6566ae02d9814e475884a6cac60f371492002c5a5b49"
+    },
+    {
+      "path": "test_rc4_defects.py",
+      "archive_sha256": null,
+      "rc4_sha256": "4c84f3e3e1ea51ce9c876e50a9630b7ef803b7a79a3cd63dd939cf36d8174b4c"
+    },
+    {
+      "path": "test_gui_legacy_invariants.py",
+      "archive_sha256": null,
+      "rc4_sha256": "89780d87ce59f761e600b7daa384cd3037c110b467b2472a3199388c59349c37"
+    },
+    {
+      "path": "test_rc4_cdn_ipsw.py",
+      "archive_sha256": null,
+      "rc4_sha256": "fcf87d029114b24c66378017ab78f5008f51d2c3bfbd4aaee46e593bc309ada2"
+    },
+    {
+      "path": "test_rc4_build_infrastructure.py",
+      "archive_sha256": null,
+      "rc4_sha256": "d78e2fe360661eb885d1d2ee385e280a7114d0240cc2ef7d0beb1ea5ad6f1a91"
+    },
+    {
+      "path": "stress_rc4.py",
+      "archive_sha256": null,
+      "rc4_sha256": "87d1fe3110a32eba2ee12ba34fce88fda15396f3bbd82e24f923332b44faf641"
+    },
+    {
+      "path": "tests/rc4_support.py",
+      "archive_sha256": null,
+      "rc4_sha256": "5ed6f9cff8c00f74f787a4c446ba84fe366b0e933320f38b5265c1358d6235b3"
+    },
+    {
+      "path": "capture_pages.py",
+      "archive_sha256": null,
+      "rc4_sha256": "cdd37994dded792b8a10832ded58f25adf8a3069a1b0491727632ca9e0253d6f"
+    },
+    {
+      "path": "test_rc4_gui_pages.py",
+      "archive_sha256": null,
+      "rc4_sha256": "a938d4814713a8275b904cdae96f51cdcf4a1576a041f562d76deb9e8b9b6320"
+    },
+    {
+      "path": "test_rc4_gui_text_invariants.py",
+      "archive_sha256": null,
+      "rc4_sha256": "679ec212790b4942bac032837d2cc34d32cf69b4f6cc2471674e412009554a05"
+    },
+    {
+      "path": "test_rc4_core_interactive.py",
+      "archive_sha256": null,
+      "rc4_sha256": "2f7890c5198206e43214e4c0ed41798ad0491bf964604f19f45545485a1cfde7"
+    },
+    {
+      "path": "test_rc4_extensions.py",
+      "archive_sha256": null,
+      "rc4_sha256": "0d883460047dad0a6c710033de80beb597ccd6ddb219fe269b1f2db7ef1f221c"
+    }
+  ],
+  "local_gui_correction": {
+    "base_manifest_sha256": "2905642625105befa6ad5ea0e213f121d8773bd10a440c936c02bbc4938d4475",
+    "previous_source_hashes": {
+      "gui_app.py": "6aa73064eb24d58c7ad98d73b21977f09f6ca85f96b945a75b1c68bbdb21d940",
+      "test_gui_polish.py": "3a4d1b703e231b08a44de35204e23dd61bd6a3753f92e229d974b9ae49fc58a2",
+      "test_rc4_presentation.py": "a3670ffa3ffefbfae7a8ae920ac85b04baced05432f802e93ed8a649dc01b65e"
+    },
+    "scope": "Header and download progress, compact rounded confirmation with conditional scrolling, UI exception guard, notice style and GUI regressions. Core, real device transport and distribution policy unchanged.",
+    "validation": "Linux Python 3.13.5 Tk 8.6 via Xvfb: 179 passed, 10 errors due to missing pymobiledevice3, 2 Tk9-only skipped; no failing assertions. All 17 presentation and geometry tests passed on large display. Native and virtual-phone end-to-end gates remain open.",
+    "geometry_revision": {
+      "scope": "Initial 1600x980 geometry bounded by screen, compact portrait layout for smaller displays, wrapped selection notes without width feedback, column sizing and four dual-SIM geometry regression methods. Minimum size and overflow fallback retained. No device/core changes.",
+      "test_evidence": "Linux Xvfb 2560x1600 and 1920x1080: four geometry tests; 1440x900: three applicable tests (large-window resize not applicable). Three initial geometry failures reproduced before correction; separate small-screen device and column overflows reproduced before correction."
+    }
+  },
+  "patch_history": {
+    "recorded_patch_files": 8,
+    "owner_claim": "patches 1-10 v2",
+    "patches_9_10": "not present in the supplied artifacts; contents, hashes and application order are unverified",
+    "note": "RC4-SHA256.txt is authoritative for the frozen local bytes; it does not establish the history of those bytes."
+  },
+  "final_test_evidence": {
+    "manifest_rows": 373,
+    "tests": "Ran 235 tests, OK, 0 skipped",
+    "runtime": "Python 3.14.10, Tcl/Tk 9.0.5 Aqua, macOS arm64",
+    "log": "~/Desktop/CarrierSelector-RC4-TEST-10-v2.log"
+  },
+  "unverified": [
+    "final-freeze native .app (built before the 19:56 source freeze)",
+    "final-freeze native .app rebuild",
+    "macOS Intel, Windows x64 and macOS 11 runtime",
+    "macOS Intel/Windows/macOS 11 runtime",
+    "patch contents and application order for patches 1-10 v2",
+    "physical iPhone operations"
+  ],
+  "ported_tests": {
+    "source": "github carrierselector/CarrierSelector v6.5.2 (9c5c651cce46a7c98b0c6382ebdd38a7e37889d4)",
+    "matrix": "work/engineering/2026-12-09-rc4-legacy-matrix.csv",
+    "methods": 808,
+    "ported_files": 19,
+    "note": "tests/ is covered by RC4-SHA256.txt; individual legacy test files are not listed in changed_from_archive."
+  }
+}

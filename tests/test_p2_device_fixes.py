@@ -52,8 +52,9 @@ class IdentityTests(unittest.IsolatedAsyncioTestCase):
                 self.assertFalse(result["imsi"] and result["iccid"])
 
     async def test_corroborated_pair_is_allowed(self):
-        result = await self.read({reader.ICCID_KEY: "card-a"}, ("subscriber-a", "card-a"))
-        self.assertEqual((result["imsi"], result["iccid"]), ("subscriber-a", "card-a"))
+        result = await self.read({"MCC": "250", "MNC": "01", reader.ICCID_KEY: "card-a"},
+                                   ("250011234567890", "card-a"))
+        self.assertEqual((result["imsi"], result["iccid"]), ("250011234567890", "card-a"))
         self.assertFalse(result["conflict"])
 
     async def test_ambiguous_dual_source_is_rejected(self):
@@ -224,8 +225,11 @@ class ResetLivenessTests(unittest.IsolatedAsyncioTestCase):
                 await asyncio.Event().wait()
             item = {"state": {"slot": "kOne", "udid": "device-a"},
                     "digest": "digest", "selector": "target", "payload": b"test"}
-            initial = {"udid": "device-a", "lines": []}
-            current = {"udid": "device-b" if mode == "changed" else "device-a", "lines": []}
+            initial = {"udid": "device-a", "product": "iPhone16,1", "hardware": "D83AP",
+                       "version": "27.2", "build": "24B156", "lines": []}
+            current = {"udid": "device-b" if mode == "changed" else "device-a",
+                       "product": "iPhone16,1", "hardware": "D83AP",
+                       "version": "27.2", "build": "24B156", "lines": []}
             send = mock.AsyncMock()
             with self.subTest(mode=mode), \
                     mock.patch.object(carrier_app, "read_states", mock.AsyncMock(side_effect=[initial, current])), \

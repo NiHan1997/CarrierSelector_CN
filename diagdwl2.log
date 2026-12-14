@@ -1,0 +1,804 @@
+linux	Set up job	﻿2026-12-12T23:58:40.4854680Z Current runner version: '2.338.2'
+linux	Set up job	2026-12-12T23:58:40.4892761Z ##[group]Runner Image Provisioner
+linux	Set up job	2026-12-12T23:58:40.4894230Z Hosted Compute Agent
+linux	Set up job	2026-12-12T23:58:40.4895263Z Version: 20261207.648
+linux	Set up job	2026-12-12T23:58:40.4896331Z Commit: 28fb6ac5947595b6550f32bd231881ac121b6eb5
+linux	Set up job	2026-12-12T23:58:40.4898307Z Build Date: 2026-12-07T12:11:09Z
+linux	Set up job	2026-12-12T23:58:40.4899545Z Worker ID: {abad13de-a4fc-43e3-a5d8-1bcfe8c6a7ed}
+linux	Set up job	2026-12-12T23:58:40.4900929Z Region: eastus
+linux	Set up job	2026-12-12T23:58:40.4902207Z Cloud: Azure
+linux	Set up job	2026-12-12T23:58:40.4903307Z ##[endgroup]
+linux	Set up job	2026-12-12T23:58:40.4906262Z ##[group]Operating System
+linux	Set up job	2026-12-12T23:58:40.4907396Z Ubuntu
+linux	Set up job	2026-12-12T23:58:40.4908524Z 22.04.5
+linux	Set up job	2026-12-12T23:58:40.4909483Z LTS
+linux	Set up job	2026-12-12T23:58:40.4910425Z ##[endgroup]
+linux	Set up job	2026-12-12T23:58:40.4911506Z ##[group]Runner Image
+linux	Set up job	2026-12-12T23:58:40.4912862Z Image: ubuntu-22.04
+linux	Set up job	2026-12-12T23:58:40.4914062Z Version: 20261207.385.1
+linux	Set up job	2026-12-12T23:58:40.4915982Z Included Software: https://github.com/actions/runner-images/blob/ubuntu22/20261207.385/images/ubuntu/Ubuntu2204-Readme.md
+linux	Set up job	2026-12-12T23:58:40.4919229Z Image Release: https://github.com/actions/runner-images/releases/tag/ubuntu22%2F20261207.385
+linux	Set up job	2026-12-12T23:58:40.4920997Z ##[endgroup]
+linux	Set up job	2026-12-12T23:58:40.4923387Z ##[group]GITHUB_TOKEN Permissions
+linux	Set up job	2026-12-12T23:58:40.4926607Z Contents: read
+linux	Set up job	2026-12-12T23:58:40.4927773Z Metadata: read
+linux	Set up job	2026-12-12T23:58:40.4928771Z ##[endgroup]
+linux	Set up job	2026-12-12T23:58:40.4932234Z Secret source: Actions
+linux	Set up job	2026-12-12T23:58:40.4933923Z Cache mode: write
+linux	Set up job	2026-12-12T23:58:40.4935473Z Prepare workflow directory
+linux	Set up job	2026-12-12T23:58:40.5397463Z Prepare all required actions
+linux	Set up job	2026-12-12T23:58:40.5476202Z Getting action download info
+linux	Set up job	2026-12-12T23:58:40.8320792Z Download action repository 'actions/checkout@11d5960a326750d5838078e36cf38b85af677262' (SHA:11d5960a326750d5838078e36cf38b85af677262)
+linux	Set up job	2026-12-12T23:58:41.0352463Z Complete job name: linux
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	﻿2026-12-12T23:58:41.1515960Z ##[group]Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1517572Z with:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1518142Z   ref: release/7.0.0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1518723Z   repository: carrierselector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1523171Z   token: ***
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1523683Z   ssh-strict: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1524173Z   ssh-user: git
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1524670Z   persist-credentials: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1525216Z   clean: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1525760Z   sparse-checkout-cone-mode: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1526349Z   fetch-depth: 1
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1526825Z   fetch-tags: false
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1527338Z   show-progress: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1527853Z   lfs: false
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1528313Z   submodules: false
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1528814Z   set-safe-directory: true
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1529390Z   allow-unsafe-pr-checkout: false
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.1530319Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3816412Z Syncing repository: carrierselector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3820032Z ##[group]Getting Git version info
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3822266Z Working directory is '/home/runner/work/CarrierSelector/CarrierSelector'
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3825233Z [command]/usr/bin/git version
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3914338Z git version 2.56.1
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3941168Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3959368Z Temporarily overriding HOME='/home/runner/work/_temp/c0774763-5d6c-4f06-a364-67b7ba83dd03' before making global git config changes
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3964052Z Adding repository directory to the temporary git global config as a safe directory
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.3968061Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/CarrierSelector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4022805Z Deleting the contents of '/home/runner/work/CarrierSelector/CarrierSelector'
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4027410Z ##[group]Initializing the repository
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4034575Z [command]/usr/bin/git init /home/runner/work/CarrierSelector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4169445Z hint: Using 'master' as the name for the initial branch. This default branch name
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4173421Z hint: will change to "main" in Git 3.0. To configure the initial branch name
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4177225Z hint: to use in all of your new repositories, which will suppress this warning,
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4180078Z hint: call:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4181603Z hint:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4183775Z hint: 	git config --global init.defaultBranch <name>
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4186163Z hint:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4188453Z hint: Names commonly chosen instead of 'master' are 'main', 'trunk' and
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4192528Z hint: 'development'. The just-created branch can be renamed via this command:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4194670Z hint:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4195813Z hint: 	git branch -m <name>
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4197491Z hint:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4199924Z hint: Disable this message with "git config set advice.defaultBranchName false"
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4204488Z Initialized empty Git repository in /home/runner/work/CarrierSelector/CarrierSelector/.git/
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4211559Z [command]/usr/bin/git remote add origin https://github.com/carrierselector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4247218Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4249333Z ##[group]Disabling automatic garbage collection
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4252076Z [command]/usr/bin/git config --local gc.auto 0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4307411Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4311050Z ##[group]Setting up auth
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4339471Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4380189Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4919591Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.4980946Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5309870Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5340034Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5630225Z [command]/usr/bin/git config --local http.https://github.com/.extraheader AUTHORIZATION: basic ***
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5691581Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5704529Z ##[group]Fetching the repository
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.5708718Z [command]/usr/bin/git -c protocol.version=2 fetch --no-tags --prune --no-recurse-submodules --depth=1 origin +refs/heads/release/7.0.0*:refs/remotes/origin/release/7.0.0* +refs/tags/release/7.0.0*:refs/tags/release/7.0.0*
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9385147Z From https://github.com/carrierselector/CarrierSelector
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9389426Z  * [new branch]      release/7.0.0 -> origin/release/7.0.0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9396449Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9399431Z ##[group]Determining the checkout info
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9405463Z [command]/usr/bin/git branch --list --remote origin/release/7.0.0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9440752Z   origin/release/7.0.0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9448037Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9452593Z [command]/usr/bin/git sparse-checkout disable
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9512610Z [command]/usr/bin/git config --local --unset-all extensions.worktreeConfig
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9554858Z ##[group]Checking out the ref
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:41.9557937Z [command]/usr/bin/git checkout --progress --force -B release/7.0.0 refs/remotes/origin/release/7.0.0
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:42.0065479Z Switched to a new branch 'release/7.0.0'
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:42.0068551Z branch 'release/7.0.0' set up to track 'origin/release/7.0.0'.
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:42.0079910Z ##[endgroup]
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:42.0127349Z [command]/usr/bin/git log -1 --format=%H
+linux	Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:58:42.0160560Z 64c1a201b79ff10ea7f9bbc89248643bcfda725a
+linux	Install the pinned runtime	﻿2026-12-12T23:58:42.0978259Z Prepare all required actions
+linux	Install the pinned runtime	2026-12-12T23:58:42.0981048Z Getting action download info
+linux	Install the pinned runtime	2026-12-12T23:58:42.2724552Z Download action repository 'actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830' (SHA:0057852bfaa89a56745cba8c7296529d2fc39830)
+linux	Install the pinned runtime	2026-12-12T23:58:42.4769995Z ##[group]Run ./.github/actions/runtime
+linux	Install the pinned runtime	2026-12-12T23:58:42.4771153Z with:
+linux	Install the pinned runtime	2026-12-12T23:58:42.4772133Z   runtime-key: linux-x64
+linux	Install the pinned runtime	2026-12-12T23:58:42.4773106Z   build-tcltk: false
+linux	Install the pinned runtime	2026-12-12T23:58:42.4774016Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:42.4861296Z ##[start-action display=Restore the pinned Python archive;id=runtime.cache-python]
+linux	Install the pinned runtime	2026-12-12T23:58:42.5660985Z ##[group]Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+linux	Install the pinned runtime	2026-12-12T23:58:42.5662839Z with:
+linux	Install the pinned runtime	2026-12-12T23:58:42.5663826Z   path: .runtime/downloads
+linux	Install the pinned runtime	2026-12-12T23:58:42.5665711Z   key: pbs-archive-Linux-X64-linux-x64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:42.5667774Z   enableCrossOsArchive: false
+linux	Install the pinned runtime	2026-12-12T23:58:42.5668813Z   fail-on-cache-miss: false
+linux	Install the pinned runtime	2026-12-12T23:58:42.5669872Z   lookup-only: false
+linux	Install the pinned runtime	2026-12-12T23:58:42.5670795Z   save-always: false
+linux	Install the pinned runtime	2026-12-12T23:58:42.5671687Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:42.6896533Z (node:2057) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Install the pinned runtime	2026-12-12T23:58:42.6901385Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Install the pinned runtime	2026-12-12T23:58:42.7517175Z Cache hit for: pbs-archive-Linux-X64-linux-x64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:42.7644458Z (node:2057) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+linux	Install the pinned runtime	2026-12-12T23:58:43.3089005Z Received 76250376 of 76250376 (100.0%), 142.3 MBs/sec
+linux	Install the pinned runtime	2026-12-12T23:58:43.3091339Z Cache Size: ~73 MB (76250376 B)
+linux	Install the pinned runtime	2026-12-12T23:58:43.3125123Z [command]/usr/bin/tar -xf /home/runner/work/_temp/a54bedbe-ea4c-4404-b9cb-802e96f436b5/cache.tzst -P -C /home/runner/work/CarrierSelector/CarrierSelector --use-compress-program unzstd
+linux	Install the pinned runtime	2026-12-12T23:58:43.4490668Z Cache restored successfully
+linux	Install the pinned runtime	2026-12-12T23:58:43.4860383Z Cache restored from key: pbs-archive-Linux-X64-linux-x64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:43.5177958Z ##[end-action id=runtime.cache-python;outcome=success;conclusion=success;duration_ms=1031]
+linux	Install the pinned runtime	2026-12-12T23:58:43.5190745Z ##[start-action display=Download, verify and extract Python (Linux/macOS);id=runtime.__run]
+linux	Install the pinned runtime	2026-12-12T23:58:43.5246008Z ##[group]Run set -euo pipefail
+linux	Install the pinned runtime	2026-12-12T23:58:43.5246541Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5246958Z ^[[36;1mmkdir -p .runtime/downloads^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5247430Z ^[[36;1mread -r FILE URL SHA < <(python3 - <<'PY'^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5247881Z ^[[36;1mimport json, os^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5248366Z ^[[36;1mdata = json.load(open(".github/runtime.json", encoding="utf-8"))^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5249018Z ^[[36;1mentry = data["python"]["platforms"][os.environ["RUNTIME_KEY"]]^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5249782Z ^[[36;1murl = data["python"]["url_template"].format(release=data["python"]["release"], file=entry["file"])^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5250462Z ^[[36;1mprint(entry["file"], url, entry["sha256"])^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5250883Z ^[[36;1mPY^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5251177Z ^[[36;1m)^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5251573Z ^[[36;1mif [ ! -f ".runtime/downloads/$FILE" ]; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5252409Z ^[[36;1m  curl -fL --retry 3 --retry-delay 5 -o ".runtime/downloads/$FILE" "$URL"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5252939Z ^[[36;1mfi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5253310Z ^[[36;1mif command -v sha256sum >/dev/null 2>&1; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5253867Z ^[[36;1m  ACTUAL=$(sha256sum ".runtime/downloads/$FILE" | awk '{print $1}')^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5254371Z ^[[36;1melse^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5254850Z ^[[36;1m  ACTUAL=$(shasum -a 256 ".runtime/downloads/$FILE" | awk '{print $1}')^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5255662Z ^[[36;1mfi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5255982Z ^[[36;1mif [ "$ACTUAL" != "$SHA" ]; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5256634Z ^[[36;1m  echo "runtime checksum mismatch: $ACTUAL != $SHA" >&2^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5257094Z ^[[36;1m  exit 1^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5257397Z ^[[36;1mfi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5257730Z ^[[36;1mrm -rf .runtime/python^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5258124Z ^[[36;1mmkdir -p .runtime/python^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5258677Z ^[[36;1mtar -xzf ".runtime/downloads/$FILE" -C .runtime/python --strip-components=1^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5259310Z ^[[36;1mecho "CS_PYTHON_ARCHIVE_SHA=$SHA" >> "$GITHUB_ENV"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:43.5496361Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+linux	Install the pinned runtime	2026-12-12T23:58:43.5497222Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:43.5497692Z   RUNTIME_KEY: linux-x64
+linux	Install the pinned runtime	2026-12-12T23:58:43.5498232Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:45.4491637Z ##[end-action id=runtime.__run;outcome=success;conclusion=success;duration_ms=1929]
+linux	Install the pinned runtime	2026-12-12T23:58:45.4497386Z ##[start-action display=Download, verify and extract Python (Windows);id=runtime.__run_2]
+linux	Install the pinned runtime	2026-12-12T23:58:45.4507418Z ##[end-action id=runtime.__run_2;outcome=skipped;conclusion=skipped;duration_ms=0]
+linux	Install the pinned runtime	2026-12-12T23:58:45.4511160Z ##[start-action display=Verify the Python runtime identity;id=runtime.verify-python]
+linux	Install the pinned runtime	2026-12-12T23:58:45.4534006Z ##[group]Run set -euo pipefail
+linux	Install the pinned runtime	2026-12-12T23:58:45.4534351Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:45.4534908Z ^[[36;1mif [ "$RUNNER_OS" = "Windows" ]; then PY=".runtime/python/python.exe"; else PY=".runtime/python/bin/python3.14"; fi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:45.4535489Z ^[[36;1mtest -x "$PY"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:45.4535790Z ^[[36;1m"$PY" .github/scripts/verify_runtime.py^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:45.4536154Z ^[[36;1mecho "python=$PY" >> "$GITHUB_OUTPUT"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:45.4597722Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+linux	Install the pinned runtime	2026-12-12T23:58:45.4598158Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:45.4598599Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:45.4599165Z   RUNTIME_KEY: linux-x64
+linux	Install the pinned runtime	2026-12-12T23:58:45.4599449Z   CS_RUNTIME_KEY: linux-x64
+linux	Install the pinned runtime	2026-12-12T23:58:45.4599745Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:45.5744741Z verify_runtime: OK (cpython-3.14.10+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz, 3.14.10)
+linux	Install the pinned runtime	2026-12-12T23:58:45.5816371Z ##[end-action id=runtime.verify-python;outcome=success;conclusion=success;duration_ms=130]
+linux	Install the pinned runtime	2026-12-12T23:58:45.5819305Z ##[start-action display=Restore the pinned Tcl/Tk 9.0.4 sources (Linux);id=runtime.cache-tcltk-linux-src]
+linux	Install the pinned runtime	2026-12-12T23:58:45.6517211Z ##[group]Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+linux	Install the pinned runtime	2026-12-12T23:58:45.6517725Z with:
+linux	Install the pinned runtime	2026-12-12T23:58:45.6517967Z   path: .runtime/tcltk904-src
+linux	Install the pinned runtime	2026-12-12T23:58:45.6518528Z   key: tcltk904-src-linux-X64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:45.6519137Z   enableCrossOsArchive: false
+linux	Install the pinned runtime	2026-12-12T23:58:45.6519434Z   fail-on-cache-miss: false
+linux	Install the pinned runtime	2026-12-12T23:58:45.6519715Z   lookup-only: false
+linux	Install the pinned runtime	2026-12-12T23:58:45.6519974Z   save-always: false
+linux	Install the pinned runtime	2026-12-12T23:58:45.6520244Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:45.6520664Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:45.6521475Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install the pinned runtime	2026-12-12T23:58:45.6522243Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:45.7703888Z (node:2100) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Install the pinned runtime	2026-12-12T23:58:45.7705489Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Install the pinned runtime	2026-12-12T23:58:45.8427012Z Cache hit for: tcltk904-src-linux-X64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:45.8544445Z (node:2100) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+linux	Install the pinned runtime	2026-12-12T23:58:46.0791134Z Received 16480025 of 16480025 (100.0%), 81.0 MBs/sec
+linux	Install the pinned runtime	2026-12-12T23:58:46.0792975Z Cache Size: ~16 MB (16480025 B)
+linux	Install the pinned runtime	2026-12-12T23:58:46.0825713Z [command]/usr/bin/tar -xf /home/runner/work/_temp/4aefcecc-8db6-40fc-9ea5-793cffd1a595/cache.tzst -P -C /home/runner/work/CarrierSelector/CarrierSelector --use-compress-program unzstd
+linux	Install the pinned runtime	2026-12-12T23:58:46.1141199Z Cache restored successfully
+linux	Install the pinned runtime	2026-12-12T23:58:46.1258839Z Cache restored from key: tcltk904-src-linux-X64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4
+linux	Install the pinned runtime	2026-12-12T23:58:46.1359282Z ##[end-action id=runtime.cache-tcltk-linux-src;outcome=success;conclusion=success;duration_ms=553]
+linux	Install the pinned runtime	2026-12-12T23:58:46.1363923Z ##[start-action display=Download and verify Tcl/Tk 9.0.4 sources (Linux);id=runtime.__run_3]
+linux	Install the pinned runtime	2026-12-12T23:58:46.1389787Z ##[group]Run set -euo pipefail
+linux	Install the pinned runtime	2026-12-12T23:58:46.1390169Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1390505Z ^[[36;1mmkdir -p .runtime/tcltk904-src^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1390848Z ^[[36;1mfor name in tcl tk; do^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1391249Z ^[[36;1m  read -r FILE URL SHA < <(python3 - "$name" <<'PY'^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1391660Z ^[[36;1mimport json, sys^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1392310Z ^[[36;1mdata = json.load(open(".github/runtime.json", encoding="utf-8"))^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1392811Z ^[[36;1mentry = data["tcltk"]["linux"][sys.argv[1]]^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1393245Z ^[[36;1mprint(entry["file"], entry["url"], entry["sha256"])^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1393632Z ^[[36;1mPY^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1393858Z ^[[36;1m  )^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1394147Z ^[[36;1m  if [ ! -f ".runtime/tcltk904-src/$FILE" ]; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1394666Z ^[[36;1m    curl -fL --retry 3 --retry-delay 5 -o ".runtime/tcltk904-src/$FILE" "$URL"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1395137Z ^[[36;1m  fi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1395503Z ^[[36;1m  ACTUAL=$(sha256sum ".runtime/tcltk904-src/$FILE" | awk '{print $1}')^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1395982Z ^[[36;1m  if [ "$ACTUAL" != "$SHA" ]; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1396385Z ^[[36;1m    echo "$FILE checksum mismatch: $ACTUAL != $SHA" >&2^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1421242Z ^[[36;1m    exit 1^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1421709Z ^[[36;1m  fi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1422251Z ^[[36;1mdone^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.1483268Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+linux	Install the pinned runtime	2026-12-12T23:58:46.1483686Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:46.1484128Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:46.1484896Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install the pinned runtime	2026-12-12T23:58:46.1485441Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:46.2684617Z ##[end-action id=runtime.__run_3;outcome=success;conclusion=success;duration_ms=131]
+linux	Install the pinned runtime	2026-12-12T23:58:46.2688052Z ##[start-action display=Restore the built Xft Tcl/Tk 9.0.4 (Linux);id=runtime.cache-tcltk-linux-build]
+linux	Install the pinned runtime	2026-12-12T23:58:46.3381101Z ##[group]Run actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830
+linux	Install the pinned runtime	2026-12-12T23:58:46.3381521Z with:
+linux	Install the pinned runtime	2026-12-12T23:58:46.3381757Z   path: .runtime/tcltk904
+linux	Install the pinned runtime	2026-12-12T23:58:46.3382611Z   key: tcltk904-xft-linux-X64-12c342400a181a3dceabf9ebb1c2b6845c3852c58f82b421883585011cf4209c
+linux	Install the pinned runtime	2026-12-12T23:58:46.3383205Z   enableCrossOsArchive: false
+linux	Install the pinned runtime	2026-12-12T23:58:46.3383498Z   fail-on-cache-miss: false
+linux	Install the pinned runtime	2026-12-12T23:58:46.3383763Z   lookup-only: false
+linux	Install the pinned runtime	2026-12-12T23:58:46.3384001Z   save-always: false
+linux	Install the pinned runtime	2026-12-12T23:58:46.3384240Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:46.3384638Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:46.3385361Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install the pinned runtime	2026-12-12T23:58:46.3385883Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:46.4686648Z (node:2142) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Install the pinned runtime	2026-12-12T23:58:46.4688113Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Install the pinned runtime	2026-12-12T23:58:46.5285904Z Cache hit for: tcltk904-xft-linux-X64-12c342400a181a3dceabf9ebb1c2b6845c3852c58f82b421883585011cf4209c
+linux	Install the pinned runtime	2026-12-12T23:58:46.5422958Z (node:2142) [DEP0169] DeprecationWarning: `url.parse()` behavior is not standardized and prone to errors that have security implications. Use the WHATWG URL API instead. CVEs are not issued for `url.parse()` vulnerabilities.
+linux	Install the pinned runtime	2026-12-12T23:58:46.6897527Z Received 7091230 of 7091230 (100.0%), 62.0 MBs/sec
+linux	Install the pinned runtime	2026-12-12T23:58:46.6898240Z Cache Size: ~7 MB (7091230 B)
+linux	Install the pinned runtime	2026-12-12T23:58:46.6927858Z [command]/usr/bin/tar -xf /home/runner/work/_temp/42cb0dcf-b2c4-4c88-8343-f82f48ada655/cache.tzst -P -C /home/runner/work/CarrierSelector/CarrierSelector --use-compress-program unzstd
+linux	Install the pinned runtime	2026-12-12T23:58:46.8193126Z Cache restored successfully
+linux	Install the pinned runtime	2026-12-12T23:58:46.8289195Z Cache restored from key: tcltk904-xft-linux-X64-12c342400a181a3dceabf9ebb1c2b6845c3852c58f82b421883585011cf4209c
+linux	Install the pinned runtime	2026-12-12T23:58:46.8371243Z ##[end-action id=runtime.cache-tcltk-linux-build;outcome=success;conclusion=success;duration_ms=568]
+linux	Install the pinned runtime	2026-12-12T23:58:46.8375625Z ##[start-action display=Build Xft Tcl/Tk 9.0.4 in the pinned container (Linux);id=runtime.__run_4]
+linux	Install the pinned runtime	2026-12-12T23:58:46.8385860Z ##[end-action id=runtime.__run_4;outcome=skipped;conclusion=skipped;duration_ms=0]
+linux	Install the pinned runtime	2026-12-12T23:58:46.8388329Z ##[start-action display=Verify the Xft Tcl/Tk 9.0.4 build (Linux);id=runtime.__run_5]
+linux	Install the pinned runtime	2026-12-12T23:58:46.8411689Z ##[group]Run set -euo pipefail
+linux	Install the pinned runtime	2026-12-12T23:58:46.8412319Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.8412782Z ^[[36;1mTKINTER=$(ls .runtime/python/lib/python3.14/lib-dynload/_tkinter*.so | head -1)^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.8413299Z ^[[36;1mtest -n "$TKINTER"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.8413835Z ^[[36;1mpython3 .github/scripts/verify_tcltk904_linux.py --prefix .runtime/tcltk904 --tkinter "$TKINTER"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:46.8475099Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+linux	Install the pinned runtime	2026-12-12T23:58:46.8475536Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:46.8475991Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:46.8476765Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install the pinned runtime	2026-12-12T23:58:46.8477337Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:47.5848600Z verify_tcltk904_linux: libtcl9.0.so SONAME OK
+linux	Install the pinned runtime	2026-12-12T23:58:47.5849715Z verify_tcltk904_linux: libtcl9tk9.0.so SONAME OK
+linux	Install the pinned runtime	2026-12-12T23:58:47.5850860Z verify_tcltk904_linux: _tkinter symbol closure OK (1295 exported symbols)
+linux	Install the pinned runtime	2026-12-12T23:58:47.5852781Z verify_tcltk904_linux: lib/libtcl9.0.so sha256 OK, GLIBC_2.14 <= 2.17, Xft linked
+linux	Install the pinned runtime	2026-12-12T23:58:47.5854700Z verify_tcltk904_linux: lib/libtcl9tk9.0.so sha256 OK, GLIBC_2.14 <= 2.17, Xft linked
+linux	Install the pinned runtime	2026-12-12T23:58:47.5856104Z verify_tcltk904_linux: OK (Tcl/Tk 9.0.4 Linux Xft build)
+linux	Install the pinned runtime	2026-12-12T23:58:47.5913454Z ##[end-action id=runtime.__run_5;outcome=success;conclusion=success;duration_ms=752]
+linux	Install the pinned runtime	2026-12-12T23:58:47.5917326Z ##[start-action display=Install the Xft Tcl/Tk libraries into the pinned runtime (Linux);id=runtime.__run_6]
+linux	Install the pinned runtime	2026-12-12T23:58:47.5940770Z ##[group]Run set -euo pipefail
+linux	Install the pinned runtime	2026-12-12T23:58:47.5941151Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5941517Z ^[[36;1mLIBDIR="$GITHUB_WORKSPACE/.runtime/python/lib"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5942184Z ^[[36;1mtest -f "$LIBDIR/libtcl9.0.so"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5942541Z ^[[36;1mtest -f "$LIBDIR/libtcl9tk9.0.so"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5943061Z ^[[36;1mif ! command -v xvfb-run >/dev/null 2>&1 || ! fc-list 2>/dev/null | grep -qi dejavu; then^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5943571Z ^[[36;1m  sudo apt-get update -qq^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5943946Z ^[[36;1m  sudo apt-get install -y -qq xvfb fonts-dejavu-core^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5944311Z ^[[36;1mfi^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5944559Z ^[[36;1mexport TCL_LIBRARY="$LIBDIR/tcl9.0"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5944900Z ^[[36;1mexport TK_LIBRARY="$LIBDIR/tk9.0"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5945284Z ^[[36;1mPY="$GITHUB_WORKSPACE/.runtime/python/bin/python3.14"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5945813Z ^[[36;1m# Negative control: the stock python-build-standalone libraries must^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5946377Z ^[[36;1m# still report the x11 font system. If they do not, the runtime changed^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5947123Z ^[[36;1m# and this integration has to be re-reviewed before release.^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5947786Z ^[[36;1mxvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect x11^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5948305Z ^[[36;1mcp .runtime/tcltk904/lib/libtcl9.0.so "$LIBDIR/libtcl9.0.so"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5948829Z ^[[36;1mcp .runtime/tcltk904/lib/libtcl9tk9.0.so "$LIBDIR/libtcl9tk9.0.so"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5949353Z ^[[36;1mxvfb-run -a "$PY" .github/scripts/verify_tk_fonts.py --expect xft^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5949821Z ^[[36;1mecho "TCL_LIBRARY=$TCL_LIBRARY" >> "$GITHUB_ENV"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.5950225Z ^[[36;1mecho "TK_LIBRARY=$TK_LIBRARY" >> "$GITHUB_ENV"^[[0m
+linux	Install the pinned runtime	2026-12-12T23:58:47.6011519Z shell: /usr/bin/bash --noprofile --norc -e -o pipefail {0}
+linux	Install the pinned runtime	2026-12-12T23:58:47.6012131Z env:
+linux	Install the pinned runtime	2026-12-12T23:58:47.6012557Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install the pinned runtime	2026-12-12T23:58:47.6013273Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install the pinned runtime	2026-12-12T23:58:47.6013783Z ##[endgroup]
+linux	Install the pinned runtime	2026-12-12T23:58:48.0656308Z verify_tk_fonts {"auto_path_first": ["/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0", "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib"], "default_family": "fixed", "encodings": 96, "families": ["fixed"], "families_count": 1, "fontsystem": "x11", "info_library": "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0", "libraries": ["/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/libtcl9.0.so", "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/libtcl9tk9.0.so"], "measure": 1080, "measure_chars": 1260, "patchlevel": "9.0.4", "requested_actual": {"family": "fixed", "size": 9, "weight": "normal"}, "tk_library": "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tk9.0", "ttk": "9.0.4"}
+linux	Install the pinned runtime	2026-12-12T23:58:48.0660780Z verify_tk_fonts: OK (x11)
+linux	Install the pinned runtime	2026-12-12T23:58:48.3148431Z verify_tk_fonts {"auto_path_first": ["/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0", "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib"], "default_family": "DejaVu Sans", "encodings": 95, "families": ["DejaVu Math TeX Gyre", "DejaVu Sans", "DejaVu Sans", "DejaVu Sans", "DejaVu Sans Mono", "DejaVu Serif", "DejaVu Serif", "Lato", "Lato", "Lato", "Lato", "Lato", "Lato", "Lato", "Lato", "Liberation Mono", "Liberation Sans", "Liberation Sans Narrow", "Liberation Serif", "Noto Color Emoji"], "families_count": 20, "fontsystem": "xft", "info_library": "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0", "libraries": ["/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/libtcl9.0.so", "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/libtcl9tk9.0.so"], "measure": 10440, "measure_chars": 1260, "patchlevel": "9.0.4", "requested_actual": {"family": "DejaVu Sans", "size": 11, "weight": "bold"}, "tk_library": "/home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tk9.0", "ttk": "9.0.4"}
+linux	Install the pinned runtime	2026-12-12T23:58:48.3155662Z verify_tk_fonts: OK (xft)
+linux	Install the pinned runtime	2026-12-12T23:58:48.3286673Z ##[end-action id=runtime.__run_6;outcome=success;conclusion=success;duration_ms=736]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3290932Z ##[start-action display=Restore the pinned Tcl/Tk source archives (macOS);id=runtime.cache-tcltk-src]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3299569Z ##[end-action id=runtime.cache-tcltk-src;outcome=skipped;conclusion=skipped;duration_ms=0]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3303504Z ##[start-action display=Build Tcl/Tk 9.0.5 from verified sources (macOS);id=runtime.__run_7]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3309993Z ##[end-action id=runtime.__run_7;outcome=skipped;conclusion=skipped;duration_ms=0]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3313188Z ##[start-action display=Verify Tcl/Tk 9.0.5 (macOS);id=runtime.tcltk]
+linux	Install the pinned runtime	2026-12-12T23:58:48.3317467Z ##[end-action id=runtime.tcltk;outcome=skipped;conclusion=skipped;duration_ms=0]
+linux	Install dependencies	﻿2026-12-12T23:58:48.3398669Z ##[group]Run set -euo pipefail
+linux	Install dependencies	2026-12-12T23:58:48.3399344Z ^[[36;1mset -euo pipefail^[[0m
+linux	Install dependencies	2026-12-12T23:58:48.3400071Z ^[[36;1msudo apt-get update -qq && sudo apt-get install -y -qq xvfb fonts-dejavu-core^[[0m
+linux	Install dependencies	2026-12-12T23:58:48.3401513Z ^[[36;1m"$GITHUB_WORKSPACE/$PY" -m pip install --disable-pip-version-check -r requirements-build.txt^[[0m
+linux	Install dependencies	2026-12-12T23:58:48.3467298Z shell: /usr/bin/bash -e {0}
+linux	Install dependencies	2026-12-12T23:58:48.3467730Z env:
+linux	Install dependencies	2026-12-12T23:58:48.3468292Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Install dependencies	2026-12-12T23:58:48.3469212Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Install dependencies	2026-12-12T23:58:48.3470107Z   TCL_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0
+linux	Install dependencies	2026-12-12T23:58:48.3470970Z   TK_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tk9.0
+linux	Install dependencies	2026-12-12T23:58:48.3471606Z   PY: .runtime/python/bin/python3.14
+linux	Install dependencies	2026-12-12T23:58:48.3472206Z ##[endgroup]
+linux	Install dependencies	2026-12-12T23:59:01.8869147Z Collecting pymobiledevice3==11.49.1 (from -r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:01.9083184Z   Downloading pymobiledevice3-11.49.1-py3-none-any.whl.metadata (8.3 kB)
+linux	Install dependencies	2026-12-12T23:59:02.0558340Z Collecting cryptography==51.0.1 (from -r requirements-build.txt (line 3))
+linux	Install dependencies	2026-12-12T23:59:02.0597515Z   Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl.metadata (4.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.1860485Z Collecting Pillow==13.0.0 (from -r requirements-build.txt (line 4))
+linux	Install dependencies	2026-12-12T23:59:02.1892937Z   Downloading pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl.metadata (9.1 kB)
+linux	Install dependencies	2026-12-12T23:59:02.2072641Z Collecting lzfse==0.4.2.post1 (from -r requirements-build.txt (line 5))
+linux	Install dependencies	2026-12-12T23:59:02.2205564Z   Downloading lzfse-0.4.2.post1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (1.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.2553624Z Collecting PyInstaller<7,>=6.16 (from -r requirements-build.txt (line 6))
+linux	Install dependencies	2026-12-12T23:59:02.2586515Z   Downloading pyinstaller-6.22.3-py3-none-manylinux2014_x86_64.whl.metadata (8.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.2742988Z Collecting pyhpke==0.6.5 (from -r requirements-build.txt (line 7))
+linux	Install dependencies	2026-12-12T23:59:02.2796280Z   Downloading pyhpke-0.6.5-py3-none-any.whl.metadata (6.9 kB)
+linux	Install dependencies	2026-12-12T23:59:02.3029131Z Collecting libfsapfs-python==20261030 (from -r requirements-build.txt (line 8))
+linux	Install dependencies	2026-12-12T23:59:02.3093743Z   Downloading libfsapfs_python-20261030-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (1.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.3228844Z Collecting asn1 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.3275225Z   Downloading asn1-3.3.0-py2.py3-none-any.whl.metadata (8.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.3653443Z Collecting IPython (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.3689665Z   Downloading ipython-9.19.1-py3-none-any.whl.metadata (4.6 kB)
+linux	Install dependencies	2026-12-12T23:59:02.3815420Z Collecting bpylist2>=4.0.1 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.3859129Z   Downloading bpylist2-4.1.1-py3-none-any.whl.metadata (5.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.4048146Z Collecting pygments (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.4088101Z   Downloading pygments-2.21.0-py3-none-any.whl.metadata (2.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.4213962Z Collecting daemonize (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.4270943Z   Downloading daemonize-2.5.0-py2.py3-none-any.whl.metadata (1.1 kB)
+linux	Install dependencies	2026-12-12T23:59:02.4390353Z Collecting pykdebugparser>=1.10.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.4448223Z   Downloading pykdebugparser-1.10.0-py2.py3-none-any.whl.metadata (21 kB)
+linux	Install dependencies	2026-12-12T23:59:02.4713130Z Collecting rich>=13.0.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.4748447Z   Downloading rich-15.0.0-py3-none-any.whl.metadata (18 kB)
+linux	Install dependencies	2026-12-12T23:59:02.4892512Z Collecting ansilogs>=1.1.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.4970311Z   Downloading ansilogs-1.2.0-py3-none-any.whl.metadata (4.8 kB)
+linux	Install dependencies	2026-12-12T23:59:02.5200259Z Collecting requests (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.5232085Z   Downloading requests-2.34.2-py3-none-any.whl.metadata (4.8 kB)
+linux	Install dependencies	2026-12-12T23:59:02.5438691Z Collecting packaging (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.5477386Z   Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+linux	Install dependencies	2026-12-12T23:59:02.5632380Z Collecting typing_extensions>=4.1.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.5670623Z   Downloading typing_extensions-4.16.0-py3-none-any.whl.metadata (3.3 kB)
+linux	Install dependencies	2026-12-12T23:59:02.5778246Z Collecting pygnuutils>=0.0.7 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.5824583Z   Downloading pygnuutils-0.1.1-py3-none-any.whl.metadata (43 kB)
+linux	Install dependencies	2026-12-12T23:59:02.6017964Z Collecting pycrashreport>=2.0.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.6076451Z   Downloading pycrashreport-2.11.0-py3-none-any.whl.metadata (16 kB)
+linux	Install dependencies	2026-12-12T23:59:02.6521777Z Collecting fastapi>=0.93.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.6555018Z   Downloading fastapi-0.168.0-py3-none-any.whl.metadata (27 kB)
+linux	Install dependencies	2026-12-12T23:59:02.6785645Z Collecting uvicorn>=0.15.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.6823667Z   Downloading uvicorn-0.56.0-py3-none-any.whl.metadata (6.8 kB)
+linux	Install dependencies	2026-12-12T23:59:02.6939435Z Collecting wsproto (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.6982887Z   Downloading wsproto-1.3.2-py3-none-any.whl.metadata (5.2 kB)
+linux	Install dependencies	2026-12-12T23:59:02.7108000Z Collecting questionary>=2.0.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.7140746Z   Downloading questionary-2.1.1-py3-none-any.whl.metadata (5.4 kB)
+linux	Install dependencies	2026-12-12T23:59:02.7289642Z Collecting ipsw_parser>=1.9.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.7335737Z   Downloading ipsw_parser-1.14.0-py3-none-any.whl.metadata (9.8 kB)
+linux	Install dependencies	2026-12-12T23:59:02.7442700Z Collecting ifaddr (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.7474974Z   Downloading ifaddr-0.2.0-py3-none-any.whl.metadata (4.9 kB)
+linux	Install dependencies	2026-12-12T23:59:02.7601717Z Collecting hyperframe (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.7635529Z   Downloading hyperframe-6.1.0-py3-none-any.whl.metadata (4.3 kB)
+linux	Install dependencies	2026-12-12T23:59:02.9482708Z Collecting qh3<2,>=1.0.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.9520528Z   Downloading qh3-1.9.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl.metadata (5.1 kB)
+linux	Install dependencies	2026-12-12T23:59:02.9625662Z Collecting developer_disk_image>=0.3.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.9676376Z   Downloading developer_disk_image-0.3.1-py3-none-any.whl.metadata (7.8 kB)
+linux	Install dependencies	2026-12-12T23:59:02.9779246Z Collecting opack2>=0.2.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:02.9815509Z   Downloading opack2-0.2.0-py3-none-any.whl.metadata (41 kB)
+linux	Install dependencies	2026-12-12T23:59:03.0348925Z Collecting psutil (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.0467669Z   Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl.metadata (22 kB)
+linux	Install dependencies	2026-12-12T23:59:03.0795821Z Collecting pytun-pmd3>=3.0.3 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1002613Z   Downloading pytun_pmd3-3.0.3-py3-none-any.whl.metadata (2.4 kB)
+linux	Install dependencies	2026-12-12T23:59:03.1238457Z Collecting prompt_toolkit (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1300089Z   Downloading prompt_toolkit-3.0.53-py3-none-any.whl.metadata (6.4 kB)
+linux	Install dependencies	2026-12-12T23:59:03.1400657Z Collecting python-pcapng>=2.1.1 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1442096Z   Downloading python_pcapng-2.1.1-py3-none-any.whl.metadata (7.6 kB)
+linux	Install dependencies	2026-12-12T23:59:03.1555391Z Collecting pyimg4>=0.8.8 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1592646Z   Downloading pyimg4-0.8.9-py3-none-any.whl.metadata (4.3 kB)
+linux	Install dependencies	2026-12-12T23:59:03.1698430Z Collecting pyiosbackup>=0.2.4 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1750558Z   Downloading pyiosbackup-0.2.4-py3-none-any.whl.metadata (44 kB)
+linux	Install dependencies	2026-12-12T23:59:03.1958197Z Collecting typer>=0.25 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.1993261Z   Downloading typer-0.29.3-py3-none-any.whl.metadata (16 kB)
+linux	Install dependencies	2026-12-12T23:59:03.2112205Z Collecting typer-injector>=0.3.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.2153048Z   Downloading typer_injector-0.3.0-py3-none-any.whl.metadata (3.1 kB)
+linux	Install dependencies	2026-12-12T23:59:03.2258914Z Collecting defusedxml (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.2291384Z   Downloading defusedxml-0.7.1-py2.py3-none-any.whl.metadata (32 kB)
+linux	Install dependencies	2026-12-12T23:59:03.2410371Z Collecting bytestruct>=0.1.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.2450286Z   Downloading bytestruct-0.3.0-py3-none-any.whl.metadata (6.8 kB)
+linux	Install dependencies	2026-12-12T23:59:03.2844053Z Collecting av>=14.0.0 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.2881841Z   Downloading av-19.1.0-cp312-abi3-manylinux_2_28_x86_64.whl.metadata (5.4 kB)
+linux	Install dependencies	2026-12-12T23:59:03.3008035Z Collecting pmd-pytcp>=0.3.8 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.3060774Z   Downloading pmd_pytcp-0.3.9-py3-none-any.whl.metadata (10 kB)
+linux	Install dependencies	2026-12-12T23:59:03.3214606Z Collecting pmd-net-addr (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.3266786Z   Downloading pmd_net_addr-0.0.3-py3-none-any.whl.metadata (7.4 kB)
+linux	Install dependencies	2026-12-12T23:59:03.3383840Z Collecting asgiwebdav>=2.0.1 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.3438118Z   Downloading asgiwebdav-2.3.0-py3-none-any.whl.metadata (5.2 kB)
+linux	Install dependencies	2026-12-12T23:59:03.4270362Z Collecting cffi>=2.0.0 (from cryptography==51.0.1->-r requirements-build.txt (line 3))
+linux	Install dependencies	2026-12-12T23:59:03.4304235Z   Downloading cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+linux	Install dependencies	2026-12-12T23:59:03.4446220Z Collecting altgraph (from PyInstaller<7,>=6.16->-r requirements-build.txt (line 6))
+linux	Install dependencies	2026-12-12T23:59:03.4476562Z   Downloading altgraph-0.17.5-py2.py3-none-any.whl.metadata (7.5 kB)
+linux	Install dependencies	2026-12-12T23:59:03.4644356Z Collecting pyinstaller-hooks-contrib>=2026.7 (from PyInstaller<7,>=6.16->-r requirements-build.txt (line 6))
+linux	Install dependencies	2026-12-12T23:59:03.4679826Z   Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl.metadata (16 kB)
+linux	Install dependencies	2026-12-12T23:59:03.5296837Z Collecting setuptools>=42.0.0 (from PyInstaller<7,>=6.16->-r requirements-build.txt (line 6))
+linux	Install dependencies	2026-12-12T23:59:03.5334007Z   Downloading setuptools-84.2.1-py3-none-any.whl.metadata (6.6 kB)
+linux	Install dependencies	2026-12-12T23:59:03.6036469Z Collecting asgiref (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.6080434Z   Downloading asgiref-3.13.0-py3-none-any.whl.metadata (12 kB)
+linux	Install dependencies	2026-12-12T23:59:03.6226100Z Collecting aiofiles>=25.1.0 (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.6256588Z   Downloading aiofiles-25.1.0-py3-none-any.whl.metadata (6.3 kB)
+linux	Install dependencies	2026-12-12T23:59:03.6363854Z Collecting ASGIMiddlewareStaticFile>=0.7.0 (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.6493191Z   Downloading asgimiddlewarestaticfile-0.7.0-py3-none-any.whl.metadata (7.0 kB)
+linux	Install dependencies	2026-12-12T23:59:03.6617846Z Collecting xmltodict~=1.0.2 (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.6687591Z   Downloading xmltodict-1.0.6-py3-none-any.whl.metadata (16 kB)
+linux	Install dependencies	2026-12-12T23:59:03.6885360Z Collecting dataclass-wizard~=1.0.0 (from dataclass-wizard[dotenv]~=1.0.0->asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.6963513Z   Downloading dataclass_wizard-1.0.0-py3-none-any.whl.metadata (53 kB)
+linux	Install dependencies	2026-12-12T23:59:03.7374468Z Collecting chardet (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.7419286Z   Downloading chardet-7.7.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (10 kB)
+linux	Install dependencies	2026-12-12T23:59:03.7590135Z Collecting click (from asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.7623508Z   Downloading click-8.5.1-py3-none-any.whl.metadata (2.6 kB)
+linux	Install dependencies	2026-12-12T23:59:03.7782254Z Collecting python-dotenv<2,>=1 (from dataclass-wizard[dotenv]~=1.0.0->asgiwebdav>=2.0.1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.7814542Z   Downloading python_dotenv-1.2.4-py3-none-any.whl.metadata (29 kB)
+linux	Install dependencies	2026-12-12T23:59:03.7986863Z Collecting pycparser (from cffi>=2.0.0->cryptography==51.0.1->-r requirements-build.txt (line 3))
+linux	Install dependencies	2026-12-12T23:59:03.8022068Z   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+linux	Install dependencies	2026-12-12T23:59:03.8239598Z Collecting starlette>=1.6.0 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.8278815Z   Downloading starlette-1.10.0-py3-none-any.whl.metadata (6.6 kB)
+linux	Install dependencies	2026-12-12T23:59:03.8449214Z Collecting anyio>=4.1.0 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.8486979Z   Downloading anyio-4.16.0-py3-none-any.whl.metadata (4.7 kB)
+linux	Install dependencies	2026-12-12T23:59:03.9339992Z Collecting pydantic>=2.9.0 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.9375591Z   Downloading pydantic-2.14.4-py3-none-any.whl.metadata (143 kB)
+linux	Install dependencies	2026-12-12T23:59:03.9564859Z Collecting typing-inspection>=0.4.2 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.9612370Z   Downloading typing_inspection-0.4.5-py3-none-any.whl.metadata (2.6 kB)
+linux	Install dependencies	2026-12-12T23:59:03.9720286Z Collecting annotated-doc>=0.0.2 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.9761268Z   Downloading annotated_doc-0.0.7-py3-none-any.whl.metadata (6.4 kB)
+linux	Install dependencies	2026-12-12T23:59:03.9928247Z Collecting opentelemetry-api>=1.44.0 (from fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:03.9963050Z   Downloading opentelemetry_api-1.46.1-py3-none-any.whl.metadata (1.5 kB)
+linux	Install dependencies	2026-12-12T23:59:04.0107368Z Collecting idna>=2.8 (from anyio>=4.1.0->fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.0141101Z   Downloading idna-3.22-py3-none-any.whl.metadata (7.2 kB)
+linux	Install dependencies	2026-12-12T23:59:04.0828609Z Collecting pycryptodome>=3.22.0 (from ipsw_parser>=1.9.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1021771Z   Downloading pycryptodome-4.7.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (5.2 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1128170Z Collecting remotezip2 (from ipsw_parser>=1.9.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1169116Z   Downloading remotezip2-0.0.2-py3-none-any.whl.metadata (1.2 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1314608Z Collecting arrow (from opack2>=0.2.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1344857Z   Downloading arrow-1.4.0-py3-none-any.whl.metadata (7.7 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1473063Z Collecting pmd-net-proto==0.0.3 (from pmd-pytcp>=0.3.8->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1520577Z   Downloading pmd_net_proto-0.0.3-py3-none-any.whl.metadata (6.2 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1638520Z Collecting apple-symbols>=0.0.5 (from apple-symbols[remote]>=0.0.5->pycrashreport>=2.0.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1673883Z   Downloading apple_symbols-0.0.5-py3-none-any.whl.metadata (5.0 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1779179Z Collecting symbolicator-server>=0.6.0 (from pycrashreport>=2.0.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1829518Z   Downloading symbolicator_server-0.7.0-py3-none-any.whl.metadata (6.8 kB)
+linux	Install dependencies	2026-12-12T23:59:04.1965109Z Collecting annotated-types>=0.6.0 (from pydantic>=2.9.0->fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.1996505Z   Downloading annotated_types-0.8.0-py3-none-any.whl.metadata (15 kB)
+linux	Install dependencies	2026-12-12T23:59:04.7107338Z Collecting pydantic-core==2.50.5 (from pydantic>=2.9.0->fastapi>=0.93.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.7144101Z   Downloading pydantic_core-2.50.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (6.6 kB)
+linux	Install dependencies	2026-12-12T23:59:04.7220278Z Collecting asn1 (from pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.7287417Z   Downloading asn1-2.8.0-py2.py3-none-any.whl.metadata (6.0 kB)
+linux	Install dependencies	2026-12-12T23:59:04.7629017Z Collecting pylzss>=0.3.9 (from pyimg4>=0.8.8->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.7702180Z   Downloading pylzss-0.3.9-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (1.4 kB)
+linux	Install dependencies	2026-12-12T23:59:04.7799222Z Collecting enum-compat (from asn1->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.7831264Z   Downloading enum_compat-0.0.3-py3-none-any.whl.metadata (954 bytes)
+linux	Install dependencies	2026-12-12T23:59:04.7981720Z Collecting construct (from pyiosbackup>=0.2.4->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.8012518Z   Downloading construct-2.10.70-py3-none-any.whl.metadata (4.2 kB)
+linux	Install dependencies	2026-12-12T23:59:04.8138010Z Collecting termcolor (from pykdebugparser>=1.10.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.8172926Z   Downloading termcolor-3.4.0-py3-none-any.whl.metadata (8.1 kB)
+linux	Install dependencies	2026-12-12T23:59:04.8442206Z Collecting wcwidth>=0.1.4 (from prompt_toolkit->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.8476906Z   Downloading wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (26 kB)
+linux	Install dependencies	2026-12-12T23:59:04.8627622Z Collecting markdown-it-py>=2.2.0 (from rich>=13.0.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.8659286Z   Downloading markdown_it_py-4.3.0-py3-none-any.whl.metadata (7.9 kB)
+linux	Install dependencies	2026-12-12T23:59:04.8793045Z Collecting mdurl~=0.1 (from markdown-it-py>=2.2.0->rich>=13.0.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.8826878Z   Downloading mdurl-0.1.2-py3-none-any.whl.metadata (1.6 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9021393Z Collecting shellingham>=1.3.0 (from typer>=0.25->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9053292Z   Downloading shellingham-1.5.4-py2.py3-none-any.whl.metadata (3.5 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9228675Z Collecting h11>=0.8 (from uvicorn>=0.15.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9260549Z   Downloading h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9407588Z Collecting python-dateutil>=2.7.0 (from arrow->opack2>=0.2.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9451069Z   Downloading python_dateutil-4.0.0-py3-none-any.whl.metadata (7.3 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9587198Z Collecting tzdata (from arrow->opack2>=0.2.0->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9620869Z   Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9776764Z Collecting ipython-pygments-lexers>=1.0.0 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9810798Z   Downloading ipython_pygments_lexers-1.2.0-py3-none-any.whl.metadata (1.5 kB)
+linux	Install dependencies	2026-12-12T23:59:04.9932300Z Collecting jedi>=0.18.2 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:04.9974668Z   Downloading jedi-0.20.2-py2.py3-none-any.whl.metadata (24 kB)
+linux	Install dependencies	2026-12-12T23:59:05.0107940Z Collecting matplotlib-inline>=0.1.6 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.0165790Z   Downloading matplotlib_inline-0.2.2-py3-none-any.whl.metadata (2.4 kB)
+linux	Install dependencies	2026-12-12T23:59:05.0274951Z Collecting pexpect>4.6 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.0316766Z   Downloading pexpect-4.9.0-py2.py3-none-any.whl.metadata (2.5 kB)
+linux	Install dependencies	2026-12-12T23:59:05.0457485Z Collecting stack_data>=0.6.0 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.0489387Z   Downloading stack_data-0.6.3-py3-none-any.whl.metadata (18 kB)
+linux	Install dependencies	2026-12-12T23:59:05.0638347Z Collecting traitlets>=5.13.0 (from IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.0671746Z   Downloading traitlets-5.16.1-py3-none-any.whl.metadata (10 kB)
+linux	Install dependencies	2026-12-12T23:59:05.0828863Z Collecting parso<0.9.0,>=0.8.7 (from jedi>=0.18.2->IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.0925539Z   Downloading parso-0.8.8-py2.py3-none-any.whl.metadata (8.4 kB)
+linux	Install dependencies	2026-12-12T23:59:05.1068781Z Collecting ptyprocess>=0.5 (from pexpect>4.6->IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.1103288Z   Downloading ptyprocess-0.7.0-py2.py3-none-any.whl.metadata (1.3 kB)
+linux	Install dependencies	2026-12-12T23:59:05.1244501Z Collecting executing>=1.2.0 (from stack_data>=0.6.0->IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.1282688Z   Downloading executing-2.3.0-py3-none-any.whl.metadata (9.1 kB)
+linux	Install dependencies	2026-12-12T23:59:05.1415686Z Collecting asttokens>=2.1.0 (from stack_data>=0.6.0->IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.1449187Z   Downloading asttokens-3.0.2-py3-none-any.whl.metadata (5.7 kB)
+linux	Install dependencies	2026-12-12T23:59:05.1573293Z Collecting pure-eval (from stack_data>=0.6.0->IPython->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.1606938Z   Downloading pure_eval-0.2.4-py3-none-any.whl.metadata (6.4 kB)
+linux	Install dependencies	2026-12-12T23:59:05.2709651Z Collecting charset_normalizer<4,>=2 (from requests->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.2743407Z   Downloading charset_normalizer-3.5.3-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl.metadata (43 kB)
+linux	Install dependencies	2026-12-12T23:59:05.2945264Z Collecting urllib3<3,>=1.26 (from requests->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.2978514Z   Downloading urllib3-2.8.0-py3-none-any.whl.metadata (7.4 kB)
+linux	Install dependencies	2026-12-12T23:59:05.3132768Z Collecting certifi>=2023.5.7 (from requests->pymobiledevice3==11.49.1->-r requirements-build.txt (line 2))
+linux	Install dependencies	2026-12-12T23:59:05.3168571Z   Downloading certifi-2026.11.20-py3-none-any.whl.metadata (2.5 kB)
+linux	Install dependencies	2026-12-12T23:59:05.3325208Z Downloading pymobiledevice3-11.49.1-py3-none-any.whl (1.5 MB)
+linux	Install dependencies	2026-12-12T23:59:05.3630429Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.5/1.5 MB 137.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.3667221Z Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_34_x86_64.whl (4.9 MB)
+linux	Install dependencies	2026-12-12T23:59:05.3922747Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 203.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.3961778Z Downloading pillow-13.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl (7.1 MB)
+linux	Install dependencies	2026-12-12T23:59:05.4309372Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 7.1/7.1 MB 213.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.4391816Z Downloading lzfse-0.4.2.post1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (169 kB)
+linux	Install dependencies	2026-12-12T23:59:05.4459315Z Downloading pyhpke-0.6.5-py3-none-any.whl (24 kB)
+linux	Install dependencies	2026-12-12T23:59:05.4524162Z Downloading libfsapfs_python-20261030-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.7 MB)
+linux	Install dependencies	2026-12-12T23:59:05.4716485Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.7/1.7 MB 88.2 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.4755018Z Downloading pyinstaller-6.22.3-py3-none-manylinux2014_x86_64.whl (764 kB)
+linux	Install dependencies	2026-12-12T23:59:05.4825763Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 765.0/765.0 kB 116.1 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.4874444Z Downloading qh3-1.9.4-cp37-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl (2.4 MB)
+linux	Install dependencies	2026-12-12T23:59:05.5016611Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 181.9 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.5058350Z Downloading ansilogs-1.2.0-py3-none-any.whl (7.8 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5123365Z Downloading asgiwebdav-2.3.0-py3-none-any.whl (89 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5209098Z Downloading dataclass_wizard-1.0.0-py3-none-any.whl (305 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5279249Z Downloading python_dotenv-1.2.4-py3-none-any.whl (23 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5332716Z Downloading xmltodict-1.0.6-py3-none-any.whl (14 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5380845Z Downloading aiofiles-25.1.0-py3-none-any.whl (14 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5442857Z Downloading asgimiddlewarestaticfile-0.7.0-py3-none-any.whl (7.1 kB)
+linux	Install dependencies	2026-12-12T23:59:05.5495811Z Downloading av-19.1.0-cp312-abi3-manylinux_2_28_x86_64.whl (29.6 MB)
+linux	Install dependencies	2026-12-12T23:59:05.6863323Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 29.6/29.6 MB 219.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.6902859Z Downloading bpylist2-4.1.1-py3-none-any.whl (16 kB)
+linux	Install dependencies	2026-12-12T23:59:05.6965173Z Downloading bytestruct-0.3.0-py3-none-any.whl (21 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7018699Z Downloading cffi-2.1.1-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7087072Z Downloading developer_disk_image-0.3.1-py3-none-any.whl (8.2 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7141741Z Downloading fastapi-0.168.0-py3-none-any.whl (162 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7201381Z Downloading annotated_doc-0.0.7-py3-none-any.whl (5.3 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7251637Z Downloading anyio-4.16.0-py3-none-any.whl (134 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7315539Z Downloading idna-3.22-py3-none-any.whl (70 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7383869Z Downloading ipsw_parser-1.14.0-py3-none-any.whl (218 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7461256Z Downloading opack2-0.2.0-py3-none-any.whl (30 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7515003Z Downloading opentelemetry_api-1.46.1-py3-none-any.whl (65 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7575321Z Downloading packaging-26.4-py3-none-any.whl (140 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7689698Z Downloading pmd_pytcp-0.3.9-py3-none-any.whl (780 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7821296Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 781.0/781.0 kB 63.5 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.7860840Z Downloading pmd_net_addr-0.0.3-py3-none-any.whl (70 kB)
+linux	Install dependencies	2026-12-12T23:59:05.7925127Z Downloading pmd_net_proto-0.0.3-py3-none-any.whl (500 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8012628Z Downloading pycrashreport-2.11.0-py3-none-any.whl (38 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8080772Z Downloading apple_symbols-0.0.5-py3-none-any.whl (26 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8145790Z Downloading pycryptodome-4.7.0-cp39-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (3.5 MB)
+linux	Install dependencies	2026-12-12T23:59:05.8338975Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 3.5/3.5 MB 194.5 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.8377114Z Downloading pydantic-2.14.4-py3-none-any.whl (494 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8463814Z Downloading pydantic_core-2.50.5-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (2.3 MB)
+linux	Install dependencies	2026-12-12T23:59:05.8605693Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.3/2.3 MB 171.9 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.8641659Z Downloading annotated_types-0.8.0-py3-none-any.whl (13 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8734481Z Downloading pygnuutils-0.1.1-py3-none-any.whl (46 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8805102Z Downloading pyimg4-0.8.9-py3-none-any.whl (16 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8892478Z Downloading asn1-2.8.0-py2.py3-none-any.whl (10 kB)
+linux	Install dependencies	2026-12-12T23:59:05.8957232Z Downloading click-8.5.1-py3-none-any.whl (126 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9015758Z Downloading pyinstaller_hooks_contrib-2026.11-py3-none-any.whl (469 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9100054Z Downloading pyiosbackup-0.2.4-py3-none-any.whl (38 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9183911Z Downloading pykdebugparser-1.10.0-py2.py3-none-any.whl (5.2 MB)
+linux	Install dependencies	2026-12-12T23:59:05.9515121Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.2/5.2 MB 165.6 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.9567737Z Downloading pylzss-0.3.9-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (39 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9657288Z Downloading python_pcapng-2.1.1-py3-none-any.whl (33 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9748501Z Downloading pytun_pmd3-3.0.3-py3-none-any.whl (766 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9824338Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 766.5/766.5 kB 105.6 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:05.9862684Z Downloading questionary-2.1.1-py3-none-any.whl (36 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9918893Z Downloading prompt_toolkit-3.0.53-py3-none-any.whl (392 kB)
+linux	Install dependencies	2026-12-12T23:59:05.9990416Z Downloading rich-15.0.0-py3-none-any.whl (310 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0058426Z Downloading pygments-2.21.0-py3-none-any.whl (1.3 MB)
+linux	Install dependencies	2026-12-12T23:59:06.0159012Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.3/1.3 MB 144.7 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.0194629Z Downloading markdown_it_py-4.3.0-py3-none-any.whl (96 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0274633Z Downloading mdurl-0.1.2-py3-none-any.whl (10.0 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0328114Z Downloading setuptools-84.2.1-py3-none-any.whl (876 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0403726Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 876.3/876.3 kB 126.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.0438503Z Downloading starlette-1.10.0-py3-none-any.whl (80 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0518081Z Downloading symbolicator_server-0.7.0-py3-none-any.whl (40 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0573331Z Downloading typer-0.29.3-py3-none-any.whl (121 kB)
+linux	Install dependencies	2026-12-12T23:59:06.0884791Z Downloading shellingham-1.5.4-py2.py3-none-any.whl (9.8 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1052284Z Downloading typer_injector-0.3.0-py3-none-any.whl (7.6 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1107779Z Downloading typing_extensions-4.16.0-py3-none-any.whl (45 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1176615Z Downloading typing_inspection-0.4.5-py3-none-any.whl (14 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1238438Z Downloading uvicorn-0.56.0-py3-none-any.whl (88 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1317233Z Downloading h11-0.16.0-py3-none-any.whl (37 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1392217Z Downloading wcwidth-0.9.6-cp310-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (827 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1466265Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 827.3/827.3 kB 117.4 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.1502649Z Downloading altgraph-0.17.5-py2.py3-none-any.whl (21 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1568003Z Downloading arrow-1.4.0-py3-none-any.whl (68 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1626788Z Downloading python_dateutil-4.0.0-py3-none-any.whl (92 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1682577Z Downloading asgiref-3.13.0-py3-none-any.whl (27 kB)
+linux	Install dependencies	2026-12-12T23:59:06.1775572Z Downloading chardet-7.7.0-cp314-cp314-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (1.7 MB)
+linux	Install dependencies	2026-12-12T23:59:06.1885456Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 1.7/1.7 MB 163.3 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.1951501Z Downloading construct-2.10.70-py3-none-any.whl (63 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2018610Z Downloading daemonize-2.5.0-py2.py3-none-any.whl (5.2 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2072549Z Downloading defusedxml-0.7.1-py2.py3-none-any.whl (25 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2128571Z Downloading enum_compat-0.0.3-py3-none-any.whl (1.3 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2192948Z Downloading hyperframe-6.1.0-py3-none-any.whl (13 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2243954Z Downloading ifaddr-0.2.0-py3-none-any.whl (12 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2297488Z Downloading ipython-9.19.1-py3-none-any.whl (649 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2364994Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 649.9/649.9 kB 105.0 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.2405678Z Downloading ipython_pygments_lexers-1.2.0-py3-none-any.whl (8.7 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2462402Z Downloading jedi-0.20.2-py2.py3-none-any.whl (4.9 MB)
+linux	Install dependencies	2026-12-12T23:59:06.2716365Z    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 202.4 MB/s  0:00:00
+linux	Install dependencies	2026-12-12T23:59:06.2749674Z Downloading parso-0.8.8-py2.py3-none-any.whl (107 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2807899Z Downloading matplotlib_inline-0.2.2-py3-none-any.whl (9.5 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2867235Z Downloading pexpect-4.9.0-py2.py3-none-any.whl (63 kB)
+linux	Install dependencies	2026-12-12T23:59:06.2924491Z Downloading psutil-7.2.2-cp36-abi3-manylinux2010_x86_64.manylinux_2_12_x86_64.manylinux_2_28_x86_64.whl (155 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3004560Z Downloading ptyprocess-0.7.0-py2.py3-none-any.whl (13 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3107908Z Downloading stack_data-0.6.3-py3-none-any.whl (24 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3161474Z Downloading asttokens-3.0.2-py3-none-any.whl (28 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3212458Z Downloading executing-2.3.0-py3-none-any.whl (29 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3269377Z Downloading traitlets-5.16.1-py3-none-any.whl (86 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3324373Z Downloading pure_eval-0.2.4-py3-none-any.whl (11 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3373599Z Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3435226Z Downloading remotezip2-0.0.2-py3-none-any.whl (6.1 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3487087Z Downloading requests-2.34.2-py3-none-any.whl (73 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3545540Z Downloading charset_normalizer-3.5.3-cp314-cp314-manylinux1_x86_64.manylinux_2_28_x86_64.manylinux_2_5_x86_64.whl (257 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3618182Z Downloading urllib3-2.8.0-py3-none-any.whl (135 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3673460Z Downloading certifi-2026.11.20-py3-none-any.whl (127 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3728265Z Downloading termcolor-3.4.0-py3-none-any.whl (11 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3788232Z Downloading tzdata-2026.6-py2.py3-none-any.whl (348 kB)
+linux	Install dependencies	2026-12-12T23:59:06.3856858Z Downloading wsproto-1.3.2-py3-none-any.whl (24 kB)
+linux	Install dependencies	2026-12-12T23:59:06.9304477Z Installing collected packages: pure-eval, ptyprocess, ifaddr, enum-compat, daemonize, altgraph, xmltodict, wcwidth, urllib3, tzdata, typing_extensions, traitlets, termcolor, shellingham, setuptools, remotezip2, qh3, pytun-pmd3, python-pcapng, python-dotenv, pylzss, pygments, pycryptodome, pycparser, psutil, Pillow, pexpect, parso, packaging, mdurl, lzfse, libfsapfs-python, idna, hyperframe, h11, executing, defusedxml, dataclass-wizard, construct, click, charset_normalizer, chardet, certifi, bytestruct, bpylist2, av, asttokens, asn1, asgiref, ansilogs, annotated-types, annotated-doc, aiofiles, wsproto, uvicorn, typing-inspection, stack_data, requests, python-dateutil, pykdebugparser, pyinstaller-hooks-contrib, pyimg4, pygnuutils, pydantic-core, prompt_toolkit, pmd-net-addr, opentelemetry-api, matplotlib-inline, markdown-it-py, jedi, ipython-pygments-lexers, cffi, ASGIMiddlewareStaticFile, apple-symbols, anyio, starlette, rich, questionary, PyInstaller, pydantic, pmd-net-proto, IPython, developer_disk_image, cryptography, asgiwebdav, arrow, typer, pyiosbackup, pyhpke, pmd-pytcp, opack2, fastapi, typer-injector, symbolicator-server, ipsw_parser, pycrashreport, pymobiledevice3
+linux	Install dependencies	2026-12-12T23:59:16.8162518Z 
+linux	Install dependencies	2026-12-12T23:59:16.8236123Z Successfully installed ASGIMiddlewareStaticFile-0.7.0 IPython-9.19.1 Pillow-13.0.0 PyInstaller-6.22.3 aiofiles-25.1.0 altgraph-0.17.5 annotated-doc-0.0.7 annotated-types-0.8.0 ansilogs-1.2.0 anyio-4.16.0 apple-symbols-0.0.5 arrow-1.4.0 asgiref-3.13.0 asgiwebdav-2.3.0 asn1-2.8.0 asttokens-3.0.2 av-19.1.0 bpylist2-4.1.1 bytestruct-0.3.0 certifi-2026.11.20 cffi-2.1.1 chardet-7.7.0 charset_normalizer-3.5.3 click-8.5.1 construct-2.10.70 cryptography-51.0.1 daemonize-2.5.0 dataclass-wizard-1.0.0 defusedxml-0.7.1 developer_disk_image-0.3.1 enum-compat-0.0.3 executing-2.3.0 fastapi-0.168.0 h11-0.16.0 hyperframe-6.1.0 idna-3.22 ifaddr-0.2.0 ipsw_parser-1.14.0 ipython-pygments-lexers-1.2.0 jedi-0.20.2 libfsapfs-python-20261030 lzfse-0.4.2.post1 markdown-it-py-4.3.0 matplotlib-inline-0.2.2 mdurl-0.1.2 opack2-0.2.0 opentelemetry-api-1.46.1 packaging-26.4 parso-0.8.8 pexpect-4.9.0 pmd-net-addr-0.0.3 pmd-net-proto-0.0.3 pmd-pytcp-0.3.9 prompt_toolkit-3.0.53 psutil-7.2.2 ptyprocess-0.7.0 pure-eval-0.2.4 pycparser-3.12 pycrashreport-2.11.0 pycryptodome-4.7.0 pydantic-2.14.4 pydantic-core-2.50.5 pygments-2.21.0 pygnuutils-0.1.1 pyhpke-0.6.5 pyimg4-0.8.9 pyinstaller-hooks-contrib-2026.11 pyiosbackup-0.2.4 pykdebugparser-1.10.0 pylzss-0.3.9 pymobiledevice3-11.49.1 python-dateutil-4.0.0 python-dotenv-1.2.4 python-pcapng-2.1.1 pytun-pmd3-3.0.3 qh3-1.9.4 questionary-2.1.1 remotezip2-0.0.2 requests-2.34.2 rich-15.0.0 setuptools-84.2.1 shellingham-1.5.4 stack_data-0.6.3 starlette-1.10.0 symbolicator-server-0.7.0 termcolor-3.4.0 traitlets-5.16.1 typer-0.29.3 typer-injector-0.3.0 typing-inspection-0.4.5 typing_extensions-4.16.0 tzdata-2026.6 urllib3-2.8.0 uvicorn-0.56.0 wcwidth-0.9.6 wsproto-1.3.2 xmltodict-1.0.6
+linux	Emulate the failing journal and settings scenarios	﻿2026-12-12T23:59:17.3632486Z ##[group]Run set -euo pipefail
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3633069Z ^[[36;1mset -euo pipefail^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3633493Z ^[[36;1mxvfb-run -a "$GITHUB_WORKSPACE/$PY" - <<'PY'^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3633980Z ^[[36;1mimport _tkinter, time^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3634351Z ^[[36;1mimport tkinter as tk^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3634721Z ^[[36;1mfrom gui_app import Window^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3635121Z ^[[36;1mfrom gui_backend import Engine^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3635558Z ^[[36;1mfrom test_gui_backend import FakeCore^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3636110Z ^[[36;1mcore=FakeCore(); root=tk.Tk(); root.geometry('1200x780+60+60')^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3636920Z ^[[36;1mapp=Window(root,Engine(core),autoload=False); app.set_view(app.engine.refresh()); root.update()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3637601Z ^[[36;1mdef settle():^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3637931Z ^[[36;1m    for _ in range(400):^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3638491Z ^[[36;1m        if not root.tk.dooneevent(_tkinter.IDLE_EVENTS|_tkinter.DONT_WAIT):break^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3639080Z ^[[36;1m    for _ in range(25):^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3639672Z ^[[36;1m        if not root.tk.dooneevent(_tkinter.ALL_EVENTS|_tkinter.DONT_WAIT):break^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3640273Z ^[[36;1m    time.sleep(0.02)^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3640623Z ^[[36;1m    for _ in range(100):^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3641182Z ^[[36;1m        if not root.tk.dooneevent(_tkinter.IDLE_EVENTS|_tkinter.DONT_WAIT):break^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3642022Z ^[[36;1mapp.font_size.set(11); app.configure_style(); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3642645Z ^[[36;1mroot.minsize(600,500); root.geometry('1000x640'); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3643106Z ^[[36;1mapp.show_page('Журнал операций'); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3643477Z ^[[36;1mtools=app.log_folder_button.master^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3644180Z ^[[36;1mprint('journal canvas',app.host_canvas.winfo_width(),'req',app.page_host.winfo_reqwidth(),'hscroll',app.host_hscroll.winfo_ismapped())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3644869Z ^[[36;1mfor b in tools.grid_slaves():^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3645377Z ^[[36;1m    print(' tool',repr(str(b.cget('text'))[:30]),'req',b.winfo_reqwidth(),'grid',b.grid_info())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3645868Z ^[[36;1msettle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3646352Z ^[[36;1mcanvas=app.host_canvas^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3646663Z ^[[36;1mitem=app.page_host_window^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3647343Z ^[[36;1mprint('journal after idle canvas',canvas.winfo_width(),'req',app.page_host.winfo_reqwidth(),'hscroll',app.host_hscroll.winfo_ismapped())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3648394Z ^[[36;1mprint(' scrollbar',str(app.host_hscroll),'manager',repr(app.host_hscroll.winfo_manager()),'mapped',app.host_hscroll.winfo_ismapped())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3649414Z ^[[36;1mprint(' canvas',str(canvas),'region',canvas.cget('scrollregion'),'xview',canvas.xview(),'item width',canvas.itemcget(item,'width'))^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3650127Z ^[[36;1mroot.update(); time.sleep(0.2); root.update()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3650957Z ^[[36;1mprint(' after update mapped',app.host_hscroll.winfo_ismapped(),'region',canvas.cget('scrollregion'),'xview',canvas.xview(),'item width',canvas.itemcget(item,'width'))^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3651809Z ^[[36;1mapp.show_page('Загрузка пакетов'); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3652716Z ^[[36;1mprint('download canvas',app.host_canvas.winfo_width(),'req',app.page_host.winfo_reqwidth(),'hscroll',app.host_hscroll.winfo_ismapped())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3653351Z ^[[36;1mstack=[('',app.page_host,0)]^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3653645Z ^[[36;1mwhile stack:^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3653908Z ^[[36;1m    prefix,w,depth=stack.pop(0)^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3654328Z ^[[36;1m    if depth<=5 and w.winfo_reqwidth()>app.host_canvas.winfo_width()-20:^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3654730Z ^[[36;1m        text=''^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3655013Z ^[[36;1m        try: text=str(w.cget('text'))[:30]^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3655342Z ^[[36;1m        except Exception: pass^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3655774Z ^[[36;1m        print('  dwide',prefix+w.winfo_class(),repr(text),w.winfo_reqwidth())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3656203Z ^[[36;1m    if depth<5:^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3656728Z ^[[36;1m        for i,child in enumerate(w.winfo_children()):^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3657161Z ^[[36;1m            stack.append((prefix+str(i)+':',child,depth+1))^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3657614Z ^[[36;1mapp.font_size.set(18); app.configure_style(); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3658018Z ^[[36;1mapp.show_page('Настройки'); settle()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3658687Z ^[[36;1mprint('settings canvas',app.host_canvas.winfo_width(),'req',app.page_host.winfo_reqwidth(),'hscroll',app.host_hscroll.winfo_ismapped())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3659362Z ^[[36;1mfor b in app.theme_buttons.values():^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3659766Z ^[[36;1m    print(' theme req',b.winfo_reqwidth(),'grid',b.grid_info())^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3660152Z ^[[36;1mroot.destroy()^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3660406Z ^[[36;1mPY^[[0m
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3721163Z shell: /usr/bin/bash -e {0}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3721469Z env:
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3722024Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3722756Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3723441Z   TCL_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3724116Z   TK_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tk9.0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3724602Z   PY: .runtime/python/bin/python3.14
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3724890Z   PYTHONUTF8: 1
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:17.3725128Z ##[endgroup]
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0711809Z journal canvas 444 req 317 hscroll 0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0714159Z  tool 'Открыть папку журналов' req 229 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame6.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 2, 'columnspan': 1, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': 0, 'pady': (4, 0), 'sticky': 'w'}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0716694Z  tool 'Копировать' req 132 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame6.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 1, 'columnspan': 1, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': 0, 'pady': (4, 0), 'sticky': 'w'}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0719733Z  tool 'Прочитать сохранённый журнал' req 285 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame6.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 0, 'columnspan': 1, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': (0, 6), 'pady': 0, 'sticky': 'w'}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0721396Z journal after idle canvas 444 req 317 hscroll 0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0722420Z  scrollbar .!frame.!frame.!frame.!frame2.!frame6.!frame2.!frame.!scrollbar2 manager '' mapped 0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0723527Z  canvas .!frame.!frame.!frame.!frame2.!frame6.!frame2.!frame.!canvas region 0 0 444 539 xview (0.0, 1.0) item width 444
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0724485Z  after update mapped 0 region 0 0 444 539 xview (0.0, 1.0) item width 444
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0725077Z download canvas 432 req 400 hscroll 0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0725547Z settings canvas 496 req 474 hscroll 0
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0727003Z  theme req 198 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame7.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 0, 'columnspan': 3, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': 0, 'pady': 0, 'sticky': 'ew'}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0729546Z  theme req 198 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame7.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 1, 'columnspan': 3, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': 0, 'pady': (4, 0), 'sticky': 'ew'}
+linux	Emulate the failing journal and settings scenarios	2026-12-12T23:59:22.0731815Z  theme req 198 grid {'in': <tkinter.ttk.Frame object .!frame.!frame.!frame.!frame2.!frame7.!frame2.!frame.!canvas.!frame.!frame.!roundedpanel.!frame>, 'column': 0, 'row': 2, 'columnspan': 3, 'rowspan': 1, 'ipadx': 0, 'ipady': 0, 'padx': 0, 'pady': (4, 0), 'sticky': 'ew'}
+linux	Run the failing adaptive tests	﻿2026-12-12T23:59:22.1126761Z ##[group]Run set +e
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1127104Z ^[[36;1mset +e^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1127528Z ^[[36;1mxvfb-run -a "$GITHUB_WORKSPACE/$PY" -m unittest -v \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1128647Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_default_font_pages_fit_the_startup_window \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1130210Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_pages_fit_the_minimum_width_without_page_scroll \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1131425Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_journal_tools_reflow_without_clipping \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1134380Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_pinned_controls_stay_visible_at_minimum_height \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1135619Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_primary_actions_sit_at_the_right_edge \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1136827Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_secondary_controls_stay_inside_at_limited_width \^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1138213Z ^[[36;1m  test_gui_adaptive_layout.AdaptiveLayoutTests.test_work_area_shrinks_before_controls_disappear^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1138803Z ^[[36;1mecho TESTS_EXIT=$?^[[0m
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1199820Z shell: /usr/bin/bash -e {0}
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1200116Z env:
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1200531Z   CS_PYTHON_ARCHIVE_SHA: bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1201220Z   CS_PYTHON: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/bin/python3.14
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1202137Z   TCL_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tcl9.0
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1202927Z   TK_LIBRARY: /home/runner/work/CarrierSelector/CarrierSelector/.runtime/python/lib/tk9.0
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1203417Z   PY: .runtime/python/bin/python3.14
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1203718Z   PYTHONUTF8: 1
+linux	Run the failing adaptive tests	2026-12-12T23:59:22.1203944Z ##[endgroup]
+linux	Run the failing adaptive tests	2026-12-12T23:59:23.6855628Z test_default_font_pages_fit_the_startup_window (test_gui_adaptive_layout.AdaptiveLayoutTests.test_default_font_pages_fit_the_startup_window) ... FAIL
+linux	Run the failing adaptive tests	2026-12-12T23:59:25.6346974Z test_pages_fit_the_minimum_width_without_page_scroll (test_gui_adaptive_layout.AdaptiveLayoutTests.test_pages_fit_the_minimum_width_without_page_scroll) ... FAIL
+linux	Run the failing adaptive tests	2026-12-12T23:59:27.9351163Z test_journal_tools_reflow_without_clipping (test_gui_adaptive_layout.AdaptiveLayoutTests.test_journal_tools_reflow_without_clipping) ... ok
+linux	Run the failing adaptive tests	2026-12-12T23:59:29.3345888Z test_pinned_controls_stay_visible_at_minimum_height (test_gui_adaptive_layout.AdaptiveLayoutTests.test_pinned_controls_stay_visible_at_minimum_height) ... ok
+linux	Run the failing adaptive tests	2026-12-12T23:59:31.8037508Z test_primary_actions_sit_at_the_right_edge (test_gui_adaptive_layout.AdaptiveLayoutTests.test_primary_actions_sit_at_the_right_edge) ... ok
+linux	Run the failing adaptive tests	2026-12-12T23:59:33.0931749Z test_secondary_controls_stay_inside_at_limited_width (test_gui_adaptive_layout.AdaptiveLayoutTests.test_secondary_controls_stay_inside_at_limited_width) ... ok
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4238817Z test_work_area_shrinks_before_controls_disappear (test_gui_adaptive_layout.AdaptiveLayoutTests.test_work_area_shrinks_before_controls_disappear) ... ok
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4240421Z 
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4240787Z ======================================================================
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4242783Z FAIL: test_default_font_pages_fit_the_startup_window (test_gui_adaptive_layout.AdaptiveLayoutTests.test_default_font_pages_fit_the_startup_window)
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4244042Z ----------------------------------------------------------------------
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4244690Z Traceback (most recent call last):
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4245802Z   File "/home/runner/work/CarrierSelector/CarrierSelector/test_gui_adaptive_layout.py", line 712, in test_default_font_pages_fit_the_startup_window
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4247075Z     self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4247750Z     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4248603Z AssertionError: 1 is not false : Загрузка пакетов
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4249469Z 
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4249679Z ======================================================================
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4250953Z FAIL: test_pages_fit_the_minimum_width_without_page_scroll (test_gui_adaptive_layout.AdaptiveLayoutTests.test_pages_fit_the_minimum_width_without_page_scroll)
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4252382Z ----------------------------------------------------------------------
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4252814Z Traceback (most recent call last):
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4253606Z   File "/home/runner/work/CarrierSelector/CarrierSelector/test_gui_adaptive_layout.py", line 682, in test_pages_fit_the_minimum_width_without_page_scroll
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4254512Z     self.assertFalse(self.app.host_hscroll.winfo_ismapped(), page)
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4254987Z     ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4255455Z AssertionError: 1 is not false : Загрузка пакетов
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4255717Z 
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4255895Z ----------------------------------------------------------------------
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4256302Z Ran 7 tests in 13.127s
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4256469Z 
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4256578Z FAILED (failures=2)
+linux	Run the failing adaptive tests	2026-12-12T23:59:35.4672800Z TESTS_EXIT=1
+linux	Post Install the pinned runtime	﻿2026-12-12T23:59:35.4895567Z Post job cleanup.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.4900898Z ##[start-action display=Restore the built Xft Tcl/Tk 9.0.4 (Linux);id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-tcltk-linux-build]
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.5591775Z Post job cleanup.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.6810273Z Cache hit occurred on the primary key tcltk904-xft-linux-X64-12c342400a181a3dceabf9ebb1c2b6845c3852c58f82b421883585011cf4209c, not saving cache.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.6812625Z (node:2832) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.6813866Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.6879265Z ##[end-action id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-tcltk-linux-build;outcome=success;conclusion=success;duration_ms=197]
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.6883790Z ##[start-action display=Restore the pinned Tcl/Tk 9.0.4 sources (Linux);id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-tcltk-linux-src]
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.7540641Z Post job cleanup.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.8801275Z Cache hit occurred on the primary key tcltk904-src-linux-X64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4, not saving cache.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.8804210Z (node:2853) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.8805974Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.8875125Z ##[end-action id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-tcltk-linux-src;outcome=success;conclusion=success;duration_ms=198]
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.8878766Z ##[start-action display=Restore the pinned Python archive;id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-python]
+linux	Post Install the pinned runtime	2026-12-12T23:59:35.9532449Z Post job cleanup.
+linux	Post Install the pinned runtime	2026-12-12T23:59:36.0769721Z Cache hit occurred on the primary key pbs-archive-Linux-X64-linux-x64-3f97d5f7eb86061116e5efae58644f05abae735f7ba80f2db3b0ea40d2458fc4, not saving cache.
+linux	Post Install the pinned runtime	2026-12-12T23:59:36.0772536Z (node:2873) [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.
+linux	Post Install the pinned runtime	2026-12-12T23:59:36.0774203Z (Use `node --trace-deprecation ...` to show where the warning was created)
+linux	Post Install the pinned runtime	2026-12-12T23:59:36.0842259Z ##[end-action id=__14e1e3bf-da1f-40d4-b805-b635b0405639.cache-python;outcome=success;conclusion=success;duration_ms=196]
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	﻿2026-12-12T23:59:36.0923745Z Post job cleanup.
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.1892379Z [command]/usr/bin/git version
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.1946842Z git version 2.56.1
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.1995762Z Temporarily overriding HOME='/home/runner/work/_temp/dc2b87c4-e297-4a35-802f-80f382c35850' before making global git config changes
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.1997506Z Adding repository directory to the temporary git global config as a safe directory
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2002430Z [command]/usr/bin/git config --global --add safe.directory /home/runner/work/CarrierSelector/CarrierSelector
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2057556Z [command]/usr/bin/git config --local --name-only --get-regexp core\.sshCommand
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2105073Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'core\.sshCommand' && git config --local --unset-all 'core.sshCommand' || :"
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2423940Z [command]/usr/bin/git config --local --name-only --get-regexp http\.https\:\/\/github\.com\/\.extraheader
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2453726Z http.https://github.com/.extraheader
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2467608Z [command]/usr/bin/git config --local --unset-all http.https://github.com/.extraheader
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2515926Z [command]/usr/bin/git submodule foreach --recursive sh -c "git config --local --name-only --get-regexp 'http\.https\:\/\/github\.com\/\.extraheader' && git config --local --unset-all 'http.https://github.com/.extraheader' || :"
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2853094Z [command]/usr/bin/git config --local --name-only --get-regexp ^includeIf\.gitdir:
+linux	Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262	2026-12-12T23:59:36.2922902Z [command]/usr/bin/git submodule foreach --recursive git config --local --show-origin --name-only --get-regexp remote.origin.url
+linux	Complete job	﻿2026-12-12T23:59:36.3388410Z Cleaning up orphan processes
+linux	Complete job	2026-12-12T23:59:36.3803715Z ##[warning]Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830, actions/checkout@11d5960a326750d5838078e36cf38b85af677262. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/

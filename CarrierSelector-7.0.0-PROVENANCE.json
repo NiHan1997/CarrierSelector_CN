@@ -1,0 +1,154 @@
+{
+  "release": "7.0.0",
+  "parent": "7.0.0 GUI RC5 (audited 2026-12-10)",
+  "parent_manifest": "RC5-SHA256.txt",
+  "parent_manifest_sha256": "1f6b3b2163fbd62901ff3f7508c6f747d040b408be3d2e6d4dae3c0b39477181",
+  "parent_provenance": "RC5-PROVENANCE.json",
+  "parent_provenance_sha256": "3e2dfd40163d4f0f48c70016b673301e0558487188136cc809eeefdc3da6054e",
+  "scope": "Финальная 7.0.0 без RC-обозначений в интерфейсе, заголовке, About и метаданных бандла; одноразовая миграция системной темы при первом запуске; исправления восстановления (ROLLBACK использует только восстановление с этого iPhone, различаются отсутствующее/повреждённое/невалидное поколение). Доработка интерфейса 2026-12-11: адаптивная компоновка всех восьми страниц с фиксированным размером шрифта 11 pt (настройка размера шрифта удалена), отдельные карточки нижних панелей с зазором, автоскролл журнала, стресс-проверки жизненного цикла.",
+  "changed_files": {
+    "README-BUILD.md": {
+      "rc5_sha256": "6b160bfc345073275f7033a48b18cbb68855b9719af995085c4f1d09d4657d1e",
+      "release_sha256": "2a09892ef2a047d2b8acfd3bdb4744335bcd3ce3e94e434d0f7bcaaf9d992c1e"
+    },
+    "build_native.py": {
+      "rc5_sha256": "358dbb84e7f453c8d8cfa8897079172fd7a3fdabd1e4fbb0506a07a5c17aa5b9",
+      "release_sha256": "71c0e440b38e90c3b757407d793851603d16cdb2fb36734820fe48a883430f6f"
+    },
+    "capture_pages.py": {
+      "rc5_sha256": "81a6c76a171f25f189c5a57c8f1ff821a02a725704ee9191fd63556f2cee9d4a",
+      "release_sha256": "083027873f3d22648e7ae23b44eff36d9cfab5793b824027241584a9f9a4458d"
+    },
+    "carrier_app.py": {
+      "rc5_sha256": "b106179c6a24aa7f1f101277152b82f17057ec21e1b1429845855e05685b135c",
+      "release_sha256": "b0e9cb451dfcab98350979ce6e9bd85c79ffe02c37e3c17cb5a39e98ad6d723e"
+    },
+    "gui_app.py": {
+      "rc5_sha256": "65a4754dfcf1847f88b5e0869851d905102cf0d71fd9c11332a4519f36f99740",
+      "release_sha256": "3b391e415f12bf19d079bffb212e092e989093f1c73c79a901be3b045652c7f2"
+    },
+    "gui_backend.py": {
+      "rc5_sha256": "a8ed6458835c5bd49fac6fd38e9e412c871e569fdd70a649a359c26c029334ae",
+      "release_sha256": "94cd23de20800b65391a78d018e1d949d6d1889569a82e798abc0dd1ac2be508"
+    },
+    "gui_polish.py": {
+      "rc5_sha256": "3004a157124e4c7f6f41f515bf84f6915db0699dc2033ce2adc690a87a905360",
+      "release_sha256": "f441247816cf1448f748eec662b008e00225b5c19050d593cfd4ee05b9948f0a"
+    },
+    "release_info.py": {
+      "rc5_sha256": "3b6a1a9dcd1581ec5554f8ce0d4a7996f4c8337379953297c84e4aae6f141142",
+      "release_sha256": "aa4fe463ad38e65fd89fb60f2818d0f9ee44a5e9ab6276c4c10a4a71b7eba81e"
+    },
+    "test_gui_approved_layout.py": {
+      "rc5_sha256": null,
+      "release_sha256": "cffa9795e1caecae5be671f3da3f230e7ab0a348c54780451880fd87274dd0fe"
+    },
+    "test_gui_backend.py": {
+      "rc5_sha256": "b4d46e97e7a49f79ac961216fa1b0bf240df6e761cb2e04a2257c11b62c7a5a2",
+      "release_sha256": "1a1bdcb4bd3c0e78d1bf2ebd84148ced17a151fef07f5e99d75fff07c4d6bd33"
+    },
+    "test_gui_legacy_invariants.py": {
+      "rc5_sha256": "89780d87ce59f761e600b7daa384cd3037c110b467b2472a3199388c59349c37",
+      "release_sha256": "fa44dce28ebc233325a7bd78b51e5fa8a61a37630b5e0faac1cce1484a51c061"
+    },
+    "test_gui_polish.py": {
+      "rc5_sha256": "ea8cea60a117349acac31ad7a8322b2aed7bbb7fefb7d038d2b6554d5810f758",
+      "release_sha256": "6e67ae66924e3c147799d73a67ecb54cf66effe1352c3ea48258cb3f83dd5a4c"
+    },
+    "test_gui_window.py": {
+      "rc5_sha256": "108ab5de0ef8328d42d0e1eade3c0ced253ebd554d51a70b5c6fe034d3981379",
+      "release_sha256": "9843ffc6be9adbd5e2b83d8826fb7997bd8f08da0b0a6dc6cd3faff5e5c72898"
+    },
+    "test_rc2_regressions.py": {
+      "rc5_sha256": "a3a3b57492823f2cc3fa262d96e004de5e564d4f3d2c84997536dbe5beef3f21",
+      "release_sha256": "efbdb7ec603787a968f50d3aaf58c8ad0ca21a31f75d7f6ed57ac7fb71006e0d"
+    },
+    "test_rc4_build_infrastructure.py": {
+      "rc5_sha256": "a57acd4114230b17cb3d812abc5f61c5d08f5780650f25fb74c55f955b90fc8c",
+      "release_sha256": "b6b8e90c73a6e3bbc338a3ce479b71e7e76b8af3392865c5b0b2d6a3098a6ebd"
+    },
+    "test_rc4_defects.py": {
+      "rc5_sha256": "8fe77eddcb3cc4570ecab97448c95fa1a17f2219b8072e5e7d89d53e22a787ec",
+      "release_sha256": "66b35dc7a6f38a38818274ec3b3db378ff41212d4a12f46b45ceac3a2da7c28a"
+    },
+    "test_rc4_extensions.py": {
+      "rc5_sha256": "5193bd9ca7c9ef31e7ce0fce9ae1b9f8f2e3f407797f54f8158413c48435ca6d",
+      "release_sha256": "9cd409b6fb21527776da39d6454c21ed08ec9c1a7722a79da4cdb18dc074d994"
+    },
+    "test_rc4_geometry.py": {
+      "rc5_sha256": "15a37c02d8a7b6ece9062cd58093735b3dd9ace50fc1ee4cee5fd461d55dde21",
+      "release_sha256": "4670d18627f58fc5d14898f09d8b9dec860adf9478e55547e843b45eb4de373e"
+    },
+    "test_rc4_gui_pages.py": {
+      "rc5_sha256": "b046fc4dadfc17d0eb96770a57ac04ab6e1c3c793b7071bc5705e8adba22a6df",
+      "release_sha256": "b4cf90f3e70c6d011ab91460161e5ced5483707f06db140390f69863ee1f15b1"
+    },
+    "test_rc4_gui_text_invariants.py": {
+      "rc5_sha256": "679ec212790b4942bac032837d2cc34d32cf69b4f6cc2471674e412009554a05",
+      "release_sha256": "711df8f2b2e0ec496d3620e815e7963b5a4ecd040c5d9a17eb3347601c8e9c0e"
+    },
+    "test_rc4_operations.py": {
+      "rc5_sha256": "51a3bd9f36fc0e463a71feab38c5d65f11ed6de7edc9d7c384b4e0ee2436bcea",
+      "release_sha256": "b8bc0f104532b352a4667fcaac73a4e76687c3309631f763554b54626375b93f"
+    },
+    "test_rc4_presentation.py": {
+      "rc5_sha256": "177dc613bbdf47eb80db81fd08e01b8beb717335b9a44e5bad0dd2d938e82758",
+      "release_sha256": "34e3a8b0d51a047f570f69468a6eb48e837298d21dd45d6307c26cd30f780429"
+    },
+    "test_rc5_changes.py": {
+      "rc5_sha256": "0c5ec2779d9f07c0e066c52530f79e460a2369796dd0dd5a6e40de179adf1ffd",
+      "release_sha256": "15c58c0e09876313936b75d02ac4663d742d8c3e2074122219e66756fe91575e"
+    },
+    "test_release_info.py": {
+      "rc5_sha256": "8c82aa0f6010135b9bb1417ca0aed78dcc355f682da0e45025ec19c6ce9b5c3b",
+      "release_sha256": "d7753c191271399ec97885444e5d95339b918f26d6010ba669ef65f340a6f4b6"
+    },
+    "test_virtual_iphone_bench.py": {
+      "rc5_sha256": "5703045229f4af8f9c2d7b0b76956ebdc273e375bd85ef607d9936f1603d7d76",
+      "release_sha256": "0b829c808da7e1068b9b5cad7cc1bb14925ecc9095c518683ede481eb1fafd42"
+    },
+    "tests/test_install_prepared_pair.py": {
+      "rc5_sha256": "3bfe095755cec0baa885aefc17508fb74fffd42d2a97ff1203298154edb31807",
+      "release_sha256": "d5bda0c0813375a2a1d18a4d16d5b22a4c771a4c94cc57c36acf9b067cc9cf8d"
+    },
+    "tools/build_tcltk905.sh": {
+      "rc5_sha256": null,
+      "release_sha256": "d3060c06eb69f06c9e1d8cb9bf40d62844b28ee71280bdb537cb79bef654286a"
+    },
+    "tools/install_prepared_pair.py": {
+      "rc5_sha256": "64f7418caa718f738928c632678a6122fc8e01b81fa54ddcbc44b25dbf65d934",
+      "release_sha256": "b7d422ab93f6c0620bc1bf157bb698b34065b08d5990330c5e8fd2a0dee14d66"
+    },
+    "tools/patch_tcl_init.py": {
+      "rc5_sha256": null,
+      "release_sha256": "3dc059812d388abdc3beee3d41fdeafcdb3a96cba4ede4deaad9dffd883c203c"
+    },
+    "tools/patch_tk_no_console.py": {
+      "rc5_sha256": null,
+      "release_sha256": "f58f0935a4afacc9f15be59af20a04d03e683b5ad17f364da336cad8db5c8f83"
+    },
+    "tools/pyi_rth_no_tk_console.py": {
+      "rc5_sha256": null,
+      "release_sha256": "b09f25889b555ca41c537b3d4cdf4a13dcb491476fe12a1dc1f188b94ae661be"
+    },
+    "tools/run_macos_tk905.sh": {
+      "rc5_sha256": "f7bbd5b8a016433acd168ae758b623c29dd5558dcbc305b9351c7062aa6b98fb",
+      "release_sha256": "4bc69fd0887ea40f524c43bd8f5972bd2fbd9dfec3c5468c6415e35c733151b8"
+    },
+    "test_gui_adaptive_layout.py": {
+      "release_sha256": "6894ef82f23067c5eb56053525b36c2ccd7c0499e6acad3d0585c32fe8021a2c"
+    },
+    "stress_final.py": {
+      "release_sha256": "6ec790154d72a44ec6d5c02e930659eac717d997ae0cec0aea9f8b47cca5957e"
+    },
+    "tools/build_tcltk904_linux.sh": {
+      "rc5_sha256": null,
+      "release_sha256": "8f5bd855332941d824b4015f340bb697080fb895116234feb4cd3fba008dbd8d"
+    },
+    "tools/build_tcltk905_windows.py": {
+      "release_sha256": "83eb9304b52edede1e4d2d8cce4c159491ca7c4211ab19dd46ac2d68fa049c94"
+    }
+  },
+  "self_hash": null,
+  "historical": "RC3/RC4/RC5 manifests and provenance files are preserved unchanged."
+}

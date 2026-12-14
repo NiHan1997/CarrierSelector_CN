@@ -346,6 +346,18 @@ class StandaloneExecuteNeedsTheSharedLockTests(unittest.IsolatedAsyncioTestCase)
                 await install_prepared_pair.run(self.args(self.root, execute=False))
         self.assertFalse(device_lock.lock_held())
 
+    async def test_parsed_preflight_runs_without_execute_flag(self):
+        # The real parser must provide args.execute; a hand-built namespace
+        # used to hide the AttributeError that aborted every preflight run.
+        parsed = install_prepared_pair.parser().parse_args(["preflight", "forward"])
+        parsed.pair = self.root / "pair"
+        parsed.state_dir = self.root / "state"
+        with mock.patch.object(install_prepared_pair, "load_manifest",
+                               side_effect=BuildError("остановка после первой проверки")):
+            with self.assertRaises(BuildError):
+                await install_prepared_pair.run(parsed)
+        self.assertFalse(device_lock.lock_held())
+
 
 
 class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
@@ -386,6 +398,8 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
                 "selector_sha256": self.digest,
                 "target": {"product": "iPhone16,1", "hardware": "D83AP",
                            "version": "27.0.1", "build": "24A446"},
+                "prepared_from": {"product": "iPhone16,1", "hardware": "D83AP",
+                                  "version": "27.0.1", "build": "24A446"},
                 "packages": [{"role": "forward", "file": "forward.ipcc",
                               "bundle_identifier": identifier, "bundle_version": version,
                               "sha256": "a" * 64}]}
@@ -624,6 +638,8 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
                 "selector_sha256": self.digest,
                 "target": {"product": "iPhone16,1", "hardware": "D83AP",
                            "version": "27.0.1", "build": "24A446"},
+                "prepared_from": {"product": "iPhone16,1", "hardware": "D83AP",
+                                  "version": "27.0.1", "build": "24A446"},
                 "packages": [{"role": "forward", "file": "forward.ipcc",
                               "bundle_identifier": "com.apple.Vodafone_ro",
                               "bundle_version": "73.0", "sha256": "a" * 64}]}

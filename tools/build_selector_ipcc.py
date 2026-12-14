@@ -205,13 +205,11 @@ def verify_apple_signatures(files: dict[str, bytes]) -> dict[str, str]:
             ]
             if len(suffix_matches) == 1:
                 group = suffix_matches[0]
-        # Some Apple bundles contain an auxiliary override binary without a
-        # matching override plist/signature (for example T-Mobile MVNO data).
-        # A signed override plist is still mandatory by read_bundle().
+        # Every override payload, including a modem/der file, must have a
+        # matching Apple signature.  An unpaired binary cannot be allowed to
+        # ride along outside the signed digest.
         if group not in (None, "common") and group not in signed_override_groups:
-            if name.endswith(".plist"):
-                raise BuildError(f"missing Apple signature paired with {name}")
-            continue
+            raise BuildError(f"missing Apple signature paired with {name}")
         if group is not None:
             grouped.setdefault(group, []).append(name)
     if "common" not in grouped:
@@ -447,6 +445,7 @@ def build_pair(args: argparse.Namespace) -> int:
         if all(exact_values):
             manifest["target"] = {"product": args.target_product, "hardware": args.target_hardware,
                                   "version": args.target_version, "build": args.target_build}
+            manifest["prepared_from"] = dict(manifest["target"])
         elif all(family_values):
             products = [value.strip() for value in args.target_products.split(",") if value.strip()]
             hardwares = [value.strip() for value in args.target_hardwares.split(",") if value.strip()]
@@ -454,6 +453,7 @@ def build_pair(args: argparse.Namespace) -> int:
                 raise BuildError("target family lists cannot be empty")
             manifest["target"] = {"products": products, "hardwares": hardwares,
                                   "version": args.target_version, "build": args.target_build}
+            manifest["prepared_from"] = dict(manifest["target"])
         manifest_path = output / "manifest.json"
         manifest_path.write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
@@ -506,8 +506,15 @@ def build_selection(args: argparse.Namespace) -> int:
             "selector_fields": ["IMSI", "ICCID"],
             "selector_sha256": sha256(selector.encode("utf-8")),
             "private_identifiers_recorded": False,
+            "channel": str(getattr(args, "donor_channel", "stable") or "stable"),
+            "catalog_build": str(getattr(args, "catalog_build", "") or ""),
+            "static_only": bool(getattr(args, "static_only", False)),
             "packages": [package],
-            # Informational only. Model and iOS are deliberately not install gates.
+            # Both sources are independently checked by the write path.
+            "target": {
+                key: str(state.get(key, ""))
+                for key in ("product", "hardware", "version", "build")
+            },
             "prepared_from": {
                 key: str(state.get(key, ""))
                 for key in ("product", "hardware", "version", "build", "slot")

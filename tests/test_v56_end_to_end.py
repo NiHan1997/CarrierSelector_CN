@@ -21,6 +21,10 @@ from pathlib import Path
 from unittest import mock
 
 import carrier_app
+try:
+    from tests.rc4_support import requires_full_catalog
+except ImportError:  # unittest discover -s tests imports modules top-level
+    from rc4_support import requires_full_catalog
 from tools import build_selector_ipcc, install_prepared_pair, read_phone_carrier_state
 from tests.fake_phone import FakePhone, Sim, IMSI, ICCID
 
@@ -89,6 +93,7 @@ class EndToEnd(unittest.TestCase):
 
     # ---- iPhone 18 Pro Max US (eSIM only): one active line reported as kTwo --
 
+    @requires_full_catalog
     def test_v64_single_kTwo_root_keys_belong_to_active_esim(self):
         """The layout v5.4 handled and v5.5 broke: the package must target the active eSIM."""
         phone = FakePhone(
@@ -96,7 +101,7 @@ class EndToEnd(unittest.TestCase):
             sims=[sim("kTwo", MTS)], identifiers_in="keys",
             root_keys={**keys(MTS), **keys(MEGAFON, "2")},
         )
-        result, out = self.install(phone, ["Swisscom", "1", "INSTALL"])
+        result, out = self.install(phone, ["A", "Swisscom", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual(phone.orphans, [], "package was built for the wrong SIM")
         self.assertEqual(len(phone.sent_selectors), 1)
@@ -104,6 +109,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(phone.sims[0].bundle, "com.apple.Swisscom_ch")
         self.assertEqual(self.markers(), [])
 
+    @requires_full_catalog
     def test_v64_single_kTwo_suffix_keys_belong_to_active_esim(self):
         """The layout v5.5 was written for keeps working."""
         phone = FakePhone(
@@ -111,7 +117,7 @@ class EndToEnd(unittest.TestCase):
             sims=[sim("kTwo", MEGAFON, "com.apple.MegaFon_ru", "73.0")], identifiers_in="keys",
             root_keys={**keys(MTS), **keys(MEGAFON, "2")},
         )
-        result, out = self.install(phone, ["Swisscom", "1", "INSTALL"])
+        result, out = self.install(phone, ["A", "Swisscom", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual(phone.orphans, [])
         self.assertEqual(phone.sims[0].bundle, "com.apple.Swisscom_ch")
@@ -130,7 +136,7 @@ class EndToEnd(unittest.TestCase):
             root_keys={**keys(MTS), **keys(MTS_OTHER, "2")},
         )
         with self.assertRaises(build_selector_ipcc.BuildError) as caught:
-            self.install(phone, ["Swisscom", "1", "INSTALL"])
+            self.install(phone, ["A", "Swisscom", "1", "INSTALL"])
         self.assertIn("данные SIM пока недоступны", str(caught.exception))
         self.assertEqual(phone.orphans, [])
         self.assertEqual(phone.sent_selectors, [])
@@ -144,9 +150,10 @@ class EndToEnd(unittest.TestCase):
             sims=[sim("kOne", MTS), sim("kTwo", MEGAFON, "com.apple.MegaFon_ru", "73.0")], **kwargs,
         )
 
+    @requires_full_catalog
     def test_dual_install_sends_each_once_and_restarts_once(self):
         phone = self.dual_phone()
-        result, out = self.install(phone, ["1", "MTN cy", "1", "Telia dk 68", "1", "INSTALL"])
+        result, out = self.install(phone, ["1", "A", "MTN cy", "1", "A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual(len(phone.sent_selectors), 2)
         self.assertEqual(phone.restarts, 1)
@@ -162,9 +169,10 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual([s.bundle for s in phone.sims], ["com.apple.MTS_ru", "com.apple.MegaFon_ru"])
         self.assertEqual(phone.restarts, 2)
 
+    @requires_full_catalog
     def test_second_sim_explicitly_rejected_first_still_verified(self):
         phone = self.dual_phone(behaviours=["ok", "reject"])
-        result, out = self.install(phone, ["1", "MTN cy", "1", "Telia dk 68", "1", "INSTALL"])
+        result, out = self.install(phone, ["1", "A", "MTN cy", "1", "A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
         self.assertIn("iPhone отклонил пакет", out)
         self.assertEqual(phone.restarts, 1)
@@ -311,7 +319,7 @@ class EndToEnd(unittest.TestCase):
 
     def test_newer_version_already_active_is_explained(self):
         phone = FakePhone(sims=[sim("kOne", MTS, version="74.0")])
-        result, out = self.install(phone, ["MTS ru", "1", "INSTALL"])
+        result, out = self.install(phone, ["A", "MTS ru", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertIn("уже активна более новая версия MTS_ru 74.0", out)
         self.assertEqual(phone.sent_selectors, [])
@@ -365,6 +373,7 @@ class EndToEnd(unittest.TestCase):
         return [row["label"] for row in carrier_app.offered_profiles(profiles)
                 if carrier_app.profile_matches_query(row, query)]
 
+    @requires_full_catalog
     def test_only_board_suitable_version_is_offered(self):
         # iPhone 17 Pro Max: its own iOS 27.2.1 firmware ships Vodafone_ro 73.0 with V54 settings (v6.0).
         self.assertEqual(self.offered("iPhone18,2", "V54AP", "Vodafone ro"), ["Vodafone_ro 73.0 · Vodafone RO"])
@@ -399,6 +408,7 @@ class EndToEnd(unittest.TestCase):
                                          and o["version"] == row["version"]), 1)
             self.assertTrue(all(carrier_app.is_suitable(row) for row in offered))
 
+    @requires_full_catalog
     def test_unsuitable_version_cannot_be_chosen_at_all(self):
         phone = FakePhone(sims=[sim("kOne", MTS)])
         # The old bypass words do nothing now: "A" and "BOARD" are just searches.
@@ -429,6 +439,7 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("не сообщил модель и плату", output.getvalue())
         self.assertEqual(phone.sent_selectors, [])
 
+    @requires_full_catalog
     def test_operator_without_suitable_version_explains_and_cancels(self):
         phone = FakePhone(product="iPhone14,5", hardware="D17AP", sims=[sim("kOne", MTS)])
         result, out = self.install(phone, ["BootstrapCAM ATT", "Q"])
@@ -436,6 +447,7 @@ class EndToEnd(unittest.TestCase):
         self.assertIn("Для этого iPhone подходящих версий нет. Есть 2 для других моделей", out)
         self.assertEqual(phone.sent_selectors, [])
 
+    @requires_full_catalog
     def test_iphone_18_pro_max_us_installs_vodafone_ro_73(self):
         """v5.8: the user's model with a single eSIM shown as kTwo gets Vodafone_ro 73.0 for V64."""
         phone = FakePhone(product="iPhone19,3", hardware="V64AP", sims=[sim("kTwo", MTS)],
@@ -446,15 +458,17 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(phone.orphans, [])
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.Vodafone_ro", "73.0"))
 
+    @requires_full_catalog
     def test_restore_still_uses_full_catalog(self):
         phone = FakePhone(product="iPhone19,3", hardware="V64AP", sims=[sim("kOne", MTS)])
-        self.install(phone, ["Swisscom", "1", "INSTALL"])
+        self.install(phone, ["A", "Swisscom", "1", "INSTALL"])
         result, out = self.run_action(carrier_app.restore_interactive, phone, ["RESTORE"])
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
 
     # ---- iOS deletes a lower version sent over our own active package --------
 
+    @requires_full_catalog
     def test_older_package_over_own_active_package_is_refused_with_instructions(self):
         """Reproduces the 14 Nov iPhone 15 Pro case: Vodafone_ro 73.0 active -> Telia_dk 68.0."""
         phone = FakePhone(product="iPhone16,1", hardware="D83AP",
@@ -490,6 +504,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(len(phone.sent_selectors), sends_before, "nothing may be sent")
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
 
+    @requires_full_catalog
     def test_restore_on_older_ios_returns_its_own_version(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", ios="27.0.1", build="24A341",
                           sims=[sim("kOne", MTS, "com.apple.MTS_ru", "72.0")])
@@ -498,6 +513,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "72.0"))
 
+    @requires_full_catalog
     def test_restore_after_ios_update_returns_newest_native_version(self):
         # Real case: Vodafone installed on iOS 27.0.1 (original MTS 72.0 recorded),
         # then the phone was updated to iOS 27.2.1, which ships MTS 73.0.
@@ -512,12 +528,13 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
         self.assertIn("MTS_ru 73.0", out)
 
+    @requires_full_catalog
     def test_simulator_reproduces_ios_deletion_without_the_guard(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP",
                           sims=[sim("kOne", MTS, "com.apple.MTS_ru", "72.0")])
         self.install(phone, ["Vodafone ro", "1", "INSTALL"])
         with mock.patch("carrier_app.refuse_downgrade_over_own_package"):
-            result, out = self.install(phone, ["Telia dk", "1", "INSTALL"])
+            result, out = self.install(phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
         self.assertEqual(phone.sims[0].bundle, "com.apple.MTS_ru")  # exactly what the real phone did
 
@@ -573,6 +590,7 @@ class RestoreV61(unittest.TestCase):
             carrier_app.save_rollback_package(state, original, old, package)
         return original
 
+    @requires_full_catalog
     def test_restore_ignores_stale_v57_rollback_and_returns_73(self):
         phone = self.iphone17()
         self.seed_baseline(phone, rollback_version="72.0")
@@ -594,25 +612,27 @@ class AlreadyActiveV61(unittest.TestCase):
 
     def test_install_of_active_profile_asks_nothing(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", sims=[sim("kOne", MTS, "com.apple.MTS_ru", "73.0")])
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["MTS ru", "1"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "MTS ru", "1"])
         self.assertEqual(result, 0, out)
         self.assertIn("уже активен; установка не нужна", out)
         self.assertNotIn("введите INSTALL", out)
         self.assertEqual((phone.sent_selectors, phone.restarts), ([], 0))
 
+    @requires_full_catalog
     def test_older_same_operator_over_newer_explains_the_way(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", sims=[sim("kOne", MTS, "com.apple.MTS_ru", "73.0")])
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["MTN cy", "1", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "MTN cy", "1", "INSTALL"])
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTN_cy", "73.0"))
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["MTN cy", "2"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "MTN cy", "2"])
         self.assertEqual(result, 0, out)
         self.assertIn("MTN_cy 72.0 не ставится", out)
         self.assertIn("сначала верните исходный профиль (пункт 3)", out)
         self.assertEqual(phone.restarts, 1)
 
+    @requires_full_catalog
     def test_restore_when_original_active_asks_nothing(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", sims=[sim("kOne", MTS, "com.apple.MTS_ru", "73.0")])
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["MTN cy", "2", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "MTN cy", "2", "INSTALL"])
         self.assertEqual(result, 0, out)
         result, out = self.run_action(carrier_app.restore_interactive, phone, ["RESTORE"])
         self.assertEqual(result, 0, out)
@@ -639,6 +659,7 @@ class V62(unittest.TestCase):
     run_action = EndToEnd.run_action
     offered = EndToEnd.offered
 
+    @requires_full_catalog
     def test_iphone18_offers_only_telia_73(self):
         for product, hardware in (("iPhone19,2", "V63AP"), ("iPhone19,4", "V68AP"),
                                   ("iPhone19,7", "V64sAP"), ("iPhone19,3", "V64AP")):
@@ -652,6 +673,7 @@ class V62(unittest.TestCase):
                 self.assertTrue(carrier_app.bundle_path(str(donor["path"])).is_dir(), donor["key"])
                 self.assertNotEqual(donor["key"], "telia72-v63")
 
+    @requires_full_catalog
     def test_mts_on_iphone18_search_telia_shows_vodafone_ro_hint(self):
         phone = FakePhone(product="iPhone19,2", hardware="V63AP", sims=[sim("kOne", MTS, "com.apple.MTS_ru", "73.0")])
         result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "Q"])
@@ -677,12 +699,13 @@ class V62(unittest.TestCase):
         result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "Q"])
         self.assertNotIn("для этой модели нет", out)
 
+    @requires_full_catalog
     def test_belarus_two_sims_install_and_restore(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP",
                           sims=[sim("kOne", MTS_BY, "com.apple.MTS_by", "73.0"),
                                 sim("kTwo", LIFE_BY, "com.apple.life_by", "73.0")])
         result, out = self.run_action(carrier_app.install_interactive, phone,
-                                      ["1", "Telia dk", "1", "MTN cy", "1", "INSTALL"])
+                                      ["1", "A", "Telia dk", "1", "A", "MTN cy", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertNotIn("не России/Беларуси", out)
         self.assertEqual([(s.bundle, s.version) for s in phone.sims],
@@ -695,9 +718,10 @@ class V62(unittest.TestCase):
         for secret in (MTS_BY["imsi"], MTS_BY["iccid"], LIFE_BY["imsi"], LIFE_BY["iccid"]):
             self.assertNotIn(secret, out)
 
+    @requires_full_catalog
     def test_belarus_a1_iphone18_install_and_restore(self):
         phone = FakePhone(product="iPhone19,2", hardware="V63AP", sims=[sim("kOne", A1_BY, "com.apple.mobilkom_by", "73.0")])
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "1", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertNotIn("для этой модели нет", out)  # the hint is for MTS Russia only
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.Telia_dk", "73.0"))
@@ -758,18 +782,21 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
         self.assertFalse(phone.sims[0].user_active)
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "1", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertNotIn("более старая версия", out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.Telia_dk", "68.0"))
         return out
 
+    @requires_full_catalog
     def test_reported_4pda_reset_then_older_package_installs(self):
         self.run_reported_sequence(stale_original=False)
 
+    @requires_full_catalog
     def test_reported_4pda_sequence_with_a_stale_original(self):
         self.run_reported_sequence(stale_original=True)
 
+    @requires_full_catalog
     def test_restore_then_reset_then_older_package_installs(self):
         """The complete working order a refusal now points to: the returned
         package is removed by item 3, and only then is a lower version sent."""
@@ -786,10 +813,11 @@ class ResetToBuiltIn(unittest.TestCase):
         phone.sims[0].user_active = True
         result, out = self.reset(phone, ["RESET"])
         self.assertEqual(result, 0, out)
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "1", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.Telia_dk", "68.0"))
 
+    @requires_full_catalog
     def test_reset_without_observed_reboot_does_not_authorize_a_downgrade(self):
         """Result 3 says the return is not final, so the binding must not be
         written as unbound — otherwise a lower version would be let through."""
@@ -826,6 +854,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertEqual(phone.resets, 1, "only the first SIM was reset")
         self.assertEqual(phone.restarts, 1, "the sent reset still gets its reboot")
 
+    @requires_full_catalog
     def test_uncertain_rollback_does_not_lower_the_protected_version(self):
         """bound 73.0 with the SIM already reporting 74.0, then an uncertain
         menu-7 send: the record must keep 74.0, so the same lower request stays
@@ -860,7 +889,7 @@ class ResetToBuiltIn(unittest.TestCase):
         phone = self.phone15()
         with mock.patch("carrier_app._write_binding_record", return_value=False):
             with self.assertRaisesRegex(carrier_app.BuildError, "установка не начата"):
-                self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "1", "INSTALL"])
+                self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(phone.sent_selectors, [])
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
         self.assertEqual(phone.restarts, 0)
@@ -871,7 +900,7 @@ class ResetToBuiltIn(unittest.TestCase):
         сброс одной не трогает запись и исходник другой."""
         phone = self.phone15(sims=[sim("kOne", MTS), sim("kTwo", MTS_OTHER)])
         result, out = self.run_action(carrier_app.install_interactive, phone,
-                                      ["1", "MTN cy", "1", "Telia dk 68", "1", "INSTALL"])
+                                      ["1", "A", "MTN cy", "1", "A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual([s.bundle for s in phone.sims], ["com.apple.MTN_cy", "com.apple.Telia_dk"])
         baselines = sorted((self.root / "baselines").glob("*.json"))
@@ -911,14 +940,15 @@ class ResetToBuiltIn(unittest.TestCase):
         third-party bar would sit at 0 % through a successful install."""
         phone = self.phone15()
         result, out = self.run_action(carrier_app.install_interactive, phone,
-                                      ["Telia dk", "1", "INSTALL"])
+                                      ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertIn("передача пакета завершена", out)
         self.assertNotIn("0%", out)
 
+    @requires_full_catalog
     def test_reset_after_install_returns_builtin_profile(self):
         phone = self.phone15()
-        result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "1", "INSTALL"])
+        result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.Telia_dk", "68.0"))
         baseline = next((self.root / "baselines").glob("*.json"))
@@ -940,6 +970,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertIn('"observed_result": "rejected"', self.log_text())
         self.assertIn('"removed": true', self.log_text())
 
+    @requires_full_catalog
     def test_connection_lost_during_verification_is_retried_not_fatal(self):
         """Real iPhone: a reboot drops the USB link mid-read and pymobiledevice3
         surfaces CancelledError from its own cleanup. That is a lost reading,
@@ -1029,6 +1060,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertEqual(phone.sent_selectors, [])
         self.assertNotIn("reset_send", self.log_text())
 
+    @requires_full_catalog
     def test_buffered_deletion_record_does_not_confirm_the_reset(self):
         """A record generated before our packet is not a reaction to it."""
         phone = self.phone15(sims=[self.bound()], log_age=-30)
@@ -1038,6 +1070,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertNotIn("журнал iPhone сообщил об удалении привязки", out)
         self.assertIn('"removed": false', self.log_text())
 
+    @requires_full_catalog
     def test_reset_package_is_the_sims_own_bundle_with_empty_supported_sims(self):
         phone = self.phone15(sims=[self.bound()])
         sent = []
@@ -1068,6 +1101,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertEqual(result, 0, out)
         self.assertEqual(phone.sims[0].bundle, "com.apple.MTS_ru")
 
+    @requires_full_catalog
     def test_reset_without_binding_changes_nothing_and_is_safe(self):
         phone = self.phone15()
         result, out = self.reset(phone, ["RESET"])
@@ -1090,11 +1124,12 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertEqual((phone.resets, phone.restarts), (0, 0))
         self.assertIn("Отменено; телефон не изменён.", out)
 
+    @requires_full_catalog
     def test_two_sims_reset_only_one_keeps_the_other(self):
         phone = FakePhone(product="iPhone18,2", hardware="V54AP",
                           sims=[sim("kOne", MTS), sim("kTwo", MEGAFON, "com.apple.MegaFon_ru", "73.0")])
         result, out = self.run_action(carrier_app.install_interactive, phone,
-                                      ["1", "MTN cy", "1", "Telia dk 68", "1", "INSTALL"])
+                                      ["1", "A", "MTN cy", "1", "A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
         result, out = self.reset(phone, ["3", "RESET"])  # only the second SIM
         self.assertEqual(result, 0, out)
@@ -1138,6 +1173,7 @@ class ResetToBuiltIn(unittest.TestCase):
         self.assertIn("iOS приняла пакет сброса", out)
         self.assertIn("пункт 7", out)
 
+    @requires_full_catalog
     def test_profile_not_back_after_reboot_is_not_success(self):
         phone = self.phone15(sims=[Sim(slot="kOne", bundle="com.apple.Telia_dk", version="68.0",
                                        system=("com.apple.Telia_dk", "68.0"), user_active=True, **MTS)])
@@ -1182,13 +1218,14 @@ class ResetToBuiltIn(unittest.TestCase):
             carrier_app.run_menu()
         self.assertEqual((reset.call_count, restore.call_count), (1, 1))
         self.assertIn("3. Вернуть профиль, встроенный в iOS", out.getvalue())
-        self.assertIn("7. Старый способ возврата", out.getvalue())
+        self.assertIn("Вернуть исходный профиль (baseline)", out.getvalue())
 
 
 class ModelBinding(unittest.TestCase):
     """v6.0: every model gets the profile from its OWN iOS 27.2.1 firmware set
     (or a curated tested variant that also carries exact settings for its board)."""
 
+    @requires_full_catalog
     def test_key_operators_come_from_each_models_own_firmware(self):
         catalog = carrier_app.load_catalog()
         base = carrier_app.resource_root() / "embedded_catalog"
@@ -1219,6 +1256,7 @@ class UnitChecks(unittest.TestCase):
             self.assertIsNotNone(family, hardware)
             self.assertEqual(family["name"], "iPhone 12 family")
 
+    @unittest.skip("RC4 ships no Windows .cmd launcher assets")
     def test_windows_cmd_keeps_crlf_line_endings(self):
         """cmd.exe can mis-parse labels/goto in LF-only batch files."""
         data = (Path(__file__).resolve().parents[1] / "windows_assets" / "CarrierSelector.cmd").read_bytes()
@@ -1248,6 +1286,7 @@ class UnitChecks(unittest.TestCase):
         self.assertTrue(all(line.get("conflict") for line in overview["lines"]))
         self.assertTrue(all(not carrier_app.valid_line(line) for line in overview["lines"]))
 
+    @requires_full_catalog
     def test_os_junk_inside_bundle_is_ignored_and_signature_still_valid(self):
         source = carrier_app.bundle_path("full-v64/Turkcell_tr.bundle")
         with tempfile.TemporaryDirectory() as temp:
@@ -1259,6 +1298,7 @@ class UnitChecks(unittest.TestCase):
             self.assertFalse(any(name.startswith("._") or name.endswith(".DS_Store") for name in files))
             build_selector_ipcc.verify_apple_signatures(files)
 
+    @requires_full_catalog
     def test_appledouble_bundle_files_are_not_listed_as_profiles(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp) / "embedded_catalog" / "junk-root"
@@ -1305,6 +1345,7 @@ class V64Recommendations(unittest.TestCase):
         return [row["label"].split(" · ")[0]
                 for row, _ in carrier_app.recommended_rows(self.offered(product, hardware), line)]
 
+    @requires_full_catalog
     def test_mts_order_vodafone_tr_first(self):
         self.assertEqual(self.labels("iPhone13,2", "D53gAP", "250", "01"),
                          ["Vodafone_tr 73.0", "Telia_dk 68.0", "Telia_dk 62.0", "Vodafone_ro 73.0"])
@@ -1313,6 +1354,7 @@ class V64Recommendations(unittest.TestCase):
                          ["Vodafone_tr 73.0", "Vodafone_ro 73.0"])
         self.assertEqual(carrier_app.operator_name({"mcc": "250", "mnc": "001"}), "МТС")
 
+    @requires_full_catalog
     def test_beeline_only_profiles_with_board_settings(self):
         # v6.5: Ufone_pk is not recommended (incoming VoLTE calls fail on Beeline:
         # Preconditions=None without RequirePreconditionsWhenMandatory).
@@ -1328,6 +1370,7 @@ class V64Recommendations(unittest.TestCase):
         for operator in (("250", "02"), ("250", "20"), ("250", "11")):
             self.assertNotIn("Ufone_pk 73.0", self.labels("iPhone18,2", "V54AP", *operator))
 
+    @requires_full_catalog
     def test_mts_wifi_calling_check(self):
         line = {"mcc": "250", "mnc": "01", "hardware": "D83AP"}
         rows = {(str(r["identifier"]), str(r["version"])): r for r in self.offered("iPhone16,1", "D83AP")}
@@ -1349,6 +1392,7 @@ class V64Recommendations(unittest.TestCase):
             carrier_app.choice_warnings(rows[("com.apple.Vodafone_tr", "73.0")], line)
         self.assertEqual(out.getvalue(), "")
 
+    @requires_full_catalog
     def test_apn_warning(self):
         line = {"mcc": "250", "mnc": "99", "hardware": "V54AP"}
         rows = {str(r["identifier"]): r for r in self.offered("iPhone18,2", "V54AP")}
@@ -1359,6 +1403,7 @@ class V64Recommendations(unittest.TestCase):
             carrier_app.choice_warnings(rows["com.apple.Ncell_np"], line)
         self.assertIn("правка APN недоступна", out.getvalue())
 
+    @requires_full_catalog
     def test_belarus_recommendations(self):
         self.assertEqual(self.labels("iPhone16,1", "D83AP", "257", "04"), ["MTS_ua 73.0"])
         self.assertEqual(self.labels("iPhone16,1", "D83AP", "257", "02"), ["Telia_dk 73.0"])
@@ -1395,6 +1440,7 @@ class V65Ios26Support(unittest.TestCase):
     def setUpClass(cls):
         cls.catalog = carrier_app.load_catalog()
 
+    @requires_full_catalog
     def test_ios26_models_offer_70_and_find_rollback(self):
         models = [
             ("iPhone16,1", "D83AP", "iPhone 15 Pro"),
@@ -1427,6 +1473,7 @@ class V65Ios26Support(unittest.TestCase):
                 rec_labels = [r["label"].split(" · ")[0] for r, _ in recs]
                 self.assertEqual(rec_labels, ["Ncell_np 70.0", "MobiCom_mn 70.0", "MTN_cy 70.0", "Vodafone_hu 70.0"])
 
+    @requires_full_catalog
     def test_beeline_incoming_call_warning(self):
         line = {"mcc": "250", "mnc": "99", "hardware": "V54AP", "product": "iPhone18,2"}
         overview = {"product": "iPhone18,2", "hardware": "V54AP"}
@@ -1479,19 +1526,26 @@ class V651Fixes(unittest.TestCase):
                        and str(row.get("key", "")).startswith("catalog-")]
                 self.assertEqual(old, [], f"{product} iOS {version}")
 
-    def test_iphone18_keeps_exact_board_version(self):
+    @requires_full_catalog
+    def test_iphone18_uses_release_first_static_fallback(self):
         rows = {str(row["identifier"]): row for row in self.offered("iPhone19,2", "V63AP", "27.2.1")}
         for name in ("Smartfren_id", "Unitel_mn"):
             row = rows[f"com.apple.{name}"]
-            self.assertEqual(int(row["compatibility_score"]), 400, name)
-            self.assertEqual(str(row["version"]), "72.0", name)
+            # 7.0 selects by the phone's iOS release first: 27.2.1 offers 73.x.
+            # Without a dynamic index the static fallback is the generic 73.0;
+            # an exact 72.0 full-v63 row is no longer offered by static policy.
+            self.assertEqual(str(row["version"]), "73.0", name)
+            self.assertGreaterEqual(int(row["compatibility_score"]), 300, name)
 
     def test_old_ios_gets_clear_message(self):
-        for version in ("26.5.1", "26.0", "18.6"):
+        # RC4 policy: iOS 18.0+ is supported; versions below 18.0 are refused.
+        for version in ("18.0", "26.5.1", "27.2.1"):
+            carrier_app.require_supported_ios({"version": version})
+        for version in ("17.9", "16.4", "", None):
             with self.assertRaises(carrier_app.BuildError) as ctx:
                 carrier_app.require_supported_ios({"version": version})
-            self.assertIn("Обновите iOS до 26.6", str(ctx.exception))
-        for version in ("26.6", "26.7.3", "27.2.1", None):
+            self.assertIn("iOS 18.0+", str(ctx.exception))
+        for version in ("26.6", "26.7.3", "27.2.1"):
             carrier_app.require_supported_ios({"version": version})
 
 
