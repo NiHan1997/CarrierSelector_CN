@@ -551,9 +551,10 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
                 continue
             baseline_name = (baseline_item["artifact_name"] if baseline_item
                              else client.get(f"{API}/repos/{repo}/actions/artifacts/{artifact_id}")["name"])
+            # Baselines may come from a later attempt of the same run.
             _, folder = checked_download(client, repo, artifact_id, baseline_name, work,
                                          f"base-{label}-{artifact_id}", ci_run_id,
-                                         product_sha, windows["ci"])
+                                         product_sha, (None, None))
             rows = [path for path in folder.rglob("responsiveness.json") if path.is_file()]
             if len(rows) != 1:
                 fail(f"baseline artifact {artifact_id} for {label} has no unique report")
