@@ -136,7 +136,10 @@ def package_linux(dist: Path, out: Path, work: Path, label: str) -> Path:
                 # Preserve the executable bit: users unpack with unzip and run
                 # ./CarrierSelector directly.
                 info.external_attr = (path.stat().st_mode & 0xFFFF) << 16
-                archive.writestr(info, path.read_bytes())
+                # writestr() honors info.compress_type (ZIP_STORED from
+                # from_file()); the archive default alone stores the data.
+                info.compress_type = zipfile.ZIP_DEFLATED
+                archive.writestr(info, path.read_bytes(), compresslevel=9)
     return final
 
 

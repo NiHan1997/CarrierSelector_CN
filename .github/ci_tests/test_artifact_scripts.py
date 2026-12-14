@@ -14,6 +14,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import accept_artifact  # noqa: E402
 import package_artifact  # noqa: E402
+import zip_manifest  # noqa: E402
 from common import ARTIFACT_NAMES, PLATFORMS, VERSION  # noqa: E402
 
 
@@ -282,6 +283,201 @@ class SkipPolicyTests(unittest.TestCase):
             counts={"root": 500, "tests": 406}).returncode, 0)
         missing = "no unittest summary here\n"
         self.assertNotEqual(self.run_report(missing).returncode, 0)
+
+
+class ZipCompressionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.base = Path(self.temp.name)
+        self.dist = self.base / "dist"
+        self.folder = self.dist / "CarrierSelector"
+        (self.folder / "_internal").mkdir(parents=True)
+        self.executable = self.folder / "CarrierSelector"
+        self.executable.write_bytes(b"\x7fELF" + b"\x00" * 64)
+        self.executable.chmod(0o755)
+        self.payload = self.folder / "_internal" / "payload.bin"
+        self.payload.write_bytes(b"CarrierSelector payload block\n" * 8192)
+
+    def pack(self, name: str) -> Path:
+        out = self.base / name
+        work = self.base / (name + "-work")
+        out.mkdir()
+        work.mkdir()
+        return package_artifact.package_linux(self.dist, out, work, "Linux-x64")
+
+    def test_linux_packager_deflates_every_member(self):
+        import zipfile
+        final = self.pack("out")
+        with zipfile.ZipFile(final) as archive:
+            infos = archive.infolist()
+        self.assertTrue(infos)
+        self.assertEqual({info.compress_type for info in infos}, {zipfile.ZIP_DEFLATED})
+        stored_size = self.payload.stat().st_size
+        self.assertLess(final.stat().st_size, stored_size // 4)
+
+    def test_manifest_extract_and_compare_roundtrip(self):
+        import zipfile
+        final = self.pack("out")
+        manifest = zip_manifest.build_manifest(final, "deflated")
+        self.assertEqual(manifest["summary"]["compression"], {"deflated": 3})
+        destination = self.base / "extracted"
+        zip_manifest.extract_archive(final, destination)
+        extracted = destination / "CarrierSelector" / "CarrierSelector"
+        self.assertEqual(extracted.read_bytes(), self.executable.read_bytes())
+        self.assertTrue((extracted.stat().st_mode & 0o111))
+        self.assertEqual((destination / "CarrierSelector" / "README.txt").read_bytes(),
+                         (ROOT / ".github" / "user" / "README-linux.txt").read_bytes())
+        self.assertFalse(any(destination.rglob("._*")))
+
+        out = self.base / "reout"
+        work = self.base / "rework"
+        out.mkdir()
+        work.mkdir()
+        repacked = package_artifact.package_linux(destination, out, work, "Linux-x64")
+        comparison = zip_manifest.compare_manifests(
+            manifest, zip_manifest.build_manifest(repacked, "deflated"))
+        self.assertTrue(comparison["identical"])
+        self.assertEqual(comparison["differences"], [])
+
+    def test_manifest_rejects_unsafe_or_duplicate_members(self):
+        import warnings
+        import zipfile
+        cases = {
+            "duplicate": [("a.txt", b"one"), ("a.txt", b"two")],
+            "escape": [("../escape.txt", b"x")],
+            "absolute": [("/etc/passwd", b"x")],
+            "directory": [("dir/", b"")],
+        }
+        for name, members in cases.items():
+            with self.subTest(name=name):
+                path = self.base / f"{name}.zip"
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore")
+                    with zipfile.ZipFile(path, "w") as archive:
+                        for member, data in members:
+                            archive.writestr(member, data)
+                with self.assertRaises(SystemExit):
+                    zip_manifest.build_manifest(path, None)
+
+    def test_compare_detects_content_and_mode_changes(self):
+        import zipfile
+        original = self.pack("out")
+        old = zip_manifest.build_manifest(original, "deflated")
+        changed = self.base / "changed" / original.name
+        changed.parent.mkdir()
+        with zipfile.ZipFile(original) as source, zipfile.ZipFile(changed, "w") as target:
+            for info in source.infolist():
+                data = source.read(info)
+                if info.filename.endswith("payload.bin"):
+                    data = data + b"tampered"
+                if info.filename.endswith("README.txt"):
+                    info.external_attr = (0o100600 << 16)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                target.writestr(info, data, compresslevel=9)
+        new = zip_manifest.build_manifest(changed, "deflated")
+        comparison = zip_manifest.compare_manifests(old, new)
+        self.assertFalse(comparison["identical"])
+        fields = {(row["path"], row["field"]) for row in comparison["differences"]}
+        self.assertIn(("CarrierSelector/_internal/payload.bin", "sha256"), fields)
+        self.assertIn(("CarrierSelector/README.txt", "mode"), fields)
+
+    def test_expected_compression_is_enforced(self):
+        final = self.pack("out")
+        with self.assertRaises(SystemExit):
+            zip_manifest.build_manifest(final, "stored")
+
+    def test_special_permission_bits_are_rejected(self):
+        import zipfile
+        path = self.base / "special.zip"
+        with zipfile.ZipFile(path, "w") as archive:
+            info = zipfile.ZipInfo("CarrierSelector/tool")
+            info.external_attr = (0o100000 | 0o4755) << 16
+            archive.writestr(info, b"#!/bin/sh\n")
+        with self.assertRaises(SystemExit):
+            zip_manifest.build_manifest(path, "deflated")
+
+    def test_required_checks_follow_the_accept_report_contract(self):
+        import re
+        out = self.base / "cli-out"
+        work = self.base / "cli-work"
+        out.mkdir()
+        work.mkdir()
+        package_artifact.main(["package_artifact.py", "--dist", str(self.dist),
+                               "--label", "Linux-x64", "--out", str(out),
+                               "--work", str(work)])
+        final = next(out.glob("*.zip"))
+        report = accept_artifact.Report("Linux-x64")
+        accept_artifact.check_sidecar(final, report)
+        self.assertEqual([row["check"] for row in report.rows], ["artifact checksum"])
+        self.assertEqual([row["status"] for row in report.rows], ["PASS"])
+        text = (SCRIPTS / "accept_artifact.py").read_text(encoding="utf-8")
+        failure_only = set(re.findall(r'report\.check\("([^"]+)",\s*False', text))
+        self.assertFalse(failure_only & set(zip_manifest.REQUIRED_LINUX_CHECKS))
+        emitted = set(re.findall(r'report\.check\("([^"]+)"', text))
+        self.assertLessEqual(set(zip_manifest.REQUIRED_LINUX_CHECKS), emitted)
+
+    def receipt_docs(self, final):
+        size = final.stat().st_size
+        digest = zip_manifest.sha256_file(final)
+        comparison = {
+            "schema": 1, "identical": True, "members": 3, "differences": [],
+            "old": {"name": final.name, "size": size, "sha256": digest,
+                    "compression": {"stored": 3}},
+            "new": {"name": final.name, "size": size, "sha256": digest,
+                    "compression": {"deflated": 3}},
+        }
+        acceptance = {
+            "label": "Linux-x64", "artifact": final.name, "size": size,
+            "sha256": digest,
+            "checks": [{"check": name, "status": "PASS"}
+                       for name in zip_manifest.REQUIRED_LINUX_CHECKS],
+        }
+        return comparison, acceptance
+
+    def test_receipt_binds_evidence_to_the_archives(self):
+        import argparse
+        final = self.pack("out")
+        comparison_path = self.base / "comparison.json"
+        acceptance_path = self.base / "acceptance.json"
+        args = argparse.Namespace(
+            published=str(final), repacked=str(final),
+            comparison=str(comparison_path), acceptance=str(acceptance_path),
+            tag="v7.0.0", asset_id="1",
+            expected_size=final.stat().st_size,
+            expected_sha256=zip_manifest.sha256_file(final))
+
+        def write(comparison, acceptance):
+            comparison_path.write_text(__import__("json").dumps(comparison),
+                                       encoding="utf-8")
+            acceptance_path.write_text(__import__("json").dumps(acceptance),
+                                       encoding="utf-8")
+
+        comparison, acceptance = self.receipt_docs(final)
+        write(comparison, acceptance)
+        receipt = zip_manifest.build_receipt(args)
+        self.assertEqual(receipt["verdict"], "PASS")
+        self.assertEqual(receipt["repacked"]["ratio_percent"], 100.0)
+        self.assertEqual(receipt["acceptance"]["checks"],
+                         len(zip_manifest.REQUIRED_LINUX_CHECKS))
+
+        cases = {}
+        cases["empty checks"] = (comparison, dict(acceptance, checks=[]))
+        cases["wrong artifact"] = (comparison, dict(acceptance, artifact="wrong.zip"))
+        cases["wrong acceptance hash"] = (comparison, dict(acceptance, sha256="0" * 64))
+        cases["missing check"] = (comparison, dict(
+            acceptance, checks=acceptance["checks"][:-1]))
+        cases["failed check"] = (comparison, dict(
+            acceptance, checks=acceptance["checks"][:-1] + [
+                {"check": zip_manifest.REQUIRED_LINUX_CHECKS[-1], "status": "FAIL"}]))
+        cases["unbound comparison"] = (dict(
+            comparison, old=dict(comparison["old"], sha256="0" * 64)), acceptance)
+        cases["not identical"] = (dict(comparison, identical=False), acceptance)
+        for name, (comp, acc) in cases.items():
+            with self.subTest(name=name):
+                write(comp, acc)
+                with self.assertRaises(SystemExit):
+                    zip_manifest.build_receipt(args)
 
 
 if __name__ == "__main__":
