@@ -55,11 +55,11 @@
       "artifacts": {
         "CarrierSelector-Linux-x64": {
           "id": 16695671012,
-          "sha256": "bdd91ca1204afefa98fd85ca7fab69a8a81fd5e2bdccc9aab651380c24087501"
+          "sha256": "1182ae82e87ade277e420e3c09f45ab37018f0543b6896b1be02639e54f72fbb"
         },
         "CarrierSelector-Windows-x64": {
           "id": 16695333871,
-          "sha256": "559b597e53feceb1988bc3d180dc054716afd5d9241b7fa79cd184eb02d38ff9"
+          "sha256": "69c770b276e30ee021386e35902a0fa07963aa9b2fdc139ccdb9eb1328b5cb58"
         },
         "CarrierSelector-macOS-Apple-Silicon": {
           "id": 16695427687,
