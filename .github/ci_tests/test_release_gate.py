@@ -214,6 +214,24 @@ class DownloadRedirectTests(unittest.TestCase):
                               f"http://127.0.0.1:{redirect.server_port}/zip", target)
         self.assertEqual(target.read_bytes(), b"payload")
 
+    def test_client_get_parses_api_json(self):
+        class Api(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                body = b'{"id": 1458920400}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        api = self.serve(Api)
+        client = release_gate.Client("token")
+        self.assertEqual(client.get(f"http://127.0.0.1:{api.server_port}/repo")["id"],
+                         1458920400)
+
 
 if __name__ == "__main__":
     unittest.main()
