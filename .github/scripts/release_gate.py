@@ -542,6 +542,9 @@ def run_plan(client: "Client", repo: str, plan_path: Path, policy_sha: str,
 
     statuses: dict[str, dict] = {}
     for label, item in plan["responsiveness"].items():
+        if label not in reports:
+            fail(f"responsiveness for {label} has no pinned report; "
+                 "pin the current-run measurement before a release")
         baselines: list[Path] = []
         for artifact_id in plan["baselines"]["ci"].get(label, []):
             baseline_item = next((candidate for candidate in plan["responsiveness"].values()
