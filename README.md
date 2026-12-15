@@ -1,4 +1,4 @@
-# CarrierSelector 7.0.0
+# CarrierSelector 7.0.1
 
 **Управление операторскими профилями Apple на iPhone**
 
@@ -33,7 +33,7 @@ CarrierSelector — программа для установки, обновле
 
 Программа не заменяет услуги оператора и не гарантирует доступность всех перечисленных функций.
 
-## Что нового в версии 7.0.0
+## Что нового в версии 7.0.1
 
 ### Новый интерфейс
 
@@ -93,10 +93,10 @@ CarrierSelector — программа для установки, обновле
 
 | Операционная система | Дистрибутив |
 |---|---|
-| macOS — Apple Silicon | CarrierSelector-v7.0.0-macOS-Apple-Silicon.dmg |
-| macOS — Intel | CarrierSelector-v7.0.0-macOS-Intel.dmg |
-| Windows x64 | CarrierSelector-v7.0.0-Windows-x64.zip |
-| Linux x64 | CarrierSelector-v7.0.0-Linux-x64.zip |
+| macOS — Apple Silicon | CarrierSelector-v7.0.1-macOS-Apple-Silicon.dmg |
+| macOS — Intel | CarrierSelector-v7.0.1-macOS-Intel.dmg |
+| Windows x64 | CarrierSelector-v7.0.1-Windows-x64.zip |
+| Linux x64 | CarrierSelector-v7.0.1-Linux-x64.zip |
 
 Контрольные суммы опубликованы в файле `SHA256SUMS.txt`.
 
@@ -292,7 +292,7 @@ CarrierSelector использует оригинальные подписанн
 
 ## Тестирование и качество
 
-Версия 7.0.0 прошла автоматизированную функциональную приёмку и полное стресс-тестирование на всех четырёх платформах.
+Версия 7.0.1 прошла автоматизированную функциональную приёмку и полное стресс-тестирование на всех четырёх платформах.
 
 | Платформа | Сборка и приёмка | Стресс-тест |
 |---|---|---|
@@ -305,22 +305,22 @@ CarrierSelector использует оригинальные подписанн
 
 Окончательный выпуск прошёл независимое ревью и автоматизированный релизный гейт.
 
-Для измерений отзывчивости на виртуальных CI-раннерах применяются отдельные нормативы. Подробности, включая особенности тестирования macOS Intel, приведены в [технической документации](https://github.com/carrierselector/CarrierSelector/blob/v7.0.0/.github/CI.md).
+Для измерений отзывчивости на виртуальных CI-раннерах применяются отдельные нормативы. Подробности, включая особенности тестирования macOS Intel, приведены в [технической документации](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md).
 
 Автоматизированное тестирование не заменяет проверку на физическом iPhone и не гарантирует идентичную производительность на всех компьютерах.
 
 ## Документация и разработка
 
-- [Инструкция по сборке](https://github.com/carrierselector/CarrierSelector/blob/v7.0.0/README-BUILD.md)
-- [Инфраструктура тестирования и выпуска](https://github.com/carrierselector/CarrierSelector/blob/v7.0.0/.github/CI.md)
+- [Инструкция по сборке](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/README-BUILD.md)
+- [Инфраструктура тестирования и выпуска](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md)
 - [Обсуждение программы на 4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
 
 ## Лицензия
 
-[ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.0/ORIGINAL-LICENSE) · [ORIGINAL-THIRD_PARTY_NOTICES.md](https://github.com/carrierselector/CarrierSelector/blob/v7.0.0/ORIGINAL-THIRD_PARTY_NOTICES.md)
+[ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE) · [ORIGINAL-THIRD_PARTY_NOTICES.md](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-THIRD_PARTY_NOTICES.md)
 
 ---
 
-**CarrierSelector 7.0.0**
+**CarrierSelector 7.0.1**
 
 Оригинальные профили Apple. Индивидуальное управление SIM. Четыре операционные системы.
