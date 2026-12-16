@@ -68,13 +68,13 @@ def safe_label(label: str) -> str:
     label.
     """
     if not label or not label.strip():
-        raise SystemExit("отказ: метка источника не должна быть пустой")
+        raise SystemExit("拒绝：源标签不能为空")
     if any(separator in label for separator in ("/", "\\")) or "\x00" in label:
-        raise SystemExit(f"отказ: метка источника не должна содержать разделители пути: {label!r}")
+        raise SystemExit(f"拒绝：源标签不能包含路径分隔符：{label!r}")
     if label in (".", "..") or label.startswith(".") or label.startswith("~"):
-        raise SystemExit(f"отказ: недопустимая метка источника: {label!r}")
+        raise SystemExit(f"拒绝：无效的源标签：{label!r}")
     if Path(label).is_absolute() or Path(label).name != label:
-        raise SystemExit(f"отказ: метка источника должна быть одним именем: {label!r}")
+        raise SystemExit(f"拒绝：源标签必须是单一名称：{label!r}")
     return label
 
 
@@ -83,7 +83,7 @@ def inside(output: Path, path: Path) -> Path:
     root = output.resolve()
     resolved = path.resolve()
     if resolved != root and root not in resolved.parents:
-        raise SystemExit("отказ: каталог варианта вышел за каталог назначения")
+        raise SystemExit("拒绝：变体目录超出目标目录")
     return path
 
 
@@ -211,9 +211,9 @@ def main(argv: list[str]) -> int:
             continue
         report["merged" if len(members) > 1 else "single"] += 1
     (output / "merge-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"разделено на вариант с блоками и общий: {report['shared_split']}")
-    print(f"объединено из нескольких прошивок: {report['merged']}, только в одной: {report['single']}, "
-          f"расхождений общей части: {len(report['conflicts'])}, не прошли подпись: {len(report['failed'])}")
+    print(f"拆分为分块版和通用版：{report['shared_split']}")
+    print(f"从多个固件合并：{report['merged']}，仅存于单个固件：{report['single']}，"
+          f"通用部分差异：{len(report['conflicts'])}，签名未通过：{len(report['failed'])}")
     for line in (report["conflicts"] + report["failed"])[:10]:
         print("   ", line)
     return 0 if not report["failed"] else 1

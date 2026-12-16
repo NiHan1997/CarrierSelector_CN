@@ -137,7 +137,7 @@ class EndToEnd(unittest.TestCase):
         )
         with self.assertRaises(build_selector_ipcc.BuildError) as caught:
             self.install(phone, ["A", "Swisscom", "1", "INSTALL"])
-        self.assertIn("данные SIM пока недоступны", str(caught.exception))
+        self.assertIn("SIM 卡数据暂不可用", str(caught.exception))
         self.assertEqual(phone.orphans, [])
         self.assertEqual(phone.sent_selectors, [])
         self.assertEqual(phone.sims[0].bundle, "com.apple.MTS_ru")
@@ -186,7 +186,7 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual(result, 2, out)
         self.assertEqual(phone.restarts, 0)
         self.assertEqual(self.markers(), [])
-        self.assertIn("перезагрузка не нужна", out)
+        self.assertIn("无需重启", out)
 
     def test_ambiguous_socket_close_is_never_resent(self):
         phone = FakePhone(sims=[sim("kOne", MTS)], behaviours=["drop"])
@@ -224,17 +224,17 @@ class EndToEnd(unittest.TestCase):
         phone = FakePhone(sims=[sim("kOne", MTS)], behaviours=["ignore"])
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
-        self.assertIn("НЕ ПОДТВЕРЖДЕНО", out)
-        self.assertIn("сейчас MTS_ru 73.0", out)
+        self.assertIn("未确认", out)
+        self.assertIn("当前 MTS_ru 73.0", out)
         self.assertEqual(len(self.markers()), 1)
 
         with self.assertRaises(carrier_app.BuildError) as caught:
             self.install(phone, ["Telia dk 68", "1", "INSTALL", "RETRY"])
         message = str(caught.exception)
-        self.assertIn("результат неизвестен", message)
-        self.assertIn("Пункт 4 только читает телефон", message)
-        self.assertIn("пункт 3", message)
-        self.assertIn("Телефон не изменён", message)
+        self.assertIn("结果未知", message)
+        self.assertIn("选项 4 仅读取手机状态", message)
+        self.assertIn("选项 3", message)
+        self.assertIn("手机未被更改", message)
         self.assertEqual(len(phone.sent_selectors), 1, "второй отправки не было")
         self.assertEqual(len(self.markers()), 1, "маркер прежней попытки не удалён")
         self.assertEqual(phone.sims[0].bundle, "com.apple.MTS_ru")
@@ -255,7 +255,7 @@ class EndToEnd(unittest.TestCase):
         receipt.write_text(json.dumps(data), encoding="utf-8")
         with self.assertRaises(carrier_app.BuildError) as caught:
             self.install(phone, ["Telia dk 68", "1", "INSTALL", "RETRY"])
-        self.assertIn("результат неизвестен", str(caught.exception))
+        self.assertIn("结果未知", str(caught.exception))
         self.assertEqual(len(phone.sent_selectors), 1)
 
     def test_corrupted_cached_package_is_rebuilt(self):
@@ -272,7 +272,7 @@ class EndToEnd(unittest.TestCase):
             marker.unlink()
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
-        self.assertIn("готовлю её заново", out)
+        self.assertIn("正在重新准备", out)
 
     def test_no_phone_state_files_with_sim_numbers_are_written(self):
         phone = FakePhone(sims=[sim("kOne", MTS)])
@@ -291,37 +291,37 @@ class EndToEnd(unittest.TestCase):
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 2, out)
         self.assertEqual(phone.restarts, 0, "a refused package must not reboot the phone")
-        self.assertIn("Экранное время", out)
+        self.assertIn("屏幕使用时间", out)
         self.assertEqual(self.markers(), [])
 
     def test_profile_rolled_back_by_reboot_is_not_reported_as_success(self):
         phone = FakePhone(sims=[sim("kOne", MTS)], behaviours=["early_revert"], restart_delay=4)
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
-        self.assertNotIn("Готово.", out)
-        self.assertIn("НЕ ПОДТВЕРЖДЕНО", out)
+        self.assertNotIn("完成。", out)
+        self.assertIn("未确认", out)
         self.assertEqual(phone.sims[0].bundle, "com.apple.MTS_ru")
 
     def test_refused_restart_asks_for_manual_reboot(self):
         phone = FakePhone(sims=[sim("kOne", MTS)], restart_mode="refuse")
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
-        self.assertIn("не принял команду перезагрузки", out)
-        self.assertNotIn("Команда перезагрузки принята", out)
+        self.assertIn("拒绝执行重启命令", out)
+        self.assertNotIn("重启命令已接收", out)
         self.assertEqual(len(self.markers()), 1)
 
     def test_silent_restart_is_not_mistaken_for_a_reboot(self):
         phone = FakePhone(sims=[sim("kOne", MTS)], restart_mode="silent", behaviours=["early_revert"])
         result, out = self.install(phone, ["Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 3, out)
-        self.assertIn("перезагрузка не обнаружена", out)
-        self.assertNotIn("Готово.", out)
+        self.assertIn("未检测到重启", out)
+        self.assertNotIn("完成。", out)
 
     def test_newer_version_already_active_is_explained(self):
         phone = FakePhone(sims=[sim("kOne", MTS, version="74.0")])
         result, out = self.install(phone, ["A", "MTS ru", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
-        self.assertIn("уже активна более новая версия MTS_ru 74.0", out)
+        self.assertIn("已激活更新版本 MTS_ru 74.0", out)
         self.assertEqual(phone.sent_selectors, [])
 
     def test_ctrl_c_returns_to_menu(self):
@@ -334,7 +334,7 @@ class EndToEnd(unittest.TestCase):
             except KeyboardInterrupt:  # unittest would silently stop the run otherwise
                 self.fail("Ctrl+C escaped the menu and closed the program")
         self.assertEqual(result, 130)
-        self.assertIn("Действие прервано", output.getvalue())
+        self.assertIn("操作已中断", output.getvalue())
         self.assertEqual(output.getvalue().count(f"CarrierSelector v.{carrier_app.APP_VERSION}"), 2)
 
     def test_retry_prompt_describes_latest_attempt(self):
@@ -426,7 +426,7 @@ class EndToEnd(unittest.TestCase):
         with phone.attached():
             line = asyncio.run(carrier_app.read_states())["lines"][0]
             package = carrier_app.prepare_package(wrong, line)
-            with self.assertRaisesRegex(carrier_app.BuildError, "не содержит настроек для платы V54"):
+            with self.assertRaisesRegex(carrier_app.BuildError, r"不包含.*主板 V54 的配置"):
                 asyncio.run(carrier_app.execute_plan([(line, wrong, package)]))
         self.assertEqual(phone.sent_selectors, [])
 
@@ -436,7 +436,7 @@ class EndToEnd(unittest.TestCase):
         with phone.attached(), mock.patch("builtins.input", side_effect=["1", "", "0"]), contextlib.redirect_stdout(output):
             result = carrier_app.run_menu()
         self.assertEqual(result, 2)
-        self.assertIn("не сообщил модель и плату", output.getvalue())
+        self.assertIn("未报告机型和主板型号", output.getvalue())
         self.assertEqual(phone.sent_selectors, [])
 
     @requires_full_catalog
@@ -498,8 +498,8 @@ class EndToEnd(unittest.TestCase):
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
         sends_before = len(phone.sent_selectors)
         with self.assertRaisesRegex(carrier_app.BuildError,
-                                    r"пакет исходного профиля MTS_ru 73\.0.*"
-                                    r"более старая версия.*пункт 3"):
+                                    r"先前发送的原厂配置文件配置包 MTS_ru 73\.0.*"
+                                    r"更旧的版本.*选项 3"):
             self.install(phone, ["Telia dk", "1"])
         self.assertEqual(len(phone.sent_selectors), sends_before, "nothing may be sent")
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
@@ -550,8 +550,8 @@ class EndToEnd(unittest.TestCase):
                 mock.patch("builtins.input", side_effect=["4", "", "0"]), contextlib.redirect_stdout(output):
             result = carrier_app.run_menu()
         self.assertEqual(result, 2)
-        self.assertIn("iPhone заблокирован", output.getvalue())
-        self.assertIn("Журнал для разбора", output.getvalue())
+        self.assertIn("iPhone 已锁定", output.getvalue())
+        self.assertIn("排查日志（已隐藏 SIM 号码）", output.getvalue())
 
 
 class RestoreV61(unittest.TestCase):
@@ -614,8 +614,8 @@ class AlreadyActiveV61(unittest.TestCase):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", sims=[sim("kOne", MTS, "com.apple.MTS_ru", "73.0")])
         result, out = self.run_action(carrier_app.install_interactive, phone, ["A", "MTS ru", "1"])
         self.assertEqual(result, 0, out)
-        self.assertIn("уже активен; установка не нужна", out)
-        self.assertNotIn("введите INSTALL", out)
+        self.assertIn("已激活；无需安装", out)
+        self.assertNotIn("输入 INSTALL", out)
         self.assertEqual((phone.sent_selectors, phone.restarts), ([], 0))
 
     @requires_full_catalog
@@ -684,12 +684,12 @@ class V62(unittest.TestCase):
     def test_active_mark_only_on_installed_version(self):
         phone = FakePhone(product="iPhone16,1", hardware="D83AP", sims=[sim("kOne", MTS, "com.apple.Telia_dk", "68.0")])
         result, out = self.run_action(carrier_app.install_interactive, phone, ["Telia dk", "Q"])
-        search = out[out.index("Поиск: Telia dk"):]  # v6.4: recommended rows also head the full list
+        search = out[out.index("搜索：Telia dk"):]  # v6.4: recommended rows also head the full list
         rows = [l for l in search.splitlines() if l.strip().startswith(("1. Telia_dk", "2. Telia_dk"))]
         self.assertEqual(len(rows), 2, out)
         self.assertIn("Telia_dk 68.0", rows[0])
-        self.assertIn("активен", rows[0])
-        self.assertNotIn("активен", rows[1])
+        self.assertIn("当前激活", rows[0])
+        self.assertNotIn("当前激活", rows[1])
         self.assertTrue(carrier_app.is_active_row({"identifier": "x", "version": "1"}, {"bundle_identifier": "x"}))
         self.assertFalse(carrier_app.is_active_row({"identifier": "y", "version": "1"},
                                                    {"bundle_identifier": "x", "bundle_version": "1"}))
@@ -849,7 +849,7 @@ class ResetToBuiltIn(unittest.TestCase):
 
         with mock.patch("carrier_app.wait_for_selected_lines_by_digest", no_reconnect):
             result, out = self.reset(phone, ["1", "RESET"])
-        self.assertIn("пакет не отправлен", out)
+        self.assertIn("配置包未发送", out)
         self.assertNotIn("Traceback", out)
         self.assertEqual(phone.resets, 1, "only the first SIM was reset")
         self.assertEqual(phone.restarts, 1, "the sent reset still gets its reboot")
@@ -888,7 +888,7 @@ class ResetToBuiltIn(unittest.TestCase):
         may reach the phone, because a lost send would later look unbound."""
         phone = self.phone15()
         with mock.patch("carrier_app._write_binding_record", return_value=False):
-            with self.assertRaisesRegex(carrier_app.BuildError, "установка не начата"):
+            with self.assertRaisesRegex(carrier_app.BuildError, "安装未开始"):
                 self.run_action(carrier_app.install_interactive, phone, ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(phone.sent_selectors, [])
         self.assertEqual((phone.sims[0].bundle, phone.sims[0].version), ("com.apple.MTS_ru", "73.0"))
@@ -928,10 +928,10 @@ class ResetToBuiltIn(unittest.TestCase):
         phone = self.phone15()
         result, out = self.reset(phone, [""])
         self.assertEqual(result, 0, out)
-        self.assertIn("Подтверждением служит только запись журнала iPhone", out)
-        self.assertIn("неразличимы", out)
-        self.assertNotIn("к SIM не привязан ни один пакет", out)
-        self.assertNotIn("работает на профиле, встроенном в iOS", out)
+        self.assertIn("确认依据仅为 iPhone 日志中关于删除此绑定的记录", out)
+        self.assertIn("无法区分", out)
+        self.assertNotIn("没有绑定任何配置包", out)
+        self.assertNotIn("正在使用 iOS 内置配置文件", out)
         self.assertEqual(phone.restarts, 0, "cancelled reset must not restart the phone")
         self.assertIn(("com.apple.MTS_ru", "73.0"), [(s.bundle, s.version) for s in phone.sims])
 
@@ -942,7 +942,7 @@ class ResetToBuiltIn(unittest.TestCase):
         result, out = self.run_action(carrier_app.install_interactive, phone,
                                       ["A", "Telia dk 68", "1", "INSTALL"])
         self.assertEqual(result, 0, out)
-        self.assertIn("передача пакета завершена", out)
+        self.assertIn("配置包传输完成", out)
         self.assertNotIn("0%", out)
 
     @requires_full_catalog
@@ -1122,7 +1122,7 @@ class ResetToBuiltIn(unittest.TestCase):
         result, out = self.reset(phone, ["нет"])
         self.assertEqual(result, 0, out)
         self.assertEqual((phone.resets, phone.restarts), (0, 0))
-        self.assertIn("Отменено; телефон не изменён.", out)
+        self.assertIn("已取消；未对 iPhone 做出更改。", out)
 
     @requires_full_catalog
     def test_two_sims_reset_only_one_keeps_the_other(self):
@@ -1160,7 +1160,7 @@ class ResetToBuiltIn(unittest.TestCase):
         phone = self.phone15(sims=[self.bound()], log_mode="broken")
         result, out = self.reset(phone, ["RESET"])
         self.assertEqual(result, 2, out)
-        self.assertIn("наблюдение CommCenter не запущено", out)
+        self.assertIn("CommCenter 日志监听未能启动", out)
         self.assertEqual((phone.resets, phone.restarts), (0, 0))
         self.assertEqual(phone.sims[0].bundle, "com.apple.Telia_dk")
 
@@ -1170,8 +1170,8 @@ class ResetToBuiltIn(unittest.TestCase):
                              reset_answer="accept")
         result, out = self.reset(phone, ["RESET"])
         self.assertEqual(result, 3, out)
-        self.assertIn("iOS приняла пакет сброса", out)
-        self.assertIn("пункт 7", out)
+        self.assertIn("iOS 接受了重置配置包", out)
+        self.assertIn("选项 7", out)
 
     @requires_full_catalog
     def test_profile_not_back_after_reboot_is_not_success(self):
@@ -1199,7 +1199,7 @@ class ResetToBuiltIn(unittest.TestCase):
                                        system=("com.apple.Unknown", "73.0"), user_active=True, **ids)])
         result, out = self.reset(phone, ["RESET"])
         self.assertEqual(result, 0, out)
-        self.assertIn("своего профиля у этой сети в iOS нет", out)
+        self.assertIn("iOS 中无该网络的专属配置文件", out)
         self.assertEqual(phone.sims[0].bundle, "com.apple.Unknown")
 
     def test_older_ios_expects_its_own_native_version(self):
@@ -1217,8 +1217,8 @@ class ResetToBuiltIn(unittest.TestCase):
                 contextlib.redirect_stdout(io.StringIO()) as out:
             carrier_app.run_menu()
         self.assertEqual((reset.call_count, restore.call_count), (1, 1))
-        self.assertIn("3. Вернуть профиль, встроенный в iOS", out.getvalue())
-        self.assertIn("Вернуть исходный профиль (baseline)", out.getvalue())
+        self.assertIn("3. 恢复 iOS 系统内置配置文件", out.getvalue())
+        self.assertIn("恢复原厂配置文件（基线 / Baseline）", out.getvalue())
 
 
 class ModelBinding(unittest.TestCase):
@@ -1311,11 +1311,11 @@ class UnitChecks(unittest.TestCase):
 
     def test_explain_error_messages(self):
         from pymobiledevice3 import exceptions as e
-        self.assertIn("Доверять", carrier_app.explain_error(e.PairingDialogResponsePendingError()))
-        self.assertIn("Не доверять", carrier_app.explain_error(e.UserDeniedPairingError()))
+        self.assertIn("点击「信任」", carrier_app.explain_error(e.PairingDialogResponsePendingError()))
+        self.assertIn("选择「不信任」", carrier_app.explain_error(e.UserDeniedPairingError()))
         self.assertIn("usbmuxd", carrier_app.explain_error(e.ConnectionFailedToUsbmuxdError())
                       if carrier_app.os.name != "nt" else "usbmuxd")
-        self.assertIn("не ответил", carrier_app.explain_error(asyncio.TimeoutError()))
+        self.assertIn("未及时响应", carrier_app.explain_error(asyncio.TimeoutError()))
 
     def test_scrub_removes_identifiers(self):
         text = carrier_app.scrub(f"imsi {MTS['imsi']} iccid {MTS['iccid']} udid 00008150-001A2B3C4D5E6F70")
@@ -1419,13 +1419,13 @@ class V64Recommendations(unittest.TestCase):
                 contextlib.redirect_stdout(output):
             carrier_app.install_interactive(self.catalog)
         out = output.getvalue()
-        search = out[out.index("Поиск: Telia dk"):]
+        search = out[out.index("搜索：Telia dk"):]
         rows = [line for line in search.splitlines() if "Telia_dk 6" in line]
         self.assertEqual(len(rows), 2, out)
         for row in rows:
-            self.assertIn("старая версия", row)
-            self.assertNotIn("не проверял", row)  # v6.5: no "not tested" remarks
-            self.assertNotIn("проверенная старая версия", row)
+            self.assertIn("旧版本", row)
+            self.assertNotIn("未测试", row)  # v6.5: no "not tested" remarks
+            self.assertNotIn("已验证旧版本", row)
         # Telia_dk 68.0 on iPhone 15 Pro was checked on a real phone.
         rows15 = [row for row in carrier_app.offered_profiles(carrier_app.profiles_for(
             self.catalog, carrier_app.matching_family(self.catalog, {"product": "iPhone16,1", "hardware": "D83AP"}),

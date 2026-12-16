@@ -80,7 +80,7 @@ class ApprovedLayoutTests(unittest.TestCase):
             self.assertIn('длинный текст',a.row_note.cget('text'))
             self.assertNotEqual(a.plan_vars[slot].get(),UNCHANGED)
             if i==1:self.assertEqual(a.plan_vars['kTwo'].get(),UNCHANGED)
-        a.mode_buttons['Все пакеты'].invoke();self.root.update()
+        a.mode_buttons['全部配置包'].invoke();self.root.update()
         self.assertEqual(len(a.rowmap),2)
         self.assertIn('kTwo',next(iter(a.rowmap.values()))['recommended'])
         self.assertEqual(sum(bool(a.tree.item(k,'image')) for k in a.rowmap),1)
@@ -109,13 +109,13 @@ class ApprovedLayoutTests(unittest.TestCase):
         self.assertFalse(hasattr(a,'activity_track'))
         self.assertFalse(hasattr(a,'activity_segment'))
         self.assertFalse(hasattr(a,'_draw_activity'))
-        a.busy=True;a.mode='write';a.operation_label='Откат обновления'
-        a.set_operation_state('running','Подготовка')
+        a.busy=True;a.mode='write';a.operation_label='回退更新'
+        a.set_operation_state('running','准备中')
         self.assertEqual(a.operation_state,'running')
-        self.assertIn('Подготовка',a.status.get())
-        a.emit('Разблокируйте iPhone для продолжения восстановления; пакет ещё не отправлен.')
+        self.assertIn('准备中',a.status.get())
+        a.emit('请解锁 iPhone 以继续恢复；配置包尚未发送。')
         a._drain_events()
-        self.assertTrue(any('Разблокируйте' in line for line in a.log))
+        self.assertTrue(any('请解锁 iPhone' in line for line in a.log))
         self.assertEqual(a.operation_state,'running')
         a.busy=False
 
@@ -123,12 +123,12 @@ class ApprovedLayoutTests(unittest.TestCase):
         # The window is used at the size the application chooses; resizing,
         # stretching and full screen are not user scenarios.
         a = self.app
-        for name in ('Пакеты', 'RESET', 'Загрузка пакетов',
-                     'Управление кешем', 'APN и MMS', 'Журнал операций',
-                     'Настройки', 'О программе'):
+        for name in ('配置包', 'RESET', '下载配置包',
+                     '缓存管理', 'APN 与彩信', '操作日志',
+                     '设置', '关于'):
             a.show_page(name)
             self.settle()
-        a.show_page('Пакеты')
+        a.show_page('配置包')
         self.settle()
         self.assertEqual(a.host_canvas.xview(), (0., 1.))
         if a.page_host.winfo_reqheight() > a.host_canvas.winfo_height():
@@ -138,14 +138,14 @@ class ApprovedLayoutTests(unittest.TestCase):
             a.host_canvas.yview_moveto(0.)
             self.settle()
         self.assertTrue(a.bind_button.winfo_ismapped())
-        a.show_page('Настройки')
-        a.theme_buttons['Светлая'].invoke()
-        self.assertEqual(a.theme_choice.get(), 'Светлая')
+        a.show_page('设置')
+        a.theme_buttons['浅色'].invoke()
+        self.assertEqual(a.theme_choice.get(), '浅色')
 
     def test_real_apn_text_is_preserved(self):
-        a=self.app;a.show_page('APN и MMS');self.root.update()
+        a=self.app;a.show_page('APN 与彩信');self.root.update()
         self.assertTrue(a.apn_operator_buttons)
-        a.apn_country_buttons['Беларусь'].invoke();self.root.update()
+        a.apn_country_buttons['白俄罗斯'].invoke();self.root.update()
         self.assertTrue(a.apn_operator_buttons)
         first=next(iter(a.apn_operator_buttons));a.apn_operator_buttons[first].invoke()
         self.assertIn(first,a.apn_text.get('1.0','end'))
@@ -186,7 +186,7 @@ class ApprovedLayoutTests(unittest.TestCase):
             caught=[];root.report_callback_exception=lambda *a:caught.append(repr(a))
             app=Window(root,Engine(self.core),autoload=False)
             if action=='confirm':
-                app.confirm_inline('Удалить комплект кеша','Проверка','План',lambda ok:None)
+                app.confirm_inline('删除缓存套件','检查','计划',lambda ok:None)
                 root.update()
             root.update_idletasks();root.update();root.destroy()
             errors=[]
@@ -212,7 +212,7 @@ class ApprovedLayoutTests(unittest.TestCase):
             root.update();time.sleep(0.005)
         self.assertFalse(app.busy)
         self.assertEqual(app.operation_state,'error')
-        self.assertIn('отменена',str(app.status.get()))
+        self.assertIn('取消',str(app.status.get()))
         self.assertEqual([t for t in threading.enumerate() if t.name=='carrier-worker'],[])
         app.close()
         self.assertTrue(getattr(app,'_destroyed',False))
@@ -227,7 +227,7 @@ class ApprovedLayoutTests(unittest.TestCase):
         refs=[]
         for _ in range(3):
             root=tk.Tk();a=Window(root,Engine(self.core),autoload=False)
-            a.set_view(a.engine.refresh());a.show_page('APN и MMS');a.apn_country_buttons['Беларусь'].invoke()
+            a.set_view(a.engine.refresh());a.show_page('APN 与彩信');a.apn_country_buttons['白俄罗斯'].invoke()
             a.busy=True;a.update_controls();a.busy=False;a.update_controls()
             refs.append(weakref.ref(a));root.destroy();del a,root
         gc.collect();gc.collect();self.assertTrue(all(ref() is None for ref in refs))

@@ -13,11 +13,11 @@ def isolate_preferences():
     return mock.patch('gui_polish.prefs_path', side_effect=lambda legacy: legacy)
 
 
-P1={'identifier':'com.apple.Telia_dk','version':'68.0','path':'telia','label':'Telia_dk 68.0','compatibility':'точная плата','compatibility_score':400}
-P2={'identifier':'com.apple.Vodafone_tr','version':'73.0','path':'vodafone','label':'Vodafone_tr 73.0','compatibility':'точная плата','compatibility_score':400}
+P1={'identifier':'com.apple.Telia_dk','version':'68.0','path':'telia','label':'Telia_dk 68.0','compatibility':'精确主板配置','compatibility_score':400}
+P2={'identifier':'com.apple.Vodafone_tr','version':'73.0','path':'vodafone','label':'Vodafone_tr 73.0','compatibility':'精确主板配置','compatibility_score':400}
 class FakeCore:
     class BuildError(ValueError): pass
-    APN_HELP_RU='Справочник APN/MMS (тест)'
+    APN_HELP_RU='APN / MMS 参考手册（测试）'
     def __init__(self):
         self.o={'udid':'test-device','product':'iPhone16,1','hardware':'D83AP','version':'27.2.1','build':'24B156','lines':[]}
         self.o['lines']=[dict(self.o,slot=s,imsi=f'imsi{i}',iccid=f'iccid{i}',bundle_identifier='com.apple.MTS_ru',bundle_version='73.0',mcc='250',mnc='01') for i,s in enumerate(('kOne','kTwo'))];self.called=[];self.profiles=[P1,P2];self.tmp=tempfile.TemporaryDirectory();self.root=Path(self.tmp.name)
@@ -39,10 +39,10 @@ class FakeCore:
             return 'legacy',{},''
         device=record.get('device')
         if not isinstance(device,dict):
-            return 'damaged',{},'поле device имеет неверный формат'
+            return 'damaged',{},'device 字段格式无效'
         missing=[k for k in ('udid','product','hardware') if not str(device.get(k) or '').strip()]
         if missing:
-            return 'damaged',{},'в поле device нет '+', '.join(missing)
+            return 'damaged',{},'device 字段缺少 '+', '.join(missing)
         return 'valid',device,''
 
     def recovery_bundle_state(self,l):
@@ -54,10 +54,10 @@ class FakeCore:
         record=loader(l) if callable(loader) else None
         return ('absent',None,'') if record is None else ('valid',record,'')
 
-    def operator_name(self,l):return 'МТС'
+    def operator_name(self,l):return 'MTS'
     def carrier_name(self,l):return l['bundle_identifier']
-    def line_status(self,l):return 'готова'
-    def recommended_rows(self,rows,line):return [(rows[0],'Рекомендуется')] if rows else []
+    def line_status(self,l):return '就绪'
+    def recommended_rows(self,rows,line):return [(rows[0],'推荐')] if rows else []
     def is_active_row(self,r,l):return False
     def is_mts_russia(self,l):return False
     def profile_warnings(self,r,l):return []
@@ -73,9 +73,9 @@ class FakeCore:
         yield
     def build_plan(self,profiles,chosen,selected,*,allow_legacy_prompt):
         assert not allow_legacy_prompt;self.called.append(('plan',[(l['slot'],selected[l['slot']]['identifier']) for l in chosen]));return [(l,selected[l['slot']],Path('test')) for l in chosen]
-    def confirm_plan(self,plan,word,**kw):self.called.append(('confirm',word));return 0 if self.input('Подтвердите '+word)==word else 2
+    def confirm_plan(self,plan,word,**kw):self.called.append(('confirm',word));return 0 if self.input('请确认 '+word)==word else 2
     def build_restore_plan(self,p,chosen,*,allow_legacy_prompt):self.called.append(('restore',len(chosen)));return [(l,P1,Path('test')) for l in chosen],[]
-    def build_reset_items(self,c,chosen):self.called.append(('reset',len(chosen)));return [{'state':l,'expected_label':'исходный'} for l in chosen]
+    def build_reset_items(self,c,chosen):self.called.append(('reset',len(chosen)));return [{'state':l,'expected_label':'原厂默认'} for l in chosen]
     def line_label(self,l,*args):return l['slot']
     async def execute_reset(self,items):self.called.append(('execute_reset',len(items)));return 0
 

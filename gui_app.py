@@ -26,7 +26,7 @@ from release_info import APP_VERSION, WINDOW_TITLE, verify_macos_tk, verify_froz
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent))
 GITHUB='https://github.com/carrierselector/CarrierSelector'
 SLOTS=('kOne','kTwo')
-UNCHANGED='Без изменений'
+UNCHANGED='保持不变'
 BASE_FONT_SIZE=11
 THEMES={
  'dark':dict(bg='#0e1926',panel='#132335',field='#192d40',line='#304357',fg='#eef3f8',muted='#a9bacb',blue='#087bc1',selection='#134e79'),
@@ -181,10 +181,10 @@ class Window:
     def __init__(self, root, engine, *, autoload=True):
         self.root=root; self.engine=engine
         self.events=queue.Queue(); self.cancel=threading.Event()
-        self.busy=False; self.mode=''; self.current_page='Пакеты'; self.view=None
+        self.busy=False; self.mode=''; self.current_page='配置包'; self.view=None
         self.autoload=autoload; self.usb_ids=None; self.usb_probe=False; self.usb_epoch=0; self.next_retry=0.0; self.needs_refresh=False
         self.download_started=0.0; self.operation_label=''; self.pending_confirm=None; self.confirm_frame=None; self.confirm_reply=None; self.records=[]; self.choice_maps={s:{} for s in SLOTS}; self.rowmap={}; self.log=[]
-        self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(master=self.root,value='Не запущена'); self.rounded_panels=[]
+        self.nav={}; self.nav_corners={}; self.controls=[]; self.pages={}; self.progress_text=tk.StringVar(master=self.root,value='未启动'); self.rounded_panels=[]
         self.operation_state=''; self.operation_mode=''; self.operation_stage=''; self.last_error_text=''
         self.scroll_controllers={}; self.scrollbar_targets={}; self._closing=False
         self._building=True; self._page_scroll_job=None; self._page_scroll_correction=None
@@ -198,7 +198,7 @@ class Window:
         self._page_scroll_running=False
         self._layout_applied={}; self._layout_dirty=set()
         self._ui_traces=[]; self._viewport_fits=[]; self._fit_signature={}; self._blocked_states=None; self.confirm_requires_device=True; self.device_photo_cache={}
-        self.status=tk.StringVar(master=self.root,value='Подключите один разблокированный iPhone по USB'); self.result_message=tk.StringVar(master=self.root,value='')
+        self.status=tk.StringVar(master=self.root,value='请通过 USB 连接一台已解锁的 iPhone'); self.result_message=tk.StringVar(master=self.root,value='')
         self.theme_mode='system'; self.theme=tk.StringVar(master=self.root,value='light')
         self._next_theme_probe=0.0; self._theme_probe_epoch=0; self._theme_probe_pending=False
         # Keep the layout inside the available screen work area.
@@ -234,7 +234,7 @@ class Window:
         root.bind('<Destroy>',self.stop_timers,add='+')
         self.configure_style()
         self.build()
-        self.show_page('Пакеты')
+        self.show_page('配置包')
         self.drain_timer=root.after(40,self.drain)
         self.usb_timer=root.after(150,self.poll_usb) if autoload else None
         self._building=False
@@ -613,7 +613,7 @@ class Window:
     def _fit_sidebar(self):
         if not hasattr(self,'sidebar') or not self.sidebar.winfo_exists():return
         font=nametofont('TkDefaultFont',root=self.root)
-        labels=['CarrierSelector','Сброс привязок','GitHub ↗',*self.nav.keys()]
+        labels=['CarrierSelector','重置绑定','GitHub ↗',*self.nav.keys()]
         width=max(240,max(font.measure(str(x)) for x in labels)+60)
         self.sidebar.configure(width=width)
 
@@ -903,9 +903,9 @@ class Window:
             ttk.Label(sidebar,image=self.logo).pack(pady=(8,6))
         except (tk.TclError,OSError,ValueError):pass
         self.title(sidebar,'CarrierSelector').pack(pady=(2,10))
-        names=['Пакеты','RESET','Загрузка пакетов','Управление кешем','APN и MMS','Журнал операций','Настройки','О программе']
+        names=['配置包','RESET','下载配置包','缓存管理','APN 与彩信','操作日志','设置','关于']
         for name in names:
-            b=ttk.Button(sidebar,text='Сброс привязок' if name=='RESET' else name,command=lambda n=name:self.show_page(n),style='Nav.TButton');b.pack(fill='x',pady=2);self.nav[name]=b
+            b=ttk.Button(sidebar,text='重置绑定' if name=='RESET' else name,command=lambda n=name:self.show_page(n),style='Nav.TButton');b.pack(fill='x',pady=2);self.nav[name]=b
             # Mouse selection keeps the blue active fill without the native
             # focus ring; keyboard focus still shows it after Tab.
             b.bind('<Button-1>',lambda _e:self.root.after_idle(self.root.focus_set),add='+')
@@ -913,7 +913,7 @@ class Window:
         main=ttk.Frame(layout);main.pack(side='left',fill='both',expand=True);self.main=main
         top=self.status_bar=self.panel(main,padding=10);top.pack(fill='x',pady=(0,8))
         top.pack_propagate(False)
-        self.status_refresh=self.btn(top,'Обновить устройство',self.refresh,guard=True);self.status_refresh.pack(side='right')
+        self.status_refresh=self.btn(top,'刷新设备',self.refresh,guard=True);self.status_refresh.pack(side='right')
         status_body=ttk.Frame(top,style='Flat.Panel.TFrame');status_body.pack(side='left',fill='both',expand=True,padx=(0,8));self.status_body=status_body
         self.status_label=ttk.Label(status_body,text=self.status.get(),style='Muted.TLabel',font='TkDefaultFont',width=1,justify='left');self.status_label.pack(fill='x',expand=True)
         self.status_label.bind('<Configure>',self._fit_status_text,add='+')
@@ -932,14 +932,14 @@ class Window:
         self.page_host_windows={};self.page_vscrolls={};self.page_hscrolls={}
         self.page_bodies={};self.page_footer_frames={}
         self._page_builders={
-            'Пакеты':self.build_packages,
+            '配置包':self.build_packages,
             'RESET':lambda:self.build_action('RESET'),
-            'Загрузка пакетов':self.build_download,
-            'Управление кешем':self.build_cache,
-            'APN и MMS':self.build_help,
-            'Журнал операций':self.build_log,
-            'Настройки':self.build_settings,
-            'О программе':self.build_about,
+            '下载配置包':self.build_download,
+            '缓存管理':self.build_cache,
+            'APN 与彩信':self.build_help,
+            '操作日志':self.build_log,
+            '设置':self.build_settings,
+            '关于':self.build_about,
         }
         self._make_shells()
         for name,builder in self._page_builders.items():
@@ -1260,7 +1260,7 @@ class Window:
         if self.pending_confirm is not None or (self.busy and self.mode=='write'):return
         self._display_page(name)
     def _make_shells(self):
-        footer_pages=('Пакеты','RESET','Загрузка пакетов','Управление кешем','APN и MMS')
+        footer_pages=('配置包','RESET','下载配置包','缓存管理','APN 与彩信')
         for name in self._page_builders:
             shell=ttk.Frame(self.deck)
             shell.place(x=0,y=0,relwidth=1,relheight=1)
@@ -1269,7 +1269,7 @@ class Window:
                 # Bottom panels live only in the right work area and keep the
                 # approved 8 px gap above them.
                 footer.pack(side='bottom',fill='x',pady=(8,0))
-                if name=='Пакеты': self.package_footer=footer
+                if name=='配置包': self.package_footer=footer
                 else: self.page_footer_frames[name]=footer
             body=ttk.Frame(shell);body.pack(fill='both',expand=True)
             host=ttk.Frame(body);host.pack(fill='both',expand=True)
@@ -1295,7 +1295,7 @@ class Window:
             self.page_hscrolls[name]=hscroll
 
     def _footer_for(self,name):
-        if name=='Пакеты':return getattr(self,'package_footer',None)
+        if name=='配置包':return getattr(self,'package_footer',None)
         return getattr(self,'page_footer_frames',{}).get(name)
 
     def _enter_shell(self,name):
@@ -1461,9 +1461,9 @@ class Window:
         # scrollbar mapped although the new page fits.
         try:self.host_canvas.xview_moveto(0)
         except tk.TclError:pass
-        if name=='Журнал операций':self.update_log()
+        if name=='操作日志':self.update_log()
         self._schedule_reflow()
-        if name=='Управление кешем':
+        if name=='缓存管理':
             self.update_cache_summary()
             if self.autoload:
                 # Disk inventory can be slow; show the page first and refresh
@@ -1472,7 +1472,7 @@ class Window:
                 if self.busy or self.pending_confirm is not None:
                     self.cache_inventory_pending=True
                 else:
-                    self.set_operation_state('running','Обновление инвентаря кеша')
+                    self.set_operation_state('running','正在刷新缓存清单')
                     self.root.after_idle(self._refresh_cache_after_switch)
         # The activated page has real geometry now; remeasure its static
         # heading rule after the deferred layout transaction completes.
@@ -1494,7 +1494,7 @@ class Window:
         self._heading_refresh_job=None
         self._refresh_heading_rules()
     def _refresh_cache_after_switch(self):
-        if self.current_page!='Управление кешем' or not self.autoload:return
+        if self.current_page!='缓存管理' or not self.autoload:return
         self.refresh_cache_inventory()
     def build_device_journal(self,parent):
         left=ttk.Frame(parent);self.left_column=left
@@ -1507,41 +1507,41 @@ class Window:
         device.bind('<Configure>',lambda e:self.device_canvas.configure(scrollregion=self.device_canvas.bbox('all'),height=e.height))
         self.device_canvas.bind('<Configure>',lambda e:self.device_canvas.itemconfigure(item,width=e.width))
         self._register_scroll(self.device_canvas,'y')
-        self.title(device,'Устройство').pack(anchor='w',pady=(2,6))
+        self.title(device,'设备').pack(anchor='w',pady=(2,6))
         self.device_photo=None
         identity=ttk.Frame(device,style='Flat.Panel.TFrame');identity.pack(fill='x')
         self.device_image=ttk.Label(identity,text='',style='Muted.TLabel',anchor='center')
         self.device_image.pack(side='left',padx=(0,6),pady=(0,4))
-        self.device_label=ttk.Label(identity,text='iPhone не подключён',width=1,justify='left');self.device_label.pack(side='left',fill='x',expand=True,pady=(2,4))
+        self.device_label=ttk.Label(identity,text='未连接 iPhone',width=1,justify='left');self.device_label.pack(side='left',fill='x',expand=True,pady=(2,4))
         journal=self.panel(left,padding=7);journal.pack(fill='both',expand=True)
-        self.title(journal,'Журнал событий').pack(anchor='w',pady=(0,2))
-        ttk.Label(journal,text='Текущая сессия',style='Muted.TLabel').pack(anchor='w',pady=(0,4))
+        self.title(journal,'事件日志').pack(anchor='w',pady=(0,2))
+        ttk.Label(journal,text='当前会话',style='Muted.TLabel').pack(anchor='w',pady=(0,4))
         area,self.live_log=self.text_area(journal);area.pack(fill='both',expand=True)
         self.live_log.configure(height=3,padx=6,pady=5)
         self.live_log.tag_configure('muted',foreground=self.palette['muted'])
         self._journal_attach(self.live_log)
 
     def build_packages(self):
-        p=self.page('Пакеты');top=ttk.Frame(p);top.pack(fill='both',expand=True)
+        p=self.page('配置包');top=ttk.Frame(p);top.pack(fill='both',expand=True)
         sims=ttk.Frame(top);sims.pack(fill='x',pady=(0,6));self.sim_labels={};self.sim_titles={};self.sim_cards={}
         for i,slot in enumerate(SLOTS,1):
             sims.columnconfigure(i-1,weight=1,uniform='sim')
             sim=RoundedPanel(sims,self.palette,padding=6,radius=12,fill_key='field',outer_key='bg')
             sim.grid(row=0,column=i-1,sticky='nsew',padx=(0,3) if i==1 else (3,0));self.rounded_panels.append(sim);self.sim_cards[slot]=sim
             self.sim_titles[slot]=ttk.Label(sim,text=f'SIM {i}',style='SimTitle.TLabel',width=1);self.sim_titles[slot].pack(fill='x')
-            self.sim_labels[slot]=ttk.Label(sim,text='Нет данных',style='Sim.TLabel',width=1,justify='left');self.sim_labels[slot].pack(fill='x',pady=(1,0))
+            self.sim_labels[slot]=ttk.Label(sim,text='暂无数据',style='Sim.TLabel',width=1,justify='left');self.sim_labels[slot].pack(fill='x',pady=(1,0))
             sim.bind('<Configure>',lambda e,sl=slot:self._fit_sim(sl,e.width),add='+')
         table=self.panel(top);table.pack(fill='both',expand=True)
-        header=ttk.Frame(table,style='Flat.Panel.TFrame');header.pack(fill='x');self.page_title(header,'Каталог операторских пакетов').pack(side='left')
+        header=ttk.Frame(table,style='Flat.Panel.TFrame');header.pack(fill='x');self.page_title(header,'运营商配置包目录').pack(side='left')
         filters=ttk.Frame(table,style='Flat.Panel.TFrame');filters.pack(fill='x',pady=(7,4))
-        self.query=tk.StringVar(master=self.root);self.filter_mode=tk.StringVar(master=self.root,value='Рекомендации');self.filter_slot=tk.StringVar(master=self.root,value='SIM 1')
-        search_label=ttk.Label(filters,text='Поиск пакетов',style='Muted.TLabel')
+        self.query=tk.StringVar(master=self.root);self.filter_mode=tk.StringVar(master=self.root,value='推荐配置');self.filter_slot=tk.StringVar(master=self.root,value='SIM 1')
+        search_label=ttk.Label(filters,text='搜索配置包',style='Muted.TLabel')
         search_entry=ttk.Entry(filters,textvariable=self.query,width=12)
-        search_clear=self.btn(filters,'Очистить',lambda:self.query.set(''))
+        search_clear=self.btn(filters,'清空',lambda:self.query.set(''))
         filters.columnconfigure(1,weight=1)
         search_layout={'mode':None}
         def fit_search(event=None):
-            width=self.fit_width(event,filters,'Пакеты',32)
+            width=self.fit_width(event,filters,'配置包',32)
             need=(search_label.winfo_reqwidth()+search_entry.winfo_reqwidth()
                   +search_clear.winfo_reqwidth()+20)
             if width<need:
@@ -1570,12 +1570,12 @@ class Window:
         filters2=ttk.Frame(table,style='Flat.Panel.TFrame');filters2.pack(fill='x',pady=(0,5))
         mode_frame=ttk.Frame(filters2,style='Flat.Panel.TFrame')
         slot_frame=ttk.Frame(filters2,style='Flat.Panel.TFrame')
-        self.mode_buttons=self.choice_buttons(mode_frame,self.filter_mode,(('Рекомендации','Рекомендуемые'),('Все пакеты','Все профили')))
+        self.mode_buttons=self.choice_buttons(mode_frame,self.filter_mode,(('推荐配置','推荐配置'),('全部配置包','全部配置文件')))
         self.slot_buttons=self.choice_buttons(slot_frame,self.filter_slot,(('SIM 1','SIM 1'),('SIM 2','SIM 2')))
         mode_frame.grid(row=0,column=0,sticky='w')
         slot_frame.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_filters(event=None):
-            width=self.fit_width(event,filters2,'Пакеты',32)
+            width=self.fit_width(event,filters2,'配置包',32)
             if width<=20:return
             mode_w=self.fit_choice_row(mode_frame,self.mode_buttons,width)
             slot_w=self.fit_choice_row(slot_frame,self.slot_buttons,width)
@@ -1596,14 +1596,14 @@ class Window:
         self.tree=ttk.Treeview(wrap,columns=columns,displaycolumns=('identifier','region','version'),style='Catalog.Treeview',show='tree headings',selectmode='browse',height=4)
         self.tree.column('#0',width=34,minwidth=34,stretch=False);self.tree.heading('#0',text='')
         self.star_image=self._star_for_theme()
-        for c,h,w in zip(columns,('Оператор / пакет','Регион','Пакет','Версия','Кеш'),(180,65,135,70,110)):
+        for c,h,w in zip(columns,('运营商 / 配置包','地区','配置包 ID','版本','缓存'),(180,65,135,70,110)):
             self.tree.heading(c,text=h,anchor='w');self.tree.column(c,width=w,minwidth=w,stretch=False,anchor='w')
         sb=ttk.Scrollbar(wrap,command=self.tree.yview);self.tree.configure(yscrollcommand=lambda a,b:self.auto_scroll(sb,a,b));self.tree.grid(row=0,column=0,sticky='nsew');sb.grid(row=0,column=1,sticky='ns');wrap.rowconfigure(0,weight=1);wrap.columnconfigure(0,weight=1);hs=ttk.Scrollbar(wrap,orient='horizontal',command=self.tree.xview);self.tree.configure(xscrollcommand=lambda a,b:self.auto_scroll(hs,a,b));hs.grid(row=1,column=0,sticky='ew')
         self.scrollbar_targets[sb]=self.tree;self.scrollbar_targets[hs]=self.tree
         self._register_scroll(self.tree,'y','x')
         self.tree.bind('<Configure>',self.resize_columns,add='+');self._on_viewport(lambda:self.resize_columns(type('Width',(),{'width':self.tree.winfo_width()})()));self.tree.bind('<Double-1>',lambda e:self.assign_current());self.tree.bind('<<TreeviewSelect>>',lambda e:self.show_row_note())
         self._heading_rule(wrap,self.tree)
-        self.table_summary=ttk.Label(table,text='Нет данных каталога',style='Muted.TLabel');self.table_summary.pack(fill='x',pady=(5,0),side='bottom',before=wrap)
+        self.table_summary=ttk.Label(table,text='暂无目录数据',style='Muted.TLabel');self.table_summary.pack(fill='x',pady=(5,0),side='bottom',before=wrap)
         # A wrapped label must not request the width of its previous viewport:
         # otherwise resizing smaller makes the entire page retain that width.
         note=ttk.Frame(table,style='Flat.Panel.TFrame');note.pack(fill='x',side='bottom',before=self.table_summary,pady=(2,0))
@@ -1630,12 +1630,12 @@ class Window:
             self.row_note.configure(wraplength=max(1,width-sb_note.winfo_reqwidth()))
         self.note_canvas.bind('<Configure>',fit_note,add='+')
         self.row_note.bind('<Configure>',lambda e:self.note_canvas.configure(scrollregion=self.note_canvas.bbox('all')),add='+')
-        self.assign_button=self.btn(table,'Выбрать пакет для SIM 1',self.assign_current,primary=True,guard=True);self.assign_button.pack(anchor='e',pady=(4,0),side='bottom',before=note)
+        self.assign_button=self.btn(table,'为 SIM 1 选择配置包',self.assign_current,primary=True,guard=True);self.assign_button.pack(anchor='e',pady=(4,0),side='bottom',before=note)
         font=nametofont('TkDefaultFont',root=self.root)
         def fit_assign(event=None):
-            width=self.fit_width(event,table,'Пакеты',20)
+            width=self.fit_width(event,table,'配置包',20)
             if width<=20:return
-            base='Выбрать пакет для '+self.filter_slot.get()
+            base='为 '+self.filter_slot.get()+' 选择配置包'
             label=self.wrapped_label(base,max(60,width-18),font)
             if str(self.assign_button.cget('text'))!=label:
                 self.assign_button.configure(text=label)
@@ -1643,13 +1643,13 @@ class Window:
         self._fit_assign=fit_assign
         controls=self.panel(self.package_footer,padding=8);controls.pack(fill='x')
         head=ttk.Frame(controls,style='Flat.Panel.TFrame');head.pack(fill='x')
-        self.title(head,'План установки').pack(side='left')
-        self.bind_button=self.btn(head,'Привязать выбранные пакеты',self.bind_packages,primary=True)
+        self.title(head,'安装计划').pack(side='left')
+        self.bind_button=self.btn(head,'绑定所选配置包',self.bind_packages,primary=True)
         self.bind_button.pack(side='right')
         def fit_footer_head(event=None):
-            width=self.fit_width(event,head,'Пакеты',20)
+            width=self.fit_width(event,head,'配置包',20)
             if width<=20:return
-            label=self.wrapped_label('Привязать выбранные пакеты',max(60,width-60),font)
+            label=self.wrapped_label('绑定所选配置包',max(60,width-60),font)
             if str(self.bind_button.cget('text'))!=label:
                 self.bind_button.configure(text=label)
         head.bind('<Configure>',fit_footer_head,add='+');self._on_viewport(fit_footer_head);fit_footer_head()
@@ -1666,9 +1666,9 @@ class Window:
         self.footer=controls
         self.footer_buttons=[]
         secondary=ttk.Frame(controls,style='Flat.Panel.TFrame');secondary.pack(fill='x',pady=(5,0))
-        self.footer_buttons.append(self.btn(secondary,'Скачать все пакеты…',lambda:self.show_page('Загрузка пакетов')))
-        self.update_bindings_button=self.btn(secondary,'Обновить привязки…',self.update_bindings,guard=True);self.footer_buttons.append(self.update_bindings_button)
-        self.rollback_bindings_button=self.btn(secondary,'Откатить обновление…',self.rollback_bindings,guard=True);self.footer_buttons.append(self.rollback_bindings_button)
+        self.footer_buttons.append(self.btn(secondary,'下载全部配置包…',lambda:self.show_page('下载配置包')))
+        self.update_bindings_button=self.btn(secondary,'更新绑定…',self.update_bindings,guard=True);self.footer_buttons.append(self.update_bindings_button)
+        self.rollback_bindings_button=self.btn(secondary,'回退更新…',self.rollback_bindings,guard=True);self.footer_buttons.append(self.rollback_bindings_button)
         for index,button in enumerate(self.footer_buttons):
             button.grid(row=0,column=index,sticky='ew',padx=(0 if index==0 else 8,0))
             secondary.columnconfigure(index,weight=1,uniform='plan-actions')
@@ -1784,32 +1784,32 @@ class Window:
             self.tree.column(column,width=value,minwidth=value)
 
     def build_action(self,name):
-        p=self.page(name);f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'Сброс привязок').pack(anchor='w')
-        text='Штатное удаление привязок выбранных SIM. Это не сброс iPhone и не удаление данных.'
+        p=self.page(name);f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'重置绑定').pack(anchor='w')
+        text='按标准流程删除所选 SIM 卡的绑定。这不会抹掉或重置 iPhone，也不会删除数据。'
         intro=ttk.Label(f,text=text,wraplength=550);self._adaptive_wrap(intro,f,source=self.host_canvas);intro.pack(anchor='w',pady=6)
         opts={s:tk.BooleanVar(master=self.root,value=False) for s in SLOTS};checks={};self.reset_labels={};self.reset_cards={}
-        hint=ttk.Label(f,text='Нажмите на карточки SIM, привязки которых нужно сбросить.',style='Muted.TLabel',wraplength=550);self._adaptive_wrap(hint,f,source=self.host_canvas);hint.pack(anchor='w')
+        hint=ttk.Label(f,text='点击需要重置绑定的 SIM 卡卡片。',style='Muted.TLabel',wraplength=550);self._adaptive_wrap(hint,f,source=self.host_canvas);hint.pack(anchor='w')
         for i,s in enumerate(SLOTS,1):
             card=RoundedPanel(f,self.palette,padding=8,radius=12,fill_key='field',outer_key='panel');card.pack(fill='x',pady=4);self.rounded_panels.append(card);self.reset_cards[s]=card
             checks[s]=ttk.Button(card,text=f'SIM {i}',command=lambda slot=s:opts[slot].set(not opts[slot].get()),state='disabled',style='Field.TButton');checks[s].pack(fill='x',pady=(0,4));self.watch(opts[s],lambda *a:self.update_controls())
-            self.reset_labels[s]=ttk.Label(card,text='Нет актуальных данных',justify='left',wraplength=550,style='Reset.TLabel');self._adaptive_wrap(self.reset_labels[s],card,pad=60,source=self.host_canvas);self.reset_labels[s].pack(anchor='w',fill='x')
+            self.reset_labels[s]=ttk.Label(card,text='暂无最新数据',justify='left',wraplength=550,style='Reset.TLabel');self._adaptive_wrap(self.reset_labels[s],card,pad=60,source=self.host_canvas);self.reset_labels[s].pack(anchor='w',fill='x')
             # Card and label clicks use the same guarded native action as the checkbox.
             for widget in (card,card.canvas,self.reset_labels[s]):widget.bind('<Button-1>',lambda event,slot=s:self.toggle_reset_card(slot))
-        after=ttk.Label(f,text='После сброса потребуется одна перезагрузка iPhone. Результат проверяется по журналу iOS.',style='Muted.TLabel',wraplength=550);self._adaptive_wrap(after,f,source=self.host_canvas);after.pack(anchor='w',pady=(6,0))
+        after=ttk.Label(f,text='重置后需要重启 iPhone 一次。结果将通过 iOS 日志进行校验。',style='Muted.TLabel',wraplength=550);self._adaptive_wrap(after,f,source=self.host_canvas);after.pack(anchor='w',pady=(6,0))
         footer=self.panel(self.page_footer_frames[name],padding=7);footer.pack(fill='x')
-        button=self.btn(footer,'Сбросить выбранные привязки',lambda n=name:self.run_action(n),primary=True);button.pack(side='right')
+        button=self.btn(footer,'重置所选绑定',lambda n=name:self.run_action(n),primary=True);button.pack(side='right')
         if not hasattr(self,'actions'):self.actions={}
         self.actions[name]=(opts,checks,button)
     def build_download(self):
-        p=self.page('Загрузка пакетов');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'Загрузка пакетов').pack(anchor='w')
-        desc=ttk.Label(f,text='Загружаются только оригинальные пакеты Apple. Телефон не изменяется. Выберите точную модель, плату и сборку; полный IPSW не скачивается.',wraplength=550);self._adaptive_wrap(desc,f,source=self.host_canvas);desc.pack(anchor='w',pady=6)
+        p=self.page('下载配置包');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'下载配置包').pack(anchor='w')
+        desc=ttk.Label(f,text='仅下载 Apple 原厂配置包，不会对手机做出任何更改。请选择精确的机型、主板和构建版本；不会下载完整 IPSW。',wraplength=550);self._adaptive_wrap(desc,f,source=self.host_canvas);desc.pack(anchor='w',pady=6)
         grid=ttk.Frame(f,style='Flat.Panel.TFrame');grid.pack(fill='x',pady=3);grid.columnconfigure(1,weight=1)
         self.model_var=tk.StringVar(master=self.root);self.board_var=tk.StringVar(master=self.root);self.firmware_var=tk.StringVar(master=self.root)
         self.models={m:b for m,b in self.engine.device_models()};self.firmware_map={}
         pairs=[]
-        for i,(label,var,width) in enumerate((('Модель (ProductType)',self.model_var,20),
-                                              ('Аппаратная плата',self.board_var,20),
-                                              ('Версия iOS и сборка',self.firmware_var,20))):
+        for i,(label,var,width) in enumerate((('机型 (ProductType)',self.model_var,20),
+                                              ('硬件主板',self.board_var,20),
+                                              ('iOS 版本与构建版本',self.firmware_var,20))):
             tag=ttk.Label(grid,text=label);tag.grid(row=i,column=0,sticky='w',padx=4,pady=5)
             if i==0:
                 field=ttk.Combobox(grid,textvariable=var,values=list(self.models),width=width,state='readonly')
@@ -1826,7 +1826,7 @@ class Window:
             # A long caption plus a 20-character field cannot share one row on
             # a narrow page; stack the field under its caption instead of
             # forcing the whole page into horizontal scrolling.
-            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
+            width=self.page_canvases['下载配置包'].winfo_width()-32
             stacked=any(tag.winfo_reqwidth()+field.winfo_reqwidth()+16>width for tag,field in pairs)
             if fields_layout['stacked']==stacked:return
             fields_layout['stacked']=stacked
@@ -1841,12 +1841,12 @@ class Window:
         fit_fields()
         self.watch(self.model_var,self.model_changed);self.watch(self.firmware_var,self.firmware_changed)
         buttons=ttk.Frame(f,style='Flat.Panel.TFrame');buttons.pack(fill='x',pady=10)
-        list_button=self.btn(buttons,'Получить список iOS',self.load_firmwares,guard=True)
-        current_button=self.btn(buttons,'Текущий iPhone',self.use_current_device,guard=True)
+        list_button=self.btn(buttons,'获取 iOS 列表',self.load_firmwares,guard=True)
+        current_button=self.btn(buttons,'当前 iPhone',self.use_current_device,guard=True)
         list_button.grid(row=0,column=0,sticky='w',padx=(0,5))
         current_button.grid(row=0,column=1,sticky='w',padx=0)
         def fit_buttons(event=None):
-            width=self.page_canvases['Загрузка пакетов'].winfo_width()-32
+            width=self.page_canvases['下载配置包'].winfo_width()-32
             need=list_button.winfo_reqwidth()+current_button.winfo_reqwidth()+16
             info=current_button.grid_info()
             if width<need:
@@ -1855,11 +1855,11 @@ class Window:
             elif int(info.get('row',0))!=0:
                 current_button.grid_configure(row=0,column=1,sticky='w',padx=0,pady=0)
         buttons.bind('<Configure>',fit_buttons,add='+');self._on_viewport(fit_buttons);fit_buttons()
-        self.btn(f,'Проверить кеш прошивки',self.check_target_cache,guard=True).pack(anchor='w',pady=(4,0))
-        self.target_cache_text=tk.StringVar(master=self.root,value='Кеш выбранной прошивки не проверен')
+        self.btn(f,'检查固件缓存',self.check_target_cache,guard=True).pack(anchor='w',pady=(4,0))
+        self.target_cache_text=tk.StringVar(master=self.root,value='尚未检查所选固件的缓存')
         counts=ttk.Frame(f,style='Flat.Panel.TFrame');counts.pack(fill='x',pady=(5,2))
         self.target_counts={};count_cards=[]
-        for i,(key,label) in enumerate((('total','Всего пакетов'),('cached','Проверено'),('missing','Не загружено'),('errors','Ошибки'))):
+        for i,(key,label) in enumerate((('total','配置包总数'),('cached','已校验'),('missing','未下载'),('errors','错误'))):
             card=RoundedPanel(counts,self.palette,padding=8,radius=12,fill_key='field',outer_key='panel');card.grid(row=0,column=i,sticky='nsew',padx=2);self.rounded_panels.append(card);count_cards.append(card)
             value=tk.StringVar(master=self.root,value='—');self.target_counts[key]=value
             ttk.Label(card,textvariable=value,style='Reset.TLabel',font='TkHeadingFont').pack(anchor='center')
@@ -1869,7 +1869,7 @@ class Window:
         def fit_counts(event=None):
             # Equal grid cells include each card's 4 px horizontal padding;
             # the outer page panel consumes its real padding on both sides.
-            width=max(1,self.page_canvases['Загрузка пакетов'].winfo_width()
+            width=max(1,self.page_canvases['下载配置包'].winfo_width()
                       -2*f._padding)
             cell=max(card.winfo_reqwidth()+4 for card in count_cards)
             columns=next((n for n in (4,2,1) if n*cell<=width),1)
@@ -1883,14 +1883,14 @@ class Window:
         counts.bind('<Configure>',fit_counts,add='+');self._on_viewport(fit_counts);fit_counts()
         target=ttk.Label(f,textvariable=self.target_cache_text,wraplength=550);self._adaptive_wrap(target,f,source=self.host_canvas);target.pack(anchor='w',pady=4)
         # Two 32 px rows plus the approved 2 px gap fit the 90 px budget.
-        footer=RoundedPanel(self.page_footer_frames['Загрузка пакетов'],
+        footer=RoundedPanel(self.page_footer_frames['下载配置包'],
                             self.palette,padding=12)
         self.rounded_panels.append(footer);footer.pack(fill='x')
         row=ttk.Frame(footer,style='Flat.Panel.TFrame');row.pack(fill='x')
         row.columnconfigure(0,weight=1)
-        self.download_button=self.btn(row,'Скачать все пакеты',self.download,primary=True)
+        self.download_button=self.btn(row,'下载全部配置包',self.download,primary=True)
         self.download_button.grid(row=0,column=3,sticky='e')
-        self.cancel_button=self.btn(row,'Отменить после текущего пакета',self.cancel_download)
+        self.cancel_button=self.btn(row,'完成当前包后取消',self.cancel_download)
         self.cancel_button.grid(row=0,column=2,sticky='e',padx=(6,0))
         # The slot stays reserved so a later progress bar can never take space
         # from the status text; it only widens while downloading.
@@ -1906,7 +1906,7 @@ class Window:
         progress_label.pack(fill='both',expand=True)
         def fit_progress(event=None):
             try:
-                width=(self.page_canvases['Загрузка пакетов'].winfo_width()
+                width=(self.page_canvases['下载配置包'].winfo_width()
                        -2*footer._padding)
                 if width<50:return
                 font=nametofont('TkDefaultFont',root=self.root)
@@ -1924,8 +1924,8 @@ class Window:
                         return insets+current_width
                     return insets+font.measure(text)
                 for button,text in (
-                        (self.download_button,'Скачать все пакеты'),
-                        (self.cancel_button,'Отменить после текущего пакета')):
+                        (self.download_button,'下载全部配置包'),
+                        (self.cancel_button,'完成当前包后取消')):
                     button.configure(width=0)
                     if str(button.cget('text'))!=text:button.configure(text=text)
                 def raw_req(button,text):
@@ -1934,9 +1934,9 @@ class Window:
                                        for line in current.splitlines()),default=0)
                     insets=max(0,button.winfo_reqwidth()-current_width)
                     return insets+font.measure(text),insets
-                start_raw,start_inset=raw_req(self.download_button,'Скачать все пакеты')
+                start_raw,start_inset=raw_req(self.download_button,'下载全部配置包')
                 cancel_raw,cancel_inset=raw_req(
-                    self.cancel_button,'Отменить после текущего пакета')
+                    self.cancel_button,'完成当前包后取消')
                 slot=int(self.progress_slot.cget('width'))
                 def wrap_to(button,text,budget,inset):
                     if inset+font.measure(text)<=budget:
@@ -1948,21 +1948,21 @@ class Window:
                                       for line in label.splitlines()),default=0)
                 if slot+cancel_raw+start_raw+14<=width:
                     mode='row'
-                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
-                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                    cancel=wrap_to(self.cancel_button,'完成当前包后取消',width,cancel_inset)
+                    start=wrap_to(self.download_button,'下载全部配置包',width,start_inset)
                 elif slot+start_raw+8<=width:
                     mode='download_slot_row0'
-                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
-                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                    cancel=wrap_to(self.cancel_button,'完成当前包后取消',width,cancel_inset)
+                    start=wrap_to(self.download_button,'下载全部配置包',width,start_inset)
                 elif slot+cancel_raw+8<=width:
                     mode='slot_cancel_row1'
-                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',
+                    cancel=wrap_to(self.cancel_button,'完成当前包后取消',
                                    max(60,width-slot-8),cancel_inset)
-                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                    start=wrap_to(self.download_button,'下载全部配置包',width,start_inset)
                 else:
                     mode='three_rows'
-                    cancel=wrap_to(self.cancel_button,'Отменить после текущего пакета',width,cancel_inset)
-                    start=wrap_to(self.download_button,'Скачать все пакеты',width,start_inset)
+                    cancel=wrap_to(self.cancel_button,'完成当前包后取消',width,cancel_inset)
+                    start=wrap_to(self.download_button,'下载全部配置包',width,start_inset)
                 text=self._measure_text(str(self.progress_text.get()),width)
                 def norm(value):
                     if isinstance(value,(tuple,list)):
@@ -2056,17 +2056,17 @@ class Window:
         fit_progress()
         self.controls.extend((self.model_combo,self.board_combo,self.firmware_combo))
     def build_cache(self):
-        p=self.page('Управление кешем');f=self.panel(p);f.pack(fill='both',expand=True)
-        self.page_title(f,'Кеш операторских пакетов').pack(anchor='w')
-        desc=ttk.Label(f,text='Все сохранённые модели и сборки iOS, независимо от подключения iPhone. Наличие файлов не заменяет проверку подписей.',wraplength=550);self._adaptive_wrap(desc,f,pad=36,source=self.host_canvas);desc.pack(anchor='w',pady=(8,8))
+        p=self.page('缓存管理');f=self.panel(p);f.pack(fill='both',expand=True)
+        self.page_title(f,'运营商配置包缓存').pack(anchor='w')
+        desc=ttk.Label(f,text='所有已保存的机型和 iOS 构建版本（无论 iPhone 是否连接）。存在本地文件不能替代签名校验。',wraplength=550);self._adaptive_wrap(desc,f,pad=36,source=self.host_canvas);desc.pack(anchor='w',pady=(8,8))
         tools=ttk.Frame(f,style='Flat.Panel.TFrame');tools.pack(fill='x',pady=(0,6))
-        refresh_button=self.btn(tools,'Обновить список',self.refresh_cache_inventory,guard=True)
+        refresh_button=self.btn(tools,'刷新列表',self.refresh_cache_inventory,guard=True)
         from carrier_cdn.paths import cache_root
-        folder_button=self.btn(tools,'Открыть папку кеша',lambda:open_folder(cache_root()))
+        folder_button=self.btn(tools,'打开缓存文件夹',lambda:open_folder(cache_root()))
         refresh_button.grid(row=0,column=0,sticky='w',padx=0)
         folder_button.grid(row=0,column=1,sticky='w',padx=(8,0))
         def fit_cache_tools(event=None):
-            width=self.page_canvases['Управление кешем'].winfo_width()-32
+            width=self.page_canvases['缓存管理'].winfo_width()-32
             need=refresh_button.winfo_reqwidth()+folder_button.winfo_reqwidth()+16
             info=folder_button.grid_info()
             if width<need:
@@ -2075,12 +2075,12 @@ class Window:
             elif int(info.get('row',0))!=0:
                 folder_button.grid_configure(row=0,column=1,sticky='w',padx=(8,0),pady=0)
         tools.bind('<Configure>',fit_cache_tools,add='+');self._on_viewport(fit_cache_tools);fit_cache_tools()
-        footer=self.panel(self.page_footer_frames['Управление кешем'],padding=7);footer.pack(fill='x')
+        footer=self.panel(self.page_footer_frames['缓存管理'],padding=7);footer.pack(fill='x')
         delete_tools=ttk.Frame(footer,style='Flat.Panel.TFrame');delete_tools.pack(fill='x')
         delete_tools.columnconfigure(1,weight=1)
-        self.delete_cache_button=self.btn(delete_tools,'Удалить выбранный комплект',self.delete_selected_cache);self.delete_cache_button.grid(row=0,column=0,sticky='w');self.delete_cache_button.configure(state='disabled')
-        self.clear_cache_button=self.btn(delete_tools,'Очистить весь кеш',self.clear_cache,guard=True);self.clear_cache_button.grid(row=0,column=2,sticky='e')
-        tip=ttk.Label(delete_tools,text='Выберите ровно одну строку',style='Muted.TLabel')
+        self.delete_cache_button=self.btn(delete_tools,'删除所选套件',self.delete_selected_cache);self.delete_cache_button.grid(row=0,column=0,sticky='w');self.delete_cache_button.configure(state='disabled')
+        self.clear_cache_button=self.btn(delete_tools,'清空全部缓存',self.clear_cache,guard=True);self.clear_cache_button.grid(row=0,column=2,sticky='e')
+        tip=ttk.Label(delete_tools,text='请只选择一行',style='Muted.TLabel')
         self._cache_tip=tip
         def fit_cache_tip(event=None):
             if not delete_tools.winfo_exists():return
@@ -2115,13 +2115,13 @@ class Window:
         self.cache_rows={}
         self.cache_summary=ttk.Label(f,text='',wraplength=550);self._adaptive_wrap(self.cache_summary,f,pad=36,source=self.host_canvas);self.cache_summary.pack(anchor='w',pady=(0,8))
         self.cache_inventory_pending=False
-        self.inventory_summary=ttk.Label(f,text='Список не загружен',style='Muted.TLabel');self.inventory_summary.pack(anchor='w',pady=(0,8))
+        self.inventory_summary=ttk.Label(f,text='列表未加载',style='Muted.TLabel');self.inventory_summary.pack(anchor='w',pady=(0,8))
         wrap=RoundedPanel(f,self.palette,padding=7,radius=12,fill_key='field',outer_key='panel');wrap.pack(fill='both',expand=True);wrap.grid_propagate(False);wrap.configure(width=280);self.rounded_panels.append(wrap)
         cols=('model','board','ios','build','disk','total','status')
         self.cache_tree=ttk.Treeview(wrap,columns=cols,show='headings',selectmode='browse')
         self.cache_tree.bind('<<TreeviewSelect>>',lambda e:self.update_controls())
         self._heading_rule(wrap,self.cache_tree)
-        for col,label,w in zip(cols,('Модель / ProductType','Плата','iOS','Сборка','На диске','В каталоге','Состояние'),(215,75,65,90,80,85,200)):
+        for col,label,w in zip(cols,('机型 / ProductType','主板','iOS','构建版本','磁盘中','目录中','状态'),(215,75,65,90,80,85,200)):
             self.cache_tree.heading(col,text=label);self.cache_tree.column(col,width=w,minwidth=55,stretch=col in ('model','status'))
         sb=ttk.Scrollbar(wrap,orient='vertical',command=self.cache_tree.yview)
         hs=ttk.Scrollbar(wrap,orient='horizontal',command=self.cache_tree.xview);self.cache_hscroll=hs
@@ -2239,7 +2239,7 @@ class Window:
         if self.busy or self.pending_confirm is not None:
             self.cache_inventory_pending=True;return
         self.cache_inventory_pending=False
-        self.start('Чтение локального кеша',self.engine.cache_inventory,self.render_cache_inventory)
+        self.start('读取本地缓存',self.engine.cache_inventory,self.render_cache_inventory)
     def render_cache_inventory(self,rows):
         self.cache_tree.delete(*self.cache_tree.get_children());self.cache_rows={}
         for r in rows:
@@ -2247,9 +2247,9 @@ class Window:
             self.cache_rows[item]=dict(r)
         class _W: width=max(200,self.cache_tree.winfo_width())
         self.fit_cache_columns(_W())
-        self.invalidate_layout('Управление кешем')
+        self.invalidate_layout('缓存管理')
         self.update_controls()
-        self.inventory_summary.configure(text=f"Комплектов: {len(rows)} · пакетов на диске: {sum(r['count'] for r in rows)}" if rows else 'Скачанных комплектов в кеше нет.')
+        self.inventory_summary.configure(text=f"套件数：{len(rows)} · 磁盘中配置包：{sum(r['count'] for r in rows)}" if rows else '缓存中没有已下载的套件。')
         self._schedule_heading_refresh()
     def delete_selected_cache(self):
         if self.busy or self.pending_confirm is not None:return
@@ -2264,26 +2264,26 @@ class Window:
         def reply(ok):
             if ok:
                 # Any partial deletion must invalidate the view, even on I/O errors.
-                self.start('Удаление комплекта кеша',lambda:self.engine.delete_cache_set(target),complete,mode='cache')
-        self.confirm_inline('Удалить комплект кеша','Удалить только выбранный комплект скачанных пакетов? Данные восстановления и iPhone не изменяются.',f"{target.get('product','')} · {target.get('hardware','')} · {target.get('build','')}",reply)
+                self.start('删除缓存套件',lambda:self.engine.delete_cache_set(target),complete,mode='cache')
+        self.confirm_inline('删除缓存套件','仅删除所选的已下载配置包套件？恢复数据和 iPhone 均不受影响。',f"{target.get('product','')} · {target.get('hardware','')} · {target.get('build','')}",reply)
 
     def build_help(self):
-        p=self.page('APN и MMS');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'APN и MMS · Россия и Беларусь').pack(anchor='w',pady=(0,6))
+        p=self.page('APN 与彩信');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'APN 与彩信 · 俄罗斯与白俄罗斯').pack(anchor='w',pady=(0,6))
         raw=self.engine.core.APN_HELP_RU
-        blocks=raw.strip().split('\n\n');groups={'Россия':{},'Беларусь':{}};prefix=[];suffix=[]
+        blocks=raw.strip().split('\n\n');groups={'俄罗斯':{},'白俄罗斯':{}};prefix=[];suffix=[]
         for block in blocks:
             lines=block.splitlines();title=lines[0] if lines else ''
-            if len(lines)>1 and lines[1].startswith('  Сотовые данные'):
-                country='Беларусь' if title.startswith('Беларусь — ') else 'Россия';groups[country][title.removeprefix('Беларусь — ')]=block
+            if len(lines)>1 and lines[1].startswith('  蜂窝数据'):
+                country='白俄罗斯' if title.startswith('白俄罗斯 — ') else '俄罗斯';groups[country][title.removeprefix('白俄罗斯 — ')]=block
             elif any(groups.values()):suffix.append(block)
             else:prefix.append(block)
-        country=tk.StringVar(master=self.root,value='Россия');operator=tk.StringVar(master=self.root)
+        country=tk.StringVar(master=self.root,value='俄罗斯');operator=tk.StringVar(master=self.root)
         if any(groups.values()):
             countries=ttk.Frame(f,style='Flat.Panel.TFrame');countries.pack(fill='x',pady=(0,4))
-            self.apn_country_buttons=self.choice_buttons(countries,country,(('Россия','Россия'),('Беларусь','Беларусь')))
+            self.apn_country_buttons=self.choice_buttons(countries,country,(('俄罗斯','俄罗斯'),('白俄罗斯','白俄罗斯')))
             ops=ttk.Frame(f,style='Flat.Panel.TFrame');ops.pack(fill='x',pady=(0,4))
-        footer=self.panel(self.page_footer_frames['APN и MMS'],padding=7);footer.pack(fill='x')
-        self.apn_copy_button=self.btn(footer,'Копировать настройки',lambda:self.copy_text(groups[country.get()].get(operator.get(),raw)));self.apn_copy_button.pack(side='right')
+        footer=self.panel(self.page_footer_frames['APN 与彩信'],padding=7);footer.pack(fill='x')
+        self.apn_copy_button=self.btn(footer,'复制配置',lambda:self.copy_text(groups[country.get()].get(operator.get(),raw)));self.apn_copy_button.pack(side='right')
         area,self.apn_text=self.text_area(f);area.pack(fill='both',expand=True)
         def show(*_):
             value=groups[country.get()].get(operator.get())
@@ -2292,7 +2292,7 @@ class Window:
         def fit_ops(event=None):
             buttons=list(getattr(self,'apn_operator_buttons',{}).values())
             if not buttons:return
-            width=self.fit_width(event,ops,'APN и MMS',32)
+            width=self.fit_width(event,ops,'APN 与彩信',32)
             if width<=20:return
             if hasattr(self,'apn_country_buttons'):
                 self.fit_choice_row(countries,self.apn_country_buttons,width)
@@ -2351,7 +2351,7 @@ class Window:
                 button.grid(row=i//2,column=i%2,sticky='ew',padx=2,pady=2);self.apn_operator_buttons[name]=button
             ops.columnconfigure(0,weight=1);ops.columnconfigure(1,weight=1)
             operator.set(next(iter(choices),''))
-            self.invalidate_layout('APN и MMS')
+            self.invalidate_layout('APN 与彩信')
             fit_ops()
             # Buttons created after startup must obey the same focus gate.
             self._install_focus_gate()
@@ -2364,21 +2364,21 @@ class Window:
         else:show()
 
     def build_log(self):
-        p=self.page('Журнал операций');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'Журнал операций').pack(anchor='w',pady=(0,4))
+        p=self.page('操作日志');f=self.panel(p);f.pack(fill='both',expand=True);self.page_title(f,'操作日志').pack(anchor='w',pady=(0,4))
         tools=ttk.Frame(f,style='Flat.Panel.TFrame');tools.pack(fill='x')
-        saved_button=self.btn(tools,'Прочитать сохранённый журнал',self.read_log,guard=True)
-        copy_button=self.btn(tools,'Копировать',lambda:self.copy_text(self.log_text.get('1.0','end-1c')))
-        folder_button=self.btn(tools,'Открыть папку журналов',lambda:open_folder(self.engine.core.log_dir()))
+        saved_button=self.btn(tools,'读取已保存日志',self.read_log,guard=True)
+        copy_button=self.btn(tools,'复制',lambda:self.copy_text(self.log_text.get('1.0','end-1c')))
+        folder_button=self.btn(tools,'打开日志文件夹',lambda:open_folder(self.engine.core.log_dir()))
         self.log_folder_button=folder_button
         saved_button.grid(row=0,column=0,sticky='w',padx=(0,6))
         copy_button.grid(row=0,column=1,sticky='w',padx=(0,6))
         folder_button.grid(row=0,column=2,sticky='w')
         font=nametofont('TkDefaultFont',root=self.root)
-        labels={saved_button:'Прочитать сохранённый журнал',
-                copy_button:'Копировать',
-                folder_button:'Открыть папку журналов'}
+        labels={saved_button:'读取已保存日志',
+                copy_button:'复制',
+                folder_button:'打开日志文件夹'}
         def fit_tools(event=None):
-            width=self.fit_width(event,tools,'Журнал операций',26)
+            width=self.fit_width(event,tools,'操作日志',26)
             if width<=20:return
             for button,text in ((saved_button,labels[saved_button]),
                                 (copy_button,labels[copy_button]),
@@ -2438,13 +2438,13 @@ class Window:
         self._journal_attach(self.log_text)
 
     def build_settings(self):
-        p=self.page('Настройки');f=self.panel(p);f.pack(fill='both',expand=True)
-        self.page_title(f,'Настройки оформления').pack(anchor='w')
-        self.theme_labels={'system':'Системная','dark':'Тёмная','light':'Светлая'}
+        p=self.page('设置');f=self.panel(p);f.pack(fill='both',expand=True)
+        self.page_title(f,'外观设置').pack(anchor='w')
+        self.theme_labels={'system':'跟随系统','dark':'深色','light':'浅色'}
         self.theme_choice=tk.StringVar(master=self.root,value=self.theme_labels[self.theme_mode])
-        self.theme_caption=ttk.Label(f,text='Тема');self.theme_caption.pack(anchor='w',pady=(15,4))
+        self.theme_caption=ttk.Label(f,text='主题');self.theme_caption.pack(anchor='w',pady=(15,4))
         theme_row=ttk.Frame(f,style='Flat.Panel.TFrame');theme_row.pack(fill='x')
-        row_caption=ttk.Label(theme_row,text='Тема');row_caption.grid_remove()
+        row_caption=ttk.Label(theme_row,text='主题');row_caption.grid_remove()
         self.theme_buttons=self.choice_buttons(theme_row,self.theme_choice,tuple((self.theme_labels[k],self.theme_labels[k]) for k in ('system','light','dark')))
         theme_list=list(self.theme_buttons.values())
         system,light,dark=theme_list
@@ -2453,7 +2453,7 @@ class Window:
             button.grid(row=0,column=i,sticky='ew',padx=(0 if i==0 else 4,0))
             theme_row.columnconfigure(i,weight=1,uniform='theme')
         def fit_theme(event=None):
-            width=self.fit_width(event,theme_row,'Настройки',26)
+            width=self.fit_width(event,theme_row,'设置',26)
             if width<=20:return
             # One uniform row needs three equal cells; when even the
             # two-column caption row is too wide, keep the single column.
@@ -2487,22 +2487,22 @@ class Window:
                                           sticky='ew',padx=(0 if i==0 else 4,0),pady=0)
         theme_row.bind('<Configure>',fit_theme,add='+');self._on_viewport(fit_theme)
         fit_theme()
-        apply_button=self.btn(f,'Применить и сохранить',self.save_settings,primary=True)
+        apply_button=self.btn(f,'应用并保存',self.save_settings,primary=True)
         apply_button.configure(width=0);apply_button.pack(anchor='e',pady=12)
         def fit_apply(event=None):
-            width=self.fit_width(event,f,'Настройки',32)
+            width=self.fit_width(event,f,'设置',32)
             if width<=20:return
-            text=self.wrapped_label('Применить и сохранить',max(1,width-40),
+            text=self.wrapped_label('应用并保存',max(1,width-40),
                                     nametofont('TkDefaultFont',root=self.root))
             if str(apply_button.cget('text'))!=text:
                 apply_button.configure(text=text)
         self._on_viewport(fit_apply);fit_apply()
 
     def build_about(self):
-        p=self.page('О программе');f=self.panel(p);f.pack(fill='both',expand=True)
+        p=self.page('关于');f=self.panel(p);f.pack(fill='both',expand=True)
         ttk.Label(f,image=getattr(self,'logo','')).pack(anchor='w',pady=(0,4))
         self.page_title(f,WINDOW_TITLE).pack(anchor='w',pady=(0,8))
-        self.btn(f,'Репозиторий проекта',lambda:webbrowser.open(GITHUB)).pack(anchor='w')
+        self.btn(f,'项目仓库',lambda:webbrowser.open(GITHUB)).pack(anchor='w')
 
     @staticmethod
     def timestamp(text):
@@ -2513,21 +2513,21 @@ class Window:
         # ROLLBACK uses two independent core operations, each with its own
         # restart. Number only their actual restart messages in the GUI;
         # leave the core transcript and standalone operations unchanged.
-        if self.busy and self.mode=='write' and self.operation_label=='Откат обновления':
-            text=text.replace('Пакеты сброса отправлены. Перезагружаю iPhone один раз...',
-                              'Пакеты сброса отправлены. Перезагрузка 1 из 2…')
-            text=text.replace('Пакеты отправлены. Перезагружаю iPhone один раз...',
-                              'Пакеты восстановления отправлены. Перезагрузка 2 из 2…')
-        elif self.busy and self.mode=='write' and self.operation_label=='Продолжение отката':
-            text=text.replace('Пакеты отправлены. Перезагружаю iPhone один раз...',
-                              'Пакеты восстановления отправлены. Перезагрузка 1 из 1…')
+        if self.busy and self.mode=='write' and self.operation_label=='回退更新':
+            text=text.replace('重置配置包已发送。正在重启 iPhone 一次...',
+                              '重置配置包已发送。正在重启（第 1/2 次）…')
+            text=text.replace('配置包已发送。正在重启 iPhone 一次...',
+                              '恢复配置包已发送。正在重启（第 2/2 次）…')
+        elif self.busy and self.mode=='write' and self.operation_label=='继续回退':
+            text=text.replace('配置包已发送。正在重启 iPhone 一次...',
+                              '恢复配置包已发送。正在重启（第 1/1 次）…')
         clean=self.engine.core.scrub(str(text)).strip()
         if clean and self.busy and self.mode in ('write','download','cache','read','check'):
             line=clean.splitlines()[-1]
             self.operation_stage=line
-            if line.startswith('Ошибка'):
+            if line.startswith('错误'):
                 self.last_error_text=line
-            self.events.put(('status',f"● {self.operation_label} · {line} · действия заблокированы"))
+            self.events.put(('status',f"● {self.operation_label} · {line} · 操作已锁定"))
         try:self.engine.core.log('gui_message',message=clean)
         except Exception:pass
         self.events.put(('log',self.timestamp(clean)))
@@ -2542,22 +2542,22 @@ class Window:
         if mode in ('write','cache','download','check'):self.dismiss_result()
         self.usb_epoch+=1;self.busy=True;self.mode=mode;self.operation_mode=mode;self.operation_label=label;self.operation_stage='';self.last_error_text='';self.cancel.clear();self.awaiting_unlock=False
         if mode in ('write','download','cache','check'):
-            self.set_operation_state('running',label+' · выполняется · действия заблокированы')
+            self.set_operation_state('running',label+' · 正在执行 · 操作已锁定')
         else:
             if self.operation_state not in ('success','error','cancelled'):
                 self.status_label.configure(style='Muted.TLabel')
                 self.status.set(label+'…')
-        self.log.append(self.timestamp(label+' · начало операции'));self.update_log()
+        self.log.append(self.timestamp(label+' · 操作开始'));self.update_log()
         self.update_controls()
         def worker():
             try:
                 with self.engine.callbacks(self.emit,self.ask):
                     result=work()
                     if mode=='write':
-                        operation={'RESET':'RESET','Сброс привязок':'RESET',
-                                   'INSTALL':'INSTALL','Привязка пакетов':'INSTALL',
-                                   'UPDATE':'UPDATE','Обновление привязок':'UPDATE',
-                                   'ROLLBACK':'ROLLBACK','Откат обновления':'ROLLBACK','Продолжение отката':'ROLLBACK'}.get(label,'INSTALL')
+                        operation={'RESET':'RESET','重置绑定':'RESET',
+                                   'INSTALL':'INSTALL','绑定配置包':'INSTALL',
+                                   'UPDATE':'UPDATE','更新绑定':'UPDATE',
+                                   'ROLLBACK':'ROLLBACK','回退更新':'ROLLBACK','继续回退':'ROLLBACK'}.get(label,'INSTALL')
                         result=operation_outcome(operation,result,self.engine.transcript)
                 self.events.put(('done',(label,callback,result,None,invalidate)))
             except (SystemExit,KeyboardInterrupt):
@@ -2567,7 +2567,7 @@ class Window:
                 # a transport cancellation used to kill the worker without a
                 # done event, leaving busy=True and the window unclosable.
                 if type(exc).__name__=='CancelledError':
-                    error=gui_message('Операция отменена системным транспортом. Разблокируйте iPhone и повторите действие.')
+                    error=gui_message('操作已被系统传输层取消。请解锁 iPhone 后重试。')
                 else:
                     try:error=gui_message(self.engine.core.explain_error(exc))
                     except BaseException:
@@ -2595,10 +2595,10 @@ class Window:
             # may release its busy guard. Keep navigation/close locked and
             # report the error without authorizing another write.
             state='waiting' if self.pending_confirm is not None else ('running' if self.busy else 'error')
-            suffix=' · действия заблокированы' if self.busy else ''
-            try:self.set_operation_state(state,self._user_text('Ошибка обработки события: '+message)[:140]+suffix)
+            suffix=' · 操作已锁定' if self.busy else ''
+            try:self.set_operation_state(state,self._user_text('事件处理错误：'+message)[:140]+suffix)
             except Exception:pass
-            try:self.log.append(self.timestamp('Ошибка обработки события: '+message));self.update_log()
+            try:self.log.append(self.timestamp('事件处理错误：'+message));self.update_log()
             except Exception:pass
             try:self.update_controls()
             except Exception:pass
@@ -2617,16 +2617,16 @@ class Window:
             processed+=1
             if kind=='log':self.log.append(data);self.log=self.log[-2000:];log_changed=True
             elif kind=='status':
-                if self.busy and self.pending_confirm is None and not (self.operation_label=='Чтение устройства' and self.operation_state in ('success','error','cancelled')):
+                if self.busy and self.pending_confirm is None and not (self.operation_label=='读取设备' and self.operation_state in ('success','error','cancelled')):
                     self.status.set(self._user_text(data))
-                    self.awaiting_unlock='Разблокируйте iPhone для продолжения восстановления; пакет ещё не отправлен.' in data
+                    self.awaiting_unlock='请解锁 iPhone 以继续恢复；配置包尚未发送。' in data
                     if self.operation_state=='running':self.status_label.configure(style='Operation.waiting.TLabel' if self.awaiting_unlock else 'Operation.running.TLabel')
             elif kind=='ask':
                 try:self.confirm_dialog(*data)
                 except Exception as exc:
                     _,_,done,answer=data
                     if not done.is_set():answer.append(False);done.set()
-                    self.notice('Ошибка подтверждения',str(exc))
+                    self.notice('确认错误',str(exc))
             elif kind=='usb':self.usb_probe=False;self.on_usb(*data)
             elif kind=='system_theme':
                 epoch,resolved=data
@@ -2637,65 +2637,65 @@ class Window:
             elif kind=='progress':
                 done,total,ok,failed=data;self.progress.configure(maximum=max(1,total),value=done)
                 elapsed=max(0,int(time.monotonic()-self.download_started));rate=done*60/max(1,elapsed)
-                self.progress_text.set(f'Обработано {done}/{total} · проверено {ok} · ошибок {failed} · {elapsed//60}:{elapsed%60:02d} · {rate:.1f} пак./мин'+(' · отмена запрошена' if self.cancel.is_set() else ''))
+                self.progress_text.set(f'已处理 {done}/{total} · 已校验 {ok} · 错误 {failed} · {elapsed//60}:{elapsed%60:02d} · {rate:.1f} 包/分'+(' · 已请求取消' if self.cancel.is_set() else ''))
             elif kind=='done':
                 label,callback,result,error,invalidate=data
                 completed_mode=getattr(self,'operation_mode','')
                 self.busy=False;self.mode='';self.operation_label=''
-                if invalidate or error and label=='Чтение устройства':self.clear_view()
+                if invalidate or error and label=='读取设备':self.clear_view()
                 if invalidate:self.needs_refresh=True;self.next_retry=0.0
-                if label=='Чтение устройства' and error:self.next_retry=time.monotonic()+2
+                if label=='读取设备' and error:self.next_retry=time.monotonic()+2
                 if error:
-                    preserve=label=='Чтение устройства' and self.operation_state in ('success','error','cancelled')
+                    preserve=label=='读取设备' and self.operation_state in ('success','error','cancelled')
                     if not preserve:
-                        self.set_operation_state('error',f'Ошибка · {label}: {str(error).splitlines()[0][:140]}')
-                    self.log.append(self.timestamp(f'{label}: {error}'))
-                    if label=='Удаление комплекта кеша':
-                        self.cache_inventory_pending=True;self.firmware_changed();self.clear_view();self.needs_refresh=True;self.next_retry=0.0;self.show_result('Удаление не завершено. '+error)
-                    elif invalidate:self.show_result('Операция прервана. '+error+' Проверьте текущие профили и журнал; не повторяйте отправку автоматически.')
+                        self.set_operation_state('error',f'错误 · {label}：{str(error).splitlines()[0][:140]}')
+                    self.log.append(self.timestamp(f'{label}：{error}'))
+                    if label=='删除缓存套件':
+                        self.cache_inventory_pending=True;self.firmware_changed();self.clear_view();self.needs_refresh=True;self.next_retry=0.0;self.show_result('删除未完成。'+error)
+                    elif invalidate:self.show_result('操作已中断。'+error+' 请检查当前配置文件和日志；切勿自动重复发送。')
                     # The single status bar and journal are sufficient;
                     # do not create a second notification through notice().
                 else:
                     if completed_mode in ('write','download','cache'):
                         status=getattr(result,'status',None)
                         if completed_mode=='download' and isinstance(result,dict) and result.get('canceled'):
-                            self.set_operation_state('cancelled',f'Отменено · {label}')
+                            self.set_operation_state('cancelled',f'已取消 · {label}')
                         elif status in ('verified','unchanged') or (not hasattr(result,'status') and isinstance(result,dict) and result.get('failed')==0):
-                            self.set_operation_state('success',f'Готово · {label}')
+                            self.set_operation_state('success',f'完成 · {label}')
                         elif status=='cancelled':
-                            self.set_operation_state('cancelled',f'Отменено · {label}')
+                            self.set_operation_state('cancelled',f'已取消 · {label}')
                         elif completed_mode=='download' and isinstance(result,dict):
-                            self.set_operation_state('error',f'Ошибка · {label}: не все пакеты проверены')
+                            self.set_operation_state('error',f'错误 · {label}：并非所有配置包均通过校验')
                         elif status is None:
-                            self.set_operation_state('success',f'Готово · {label}')
+                            self.set_operation_state('success',f'完成 · {label}')
                         else:
-                            reason=str(getattr(result,'message','') or 'результат не подтверждён')
-                            self.set_operation_state('error',f'Ошибка · {label}: {reason}')
+                            reason=str(getattr(result,'message','') or '结果未确认')
+                            self.set_operation_state('error',f'错误 · {label}：{reason}')
                     else:
                         # A device/catalog read must not repaint the result of a
                         # previous install/RESET.
                         if self.operation_state not in ('success','error','cancelled'):
                             if completed_mode=='check':self.operation_state=''
                             self.status_label.configure(style='Muted.TLabel')
-                            self.status.set(label+' — завершено')
+                            self.status.set(label+' — 已完成')
                     if callback:
                         try:callback(result)
-                        except Exception as exc:self.notice('Интерфейс',str(exc))
-                self.log.append(self.timestamp(label+(' · ошибка: '+str(error) if error else ' · операция завершена')));self.update_controls();self.update_log()
-                if self.cache_inventory_pending and self.current_page=='Управление кешем':self.refresh_cache_inventory()
+                        except Exception as exc:self.notice('界面错误',str(exc))
+                self.log.append(self.timestamp(label+(' · 错误：'+str(error) if error else ' · 操作完成')));self.update_controls();self.update_log()
+                if self.cache_inventory_pending and self.current_page=='缓存管理':self.refresh_cache_inventory()
         if log_changed:self.update_log()
     def state_color(self,state):
         return STATUS_COLORS.get(self.theme.get(),STATUS_COLORS['dark']).get(state,self.palette['line'])
 
     @staticmethod
     def _install_hint(message):
-        return str(message).replace('Отменить можно на следующем шаге: не вводите INSTALL.',
-                                    'Отменить можно в окне подтверждения.')
+        return str(message).replace('可在下一步取消：不要输入 INSTALL。',
+                                    '可在确认窗口中取消。')
 
     @staticmethod
     def _user_text(message):
         text=Window._install_hint(message).replace('kOne','SIM 1').replace('kTwo','SIM 2')
-        return text.replace('NetworkError: Metadata request failed','не удалось получить метаданные прошивки').replace('Metadata request failed','не удалось получить метаданные прошивки')
+        return text.replace('NetworkError: Metadata request failed','无法获取固件元数据').replace('Metadata request failed','无法获取固件元数据')
 
     def set_operation_state(self,state,message):
         self.operation_state=state;self.awaiting_unlock=False;message=self._user_text(message).replace('\n',' · ')
@@ -2709,7 +2709,7 @@ class Window:
         if self.pending_confirm is None:return False
         try:self.pending_confirm(False)
         except Exception:pass
-        self.set_operation_state('cancelled',f'Отменено · {reason}')
+        self.set_operation_state('cancelled',f'已取消 · {reason}')
         return True
 
     def notice(self,title,text):
@@ -2726,15 +2726,24 @@ class Window:
     def confirmation_details(self,action):
         lines=[];view=self.view or {};d=view.get('device')
         if d:
-            lines.append(f"Устройство: {model_name(d.get('product',''))} · {d.get('product','')} · iOS {d.get('version','')} ({d.get('build','')})")
+            lines.append(f"设备：{model_name(d.get('product',''))} · {d.get('product','')} · iOS {d.get('version','')} ({d.get('build','')})")
             try:
                 from carrier_app import ios_capabilities
                 caps = ios_capabilities(d.get('version',''), build=d.get('build',''))
                 if caps.get('warning'):
-                    lines.append('Предупреждение: ' + str(caps['warning']))
+                    lines.append('警告：' + str(caps['warning']))
             except Exception:
                 pass
-        if 'Привязать' in action:
+        if '重置' in action:
+            opts=getattr(self,'actions',{}).get('RESET',(None,))[0] or {}
+            for i,slot in enumerate(SLOTS,1):
+                selected=opts.get(slot) if hasattr(opts,'get') else None
+                if selected is None or not (selected.get() if hasattr(selected,'get') else selected):continue
+                old=view.get('lines',{}).get(slot,{})
+                current=(str(old.get('profile',''))+' '+str(old.get('version',''))).strip().replace('com.apple.','') or '无数据'
+                native=str(old.get('native_profile') or '系统默认配置').replace('com.apple.','')
+                lines.append(f"SIM {i}: {current} → {native}")
+        elif '绑定' in action:
             for i,slot in enumerate(SLOTS,1):
                 choice=self.selected_choices().get(slot)
                 if not choice:continue
@@ -2746,17 +2755,8 @@ class Window:
                     new=(identifier+' '+version).strip() or str(choice)
                 new=new.replace('com.apple.','')
                 old=view.get('lines',{}).get(slot,{})
-                current=(str(old.get('profile',''))+' '+str(old.get('version',''))).strip().replace('com.apple.','') or 'нет данных'
+                current=(str(old.get('profile',''))+' '+str(old.get('version',''))).strip().replace('com.apple.','') or '无数据'
                 lines.append(f"SIM {i}: {current} → {new}")
-        elif 'Сбросить' in action or 'Сброс' in action:
-            opts=getattr(self,'actions',{}).get('RESET',(None,))[0] or {}
-            for i,slot in enumerate(SLOTS,1):
-                selected=opts.get(slot) if hasattr(opts,'get') else None
-                if selected is None or not (selected.get() if hasattr(selected,'get') else selected):continue
-                old=view.get('lines',{}).get(slot,{})
-                current=(str(old.get('profile',''))+' '+str(old.get('version',''))).strip().replace('com.apple.','') or 'нет данных'
-                native=str(old.get('native_profile') or 'штатный профиль').replace('com.apple.','')
-                lines.append(f"SIM {i}: {current} → {native}")
         return '\n'.join(lines)
 
     def confirm_dialog(self,prompt,transcript,done,answer):
@@ -2771,29 +2771,7 @@ class Window:
     def _action_cards(self, action, transcript=''):
         if not self.view:return []
         cards=[]; c=self.engine.core
-        if 'Привязать' in action:
-            choices=self.selected_choices()
-            for i,slot in enumerate(SLOTS,1):
-                line=self.view.get('lines',{}).get(slot)
-                if not line or not line.get('usable'):continue
-                choice=choices.get(slot)
-                if choice is None:
-                    cards.append({'title':self._sim_title(slot,line),'current':f"{line.get('profile','')} {line.get('version','')}",
-                                  'proposed':'без изменений','compatibility':'—','rollback':'—',
-                                  'status':'Без изменений','selectable':False,'reason':'Пакет не выбран'})
-                    continue
-                ident=getattr(choice,'identifier','') if not isinstance(choice,dict) else choice.get('identifier','')
-                ver=getattr(choice,'version','') if not isinstance(choice,dict) else choice.get('version','')
-                row=next((r for r in self.view.get('rows',[]) if r.get('choice')==choice),{})
-                recovery=next((x.strip().split(':',1)[1].strip() for x in transcript.splitlines()
-                               if x.strip().startswith(f'SIM {i}:') and ('обратный пакет' in x or 'для безопасного отката подготовлен' in x)), '')
-                cards.append({'title':self._sim_title(slot,line),
-                              'current':f"{line.get('profile','')} {line.get('version','')}",
-                              'proposed':f"{str(ident).removeprefix('com.apple.')} {ver}",
-                              'reason':row.get('notes',{}).get(slot,''),
-                              'compatibility':'выбранный пакет совместим с платой',
-                              'rollback':recovery or 'исходный профиль сохраняется','status':'Будет установлено','selectable':False})
-        elif 'Сброс' in action or 'Сбросить' in action:
+        if '重置' in action:
             opts=self.actions.get('RESET',(None,))[0] if hasattr(self,'actions') else None
             for slot in SLOTS:
                 line=self.view.get('lines',{}).get(slot)
@@ -2801,19 +2779,41 @@ class Window:
                 selected=bool(opts.get(slot).get()) if opts and opts.get(slot) is not None else False
                 cards.append({'title':self._sim_title(slot,line),
                               'current':f"{line.get('profile','')} {line.get('version','')}",
-                              'proposed':(line.get('native_profile') or 'Не определён') if selected else 'без изменений',
-                              'compatibility':'—','rollback':'удаление привязки' if selected else '—',
+                              'proposed':(line.get('native_profile') or '未确定') if selected else '保持不变',
+                              'compatibility':'—','rollback':'删除绑定' if selected else '—',
                               'baseline':line.get('baseline_profile','') if selected else '',
-                              'status':'Будет сброшено' if selected else 'Без изменений',
+                              'status':'将被重置' if selected else '保持不变',
                               'selectable':False,
-                              'reason':'' if selected else 'SIM не выбрана для сброса'})
+                              'reason':'' if selected else '未选择此 SIM 卡进行重置'})
+        elif '绑定' in action:
+            choices=self.selected_choices()
+            for i,slot in enumerate(SLOTS,1):
+                line=self.view.get('lines',{}).get(slot)
+                if not line or not line.get('usable'):continue
+                choice=choices.get(slot)
+                if choice is None:
+                    cards.append({'title':self._sim_title(slot,line),'current':f"{line.get('profile','')} {line.get('version','')}",
+                                  'proposed':'保持不变','compatibility':'—','rollback':'—',
+                                  'status':'保持不变','selectable':False,'reason':'未选择配置包'})
+                    continue
+                ident=getattr(choice,'identifier','') if not isinstance(choice,dict) else choice.get('identifier','')
+                ver=getattr(choice,'version','') if not isinstance(choice,dict) else choice.get('version','')
+                row=next((r for r in self.view.get('rows',[]) if r.get('choice')==choice),{})
+                recovery=next((x.strip().split('：',1)[1].strip() if '：' in x else x.strip().split(':',1)[1].strip() for x in transcript.splitlines()
+                               if x.strip().startswith(f'SIM {i}') and ('回退包' in x or '已为安全回退准备' in x)), '')
+                cards.append({'title':self._sim_title(slot,line),
+                              'current':f"{line.get('profile','')} {line.get('version','')}",
+                              'proposed':f"{str(ident).removeprefix('com.apple.')} {ver}",
+                              'reason':row.get('notes',{}).get(slot,''),
+                              'compatibility':'所选配置包兼容此主板',
+                              'rollback':recovery or '将保留原厂配置文件','status':'将进行安装','selectable':False})
         return cards
 
     def _layout_confirmation_buttons(self,frame):
         """Keep confirm/cancel/details visible and reachable at any width."""
         buttons=[w for w in frame.winfo_children() if w.winfo_class()=='TButton']
         if not buttons:return
-        cancel=next((b for b in buttons if str(b.cget('text'))=='Отмена'),None)
+        cancel=next((b for b in buttons if str(b.cget('text'))=='取消'),None)
         primary=next((b for b in buttons if b is not cancel
                       and str(b.cget('style')) in ('Primary.TButton','Danger.TButton')),None)
         if primary is None:primary=buttons[-1]
@@ -2963,13 +2963,13 @@ class Window:
     @_confirmation_cleanup
     def confirm_inline(self,action,instruction,transcript,reply):
         cards=self._action_cards(action,transcript)
-        if cards and ('Привязать' in action or 'Сброс' in action or 'Сбросить' in action):
+        if cards and ('绑定' in action or '重置' in action):
             self.confirm_sim_cards(action,instruction,cards,reply,transcript=transcript)
             return
         if self.pending_confirm is not None:
             reply(False);return
-        self.set_operation_state('waiting','Требуется ваше подтверждение')
-        self.confirm_requires_device=any(word in action for word in ('Привязать','Сбросить','Сброс','Обновить','Откатить'))
+        self.set_operation_state('waiting','需要您的确认')
+        self.confirm_requires_device=any(word in action for word in ('绑定','重置','更新','回退','恢复'))
         old_page=self.current_page
         self._remember_focus()
         outer,f,buttons=self._confirmation_shell()
@@ -2983,7 +2983,7 @@ class Window:
         from gui_polish import confirmation_summary
         transcript=self._install_hint(transcript)
         summary=confirmation_summary(transcript,self.view)
-        text=summary or 'Проверьте выбранное действие.'
+        text=summary or '请核对所选操作。'
         t.configure(height=max(2,min(8,text.count(chr(10))+1)))
         self.set_text(t,text);t.see('1.0')
         def finish(value):
@@ -2993,9 +2993,9 @@ class Window:
             try:
                 self.root.unbind('<Escape>',escape_id);self._confirm_escape_id=None
                 self._destroy_confirmation(outer)
-                if not value:self.set_operation_state('cancelled',f'Отменено · {action}')
+                if not value:self.set_operation_state('cancelled',f'已取消 · {action}')
                 if self.busy and value:
-                    self.set_operation_state('running',self.operation_label+' · выполняется · действия заблокированы')
+                    self.set_operation_state('running',self.operation_label+' · 正在执行 · 操作已锁定')
                 # Release the core caller before returning to a cache page:
                 # its autoload refresh must not win the busy-lock race.
                 reply(approved)
@@ -3006,15 +3006,15 @@ class Window:
                     self.update_controls();self._restore_focus()
                 except Exception:pass
         self.pending_confirm=finish;self.confirm_reply=reply
-        danger=any(word in action for word in ('Сброс','Сбро','Удал','Очист'))
+        danger=any(word in action for word in ('重置','删除','清空'))
         self.btn(buttons,action,lambda:finish(True),primary=True,danger=danger).pack(side='right')
-        cancel=self.btn(buttons,'Отмена',lambda:finish(False));cancel.pack(side='right',padx=8)
+        cancel=self.btn(buttons,'取消',lambda:finish(False));cancel.pack(side='right',padx=8)
         if transcript and summary!=transcript.strip():
             expanded=tk.BooleanVar(master=self.root,value=False)
             def toggle():
                 expanded.set(not expanded.get());self.set_text(t,transcript.strip() if expanded.get() else summary);t.see('1.0')
-                detail.configure(text='Скрыть подробности' if expanded.get() else 'Подробности проверки')
-            detail=self.btn(buttons,'Подробности проверки',toggle);detail.pack(side='left')
+                detail.configure(text='隐藏详情' if expanded.get() else '校验详情')
+            detail=self.btn(buttons,'校验详情',toggle);detail.pack(side='left')
         self._layout_confirmation_buttons(buttons)
         buttons.bind('<Configure>',lambda e:self._layout_confirmation_buttons(buttons),add='+')
         escape_id=self.root.bind('<Escape>',lambda e:(finish(False),'break')[1],add='+')
@@ -3037,20 +3037,20 @@ class Window:
         if epoch!=self.usb_epoch:return
         if self.pending_confirm is not None:
             if self.confirm_requires_device and (error or len(ids)!=1 or ids!=self.usb_ids):
-                self.cancel_pending_confirmation('устройство изменилось')
+                self.cancel_pending_confirmation('设备已变更')
             return
         if self.busy:return
         if error:
             if self.view:self.clear_view()
             self.usb_ids=None;self.needs_refresh=True
             if self.operation_state not in ('success','error','cancelled'):
-                self.status.set('Не удалось проверить подключение USB. Повторяем проверку.')
+                self.status.set('无法检查 USB 连接，正在重试。')
             return
         changed=ids!=self.usb_ids;self.usb_ids=ids
         if len(ids)!=1:
             if self.view or changed:self.clear_view()
             if self.operation_state not in ('success','error','cancelled'):
-                self.status.set('Подключите один разблокированный iPhone по USB' if not ids else 'Подключено несколько iPhone. Оставьте один.')
+                self.status.set('请通过 USB 连接一台已解锁的 iPhone' if not ids else '检测到多台 iPhone，请仅保留一台。')
             return
         # A manual read may have completed after the last USB poll. Compare
         # against the actual identity read, not only the previous poll.
@@ -3061,13 +3061,13 @@ class Window:
 
     def refresh(self):
         if self.busy:return
-        self.clear_view();self.start('Чтение устройства',self.engine.refresh,self.set_view)
+        self.clear_view();self.start('读取设备',self.engine.refresh,self.set_view)
     def clear_view(self):
         self.view=None
         if hasattr(self,'device_label'):
             self.set_device_art(None)
-            self.device_label.configure(text='Нет актуальных данных iPhone')
-            for i,(s,l) in enumerate(self.sim_labels.items(),1):self.sim_titles[s].configure(text=f'SIM {i}');l.configure(text='Нет актуальных данных');self.plan_vars[s].set(UNCHANGED);self.plan_boxes[s].configure(values=[UNCHANGED])
+            self.device_label.configure(text='暂无最新 iPhone 数据')
+            for i,(s,l) in enumerate(self.sim_labels.items(),1):self.sim_titles[s].configure(text=f'SIM {i}');l.configure(text='暂无最新数据');self.plan_vars[s].set(UNCHANGED);self.plan_boxes[s].configure(values=[UNCHANGED])
             for opts,_,_ in getattr(self,'actions',{}).values():
                 for v in opts.values():v.set(False)
             self.choice_maps={s:{} for s in SLOTS};self.update_reset_cards();self.render_rows();self.update_cache_summary();self.update_controls()
@@ -3084,30 +3084,30 @@ class Window:
                     self.device_photo_cache[product] = self.device_photo
             except (OSError, ValueError, tk.TclError):
                 pass
-        self.device_image.configure(image=self.device_photo or '', text='' if self.device_photo else ('Фото отсутствует' if product else ''))
+        self.device_image.configure(image=self.device_photo or '', text='' if self.device_photo else ('暂无外观图' if product else ''))
     def set_view(self,view):
-        self.view=view;d=view['device'];self.set_device_art(d['product']);self.device_label.configure(text=f"{model_name(d['product'])}\n{d['product']}\niOS {d['version']} ({d['build']})\nПлата: {d['hardware']}\nПодключён")
+        self.view=view;d=view['device'];self.set_device_art(d['product']);self.device_label.configure(text=f"{model_name(d['product'])}\n{d['product']}\niOS {d['version']} ({d['build']})\n主板：{d['hardware']}\n已连接")
         for i,s in enumerate(SLOTS,1):
             x=view['lines'].get(s)
             self.sim_titles[s].configure(text=f"SIM {i} · {x['operator']}" if x else f'SIM {i}')
-            self.sim_labels[s].configure(text=f"{x['profile']} {x['version']} · {x['status']}\nMCC {x['mcc']} · MNC {x['mnc']}" if x else 'Линия не обнаружена')
+            self.sim_labels[s].configure(text=f"{x['profile']} {x['version']} · {x['status']}\nMCC {x['mcc']} · MNC {x['mnc']}" if x else '未检测到线路')
             choices={f"{r['identifier']} {r['version']}":r['choice'] for r in view['rows']}
             self.choice_maps[s]=choices;self.plan_vars[s].set(UNCHANGED);self.plan_boxes[s].configure(values=[UNCHANGED,*choices])
         if 'kOne' not in view['lines'] and 'kTwo' in view['lines']:self.filter_slot.set('SIM 2')
         elif self.filter_slot.get()=='SIM 2' and 'kTwo' not in view['lines']:self.filter_slot.set('SIM 1')
         if view.get('warning'):
             if self.operation_state not in ('success','error','cancelled'):
-                self.status.set('iPhone подключён. Каталог недоступен. См. журнал.' if not view.get('catalog_ready',True) else 'Каталог может быть неполным. См. журнал.')
+                self.status.set('iPhone 已连接。配置目录不可用，请查看日志。' if not view.get('catalog_ready',True) else '配置目录可能不完整，请查看日志。')
             self.emit(view['warning']+'\n')
-        self.log.append(self.timestamp(f"Устройство: {model_name(d['product'])} · iOS {d['version']} ({d['build']})"))
+        self.log.append(self.timestamp(f"设备：{model_name(d['product'])} · iOS {d['version']} ({d['build']})"))
         for i,slot in enumerate(SLOTS,1):
             line=view['lines'].get(slot)
             if line:self.log.append(self.timestamp(f"SIM {i} · {line['operator']} · {line['profile']} {line['version']} · {line['status']}"))
-        if view.get('catalog_ready',True):self.log.append(self.timestamp(f"Каталог получен: {len(view['rows'])} пакетов"))
+        if view.get('catalog_ready',True):self.log.append(self.timestamp(f"已获取配置目录：{len(view['rows'])} 个配置包"))
         self.log=self.log[-2000:];self.update_log()
         self.update_reset_cards();self.render_rows();self.update_cache_summary();self.update_controls()
         if self.operation_state not in ('success','error','cancelled') and not view.get('warning'):
-            self.status.set('iPhone подключён · каталог получен' if view.get('catalog_ready',True) else 'iPhone подключён · каталог недоступен')
+            self.status.set('iPhone 已连接 · 已获取配置目录' if view.get('catalog_ready',True) else 'iPhone 已连接 · 配置目录不可用')
     def toggle_reset_card(self,slot):
         check=self.actions['RESET'][1][slot]
         if not check.instate(['disabled']):check.invoke()
@@ -3119,12 +3119,12 @@ class Window:
             check=self.actions['RESET'][1][slot]
             check.configure(text=f"SIM {i} · {line['operator']}" if line else f'SIM {i}')
             if not line:
-                text='Линия не обнаружена' if self.view else 'Нет актуальных данных'
+                text='未检测到线路' if self.view else '暂无最新数据'
             else:
                 current=(line['profile']+' '+line['version']).strip()
-                text=f"Текущий профиль: {current}\nШтатный профиль после сброса: {line.get('native_profile','Не определён')}"
-                if line.get('baseline_profile'):text+='\nСохранённый исходный профиль: '+line['baseline_profile']
-                if not line.get('usable'):text+='\nЛиния недоступна'
+                text=f"当前配置文件：{current}\n重置后系统默认配置：{line.get('native_profile','未确定')}"
+                if line.get('baseline_profile'):text+='\n已保存的原厂配置文件：'+line['baseline_profile']
+                if not line.get('usable'):text+='\n线路不可用'
             self.reset_labels[slot].configure(text=text)
     @staticmethod
     def _wrap_note(text, width=62, lines=3):
@@ -3167,26 +3167,26 @@ class Window:
 
     def render_rows(self):
         if not hasattr(self,'tree'):return
-        self.invalidate_layout('Пакеты')
+        self.invalidate_layout('配置包')
         self.tree.delete(*self.tree.get_children());self.rowmap={}
         self._mark_active_sim()
-        self.assign_button.configure(text='Выбрать пакет для '+self.filter_slot.get())
+        self.assign_button.configure(text='为 '+self.filter_slot.get()+' 选择配置包')
         if hasattr(self,'_fit_assign'):self._fit_assign()
         if hasattr(self,'bind_button'):self.update_controls()
-        if not self.view:self.table_summary.configure(text='Нет актуального каталога');self.row_note.configure(text='');return
+        if not self.view:self.table_summary.configure(text='暂无最新配置目录');self.row_note.configure(text='');return
         slot='kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo';mode=self.filter_mode.get();q=self.engine.core.normalized_search(self.query.get()).split()
         for r in sorted(self.view['rows'],key=lambda r:slot not in r['recommended']):
-            if mode=='Рекомендации' and slot not in r['recommended']:continue
+            if mode=='推荐配置' and slot not in r['recommended']:continue
             hay=self.engine.core.normalized_search(' '.join(str(r[k]) for k in ('label','identifier','country','version')))
             if not all(token in hay for token in q):continue
             iid=self.tree.insert('','end',values=(r['label'],r['country'],r['identifier'],r['version'],r['cache']),image=self.star_image if slot in r['recommended'] else '');self.rowmap[iid]=r
         total=len(self.view['rows'])
-        self.table_summary.configure(text=f'Показано {len(self.rowmap)} из {total}');self.row_note.configure(text='Выберите строку для просмотра полного названия и примечаний.');self.note_canvas.yview_moveto(0);self.resize_columns(type('Width',(),{'width':self.tree.winfo_width()})())
+        self.table_summary.configure(text=f'已显示 {len(self.rowmap)} / {total}');self.row_note.configure(text='选择一行以查看完整名称与备注。');self.note_canvas.yview_moveto(0);self.resize_columns(type('Width',(),{'width':self.tree.winfo_width()})())
         self._schedule_heading_refresh()
     def show_row_note(self):
         sel=self.tree.selection();r=self.rowmap.get(sel[0]) if sel else None
         if r:self.row_note.configure(text=r['label']+' · '+r['notes'].get('kOne' if self.filter_slot.get()=='SIM 1' else 'kTwo',''))
-        else:self.row_note.configure(text='Выберите строку для просмотра полного названия и примечаний.')
+        else:self.row_note.configure(text='选择一行以查看完整名称与备注。')
         self.note_canvas.yview_moveto(0)
     def assign_current(self):
         if self.busy or not self.view:return
@@ -3197,7 +3197,7 @@ class Window:
     def selected_choices(self):return {s:self.choice_maps[s][self.plan_vars[s].get()] for s in SLOTS if self.plan_vars[s].get() in self.choice_maps[s] and self.view and self.view['lines'].get(s,{}).get('usable')}
     def update_bindings(self):
         if self.busy or not self.view:return
-        self.start('Проверка обновлений привязок',self.engine.update_binding_plan,self.show_binding_update_plan,mode='check')
+        self.start('检查绑定更新',self.engine.update_binding_plan,self.show_binding_update_plan,mode='check')
 
     def _sim_title(self,slot,line):
         c=self.engine.core
@@ -3210,7 +3210,7 @@ class Window:
     def confirm_sim_cards(self,action,instruction,cards,reply,on_confirm=None,transcript=''):
         if self.pending_confirm is not None:
             reply(False);return
-        self.set_operation_state('waiting','Требуется ваше подтверждение')
+        self.set_operation_state('waiting','需要您的确认')
         self.confirm_requires_device=True
         old_page=self.current_page
         self._remember_focus()
@@ -3235,17 +3235,17 @@ class Window:
                 ttk.Label(box,text=card.get('title','SIM'),font=('TkDefaultFont',BASE_FONT_SIZE,'bold')).pack(anchor='w')
             ttk.Label(box,text=card.get('status',''),foreground=self.palette.get('muted'),
                       wraplength=550,justify='left').pack(anchor='w',padx=(24,0))
-            unchanged=card.get('status')=='Без изменений'
+            unchanged=card.get('status')=='保持不变'
             if card.get('current') or card.get('proposed'):
-                text=f"Сейчас: {card.get('current','—')}"
-                if not unchanged:text+=f"\nПредлагается: {card.get('proposed','—')}"
+                text=f"当前：{card.get('current','—')}"
+                if not unchanged:text+=f"\n目标：{card.get('proposed','—')}"
                 ttk.Label(box,text=text,
                           wraplength=550,justify='left').pack(anchor='w',padx=(24,0),pady=(2,0))
             if not unchanged and (card.get('compatibility') or card.get('rollback')):
-                ttk.Label(box,text=f"Совместимость: {card.get('compatibility','—')}\nОткат: {card.get('rollback','—')}",
+                ttk.Label(box,text=f"兼容性：{card.get('compatibility','—')}\n回退：{card.get('rollback','—')}",
                           wraplength=550,justify='left').pack(anchor='w',padx=(24,0),pady=(2,0))
             if card.get('baseline'):
-                ttk.Label(box,text='Сохранённый исходный профиль: '+card['baseline'],style='Muted.TLabel',wraplength=550,justify='left').pack(anchor='w',padx=(24,0))
+                ttk.Label(box,text='已保存的原厂配置文件：'+card['baseline'],style='Muted.TLabel',wraplength=550,justify='left').pack(anchor='w',padx=(24,0))
             if card.get('reason'):
                 ttk.Label(box,text=self._user_text(card['reason']),style='Muted.TLabel',wraplength=550,
                           justify='left').pack(anchor='w',padx=(24,0),pady=(2,0))
@@ -3262,7 +3262,7 @@ class Window:
                 def toggle(w=detail_holder):
                     if w.winfo_ismapped():w.pack_forget()
                     else:w.pack(fill='x',padx=(24,0),pady=(4,0))
-                self.btn(box,'Технические подробности',toggle).pack(anchor='w',padx=(24,0),pady=(3,0))
+                self.btn(box,'技术详情',toggle).pack(anchor='w',padx=(24,0),pady=(3,0))
         transcript=self._install_hint(transcript)
         warnings=[line.strip() for line in transcript.splitlines() if line.strip().startswith('⚠')]
         if warnings:
@@ -3275,7 +3275,7 @@ class Window:
         self.rounded_panels.append(holder);self.confirm_text_holder=holder
         self.confirm_text=tk.Text(holder,height=3,wrap='word',relief='flat',borderwidth=0,font='TkTextFont',
                                   highlightthickness=0,bg=self.palette['field'],fg=self.palette['fg'])
-        self.confirm_text.insert('1.0',self.engine.core.scrub(transcript) if transcript else 'Технические подробности раскрываются в карточках SIM.')
+        self.confirm_text.insert('1.0',self.engine.core.scrub(transcript) if transcript else '技术详情请在各 SIM 卡卡片中展开查看。')
         self.confirm_text.configure(state='disabled')
         detail_bar=ttk.Scrollbar(holder,command=self.confirm_text.yview)
         self.confirm_text.configure(yscrollcommand=lambda a,b:self.auto_scroll(detail_bar,a,b))
@@ -3287,23 +3287,23 @@ class Window:
             def toggle_transcript():
                 if holder.winfo_ismapped():holder.pack_forget()
                 else:holder.pack(fill='x',pady=(4,0))
-            self.btn(buttons,'Подробности проверки',toggle_transcript).pack(side='left')
+            self.btn(buttons,'校验详情',toggle_transcript).pack(side='left')
         escape_id=None
         def finish(value):
             nonlocal escape_id
             if self.pending_confirm is not finish:return
             selected=[i for i,var in selections if var.get() and i is not None]
             if value and on_confirm is not None and not selected:
-                self.notice('Обновление','Не выбрана ни одна SIM для обновления');return
+                self.notice('更新','未选择任何要更新的 SIM 卡');return
             self.pending_confirm=None;self.confirm_frame=None;self.confirm_overlay=None;self.confirm_reply=None
             try:
                 if escape_id is not None:
                     try:self.root.unbind('<Escape>',escape_id);self._confirm_escape_id=None
                     except tk.TclError:pass
                 self._destroy_confirmation(outer)
-                if not value:self.set_operation_state('cancelled',f'Отменено · {action}')
+                if not value:self.set_operation_state('cancelled',f'已取消 · {action}')
                 if self.busy and value:
-                    self.set_operation_state('running',self.operation_label+' · выполняется · действия заблокированы')
+                    self.set_operation_state('running',self.operation_label+' · 正在执行 · 操作已锁定')
                 if value and on_confirm is not None:on_confirm(selected)
                 else:reply(bool(value))
             finally:
@@ -3313,9 +3313,9 @@ class Window:
                     self.update_controls();self._restore_focus()
                 except Exception:pass
         self.pending_confirm=finish;self.confirm_reply=reply
-        danger=any(word in action for word in ('Сброс','Сбро','Удал','Очист'))
+        danger=any(word in action for word in ('重置','删除','清空'))
         self.btn(buttons,action,lambda:finish(True),primary=True,danger=danger).pack(side='right')
-        cancel=self.btn(buttons,'Отмена',lambda:finish(False));cancel.pack(side='right',padx=8)
+        cancel=self.btn(buttons,'取消',lambda:finish(False));cancel.pack(side='right',padx=8)
         self._layout_confirmation_buttons(buttons)
         buttons.bind('<Configure>',lambda e:self._layout_confirmation_buttons(buttons),add='+')
         escape_id=self.root.bind('<Escape>',lambda e:(finish(False),'break')[1],add='+')
@@ -3326,14 +3326,14 @@ class Window:
         blockers=plan.get('blockers') or []
         updates=plan.get('updates') or []
         if blockers and not updates:
-            details='Обновление привязок заблокировано:\n'+'\n'.join(blockers+(plan.get('no_update') or []))
-            reason=' · нет доступа к метаданным прошивки' if any('Metadata request failed' in str(x) for x in blockers) else ''
-            self.set_operation_state('error','Обновление привязок заблокировано'+reason+' · см. журнал')
+            details='绑定更新受阻：\n'+'\n'.join(blockers+(plan.get('no_update') or []))
+            reason=' · 无法获取固件元数据' if any('Metadata request failed' in str(x) for x in blockers) else ''
+            self.set_operation_state('error','绑定更新受阻'+reason+' · 请查看日志')
             self.show_result(details)
             return
         if not updates:
-            text='Обновления не требуются.\n'+'\n'.join(plan.get('no_update') or [])
-            self.set_operation_state('success','Обновления привязок не требуются')
+            text='无需更新。\n'+'\n'.join(plan.get('no_update') or [])
+            self.set_operation_state('success','无需更新绑定')
             self.show_result(text)
             return
         by_slot={item.get('slot'):item for item in updates}
@@ -3354,9 +3354,9 @@ class Window:
                 proposed=str((item.get('profile') or {}).get('label') or (item.get('profile') or {}).get('version',''))
                 cards.append({'title':self._sim_title(slot,item.get('line')),
                               'current':current,'proposed':proposed,
-                              'compatibility':str((item.get('profile') or {}).get('compatibility','технически совместим')),
-                              'rollback':'подписанный пакет найден; проверяется перед отправкой',
-                              'status':'Доступна более новая версия · на ваш риск','selectable':True,
+                              'compatibility':str((item.get('profile') or {}).get('compatibility','技术兼容')),
+                              'rollback':'已找到已签名配置包；发送前将再次校验',
+                              'status':'发现更新版本 · 风险自负','selectable':True,
                               'update_index':updates.index(item),
                               'details':item.get('changes') or []})
                 update_by_slot.setdefault(slot,[])
@@ -3365,23 +3365,23 @@ class Window:
                 if line:
                     current=f"{line.get('profile','')} {line.get('version','')}".strip()
                     cards.append({'title':self._sim_title(slot,line),'current':current,
-                                  'proposed':'без изменений','compatibility':'—','rollback':'—',
-                                  'status':'Без изменений','selectable':False,
-                                  'reason':'; '.join(reasons) or 'Нет применимого обновления'})
+                                  'proposed':'保持不变','compatibility':'—','rollback':'—',
+                                  'status':'保持不变','selectable':False,
+                                  'reason':'; '.join(reasons) or '无适用更新'})
         def apply_selected(indices):
             chosen=[updates[i] for i in indices if 0 <= i < len(updates)]
             if not chosen:return
             filtered=dict(plan,updates=chosen)
-            self.start('Обновление привязок',lambda:self.engine.update_binding_apply(filtered),
+            self.start('更新绑定',lambda:self.engine.update_binding_apply(filtered),
                        self.action_result,mode='write',invalidate=True)
-        self.confirm_sim_cards('Обновить привязки',
-            'Выберите SIM для обновления. Обновление выполняется на ваш страх и риск. Подписанный пакет для отката будет подготовлен до отправки.',
+        self.confirm_sim_cards('更新绑定',
+            '请选择要更新的 SIM 卡。更新操作风险自负。发送前将准备好已签名的回退配置包。',
             cards,lambda ok:None,on_confirm=apply_selected,
             transcript='\n'.join('⚠ '+text for text in (plan.get('warnings') or [])))
 
     def rollback_bindings(self):
         if self.busy or not self.view:return
-        self.start('Проверка пакета восстановления',self.engine.rollback_binding_plan,self.show_rollback_plan,mode='check')
+        self.start('检查恢复配置包',self.engine.rollback_binding_plan,self.show_rollback_plan,mode='check')
 
     def show_rollback_plan(self,plan):
         blockers=plan.get('blockers') or []
@@ -3389,15 +3389,15 @@ class Window:
         no_rollback=plan.get('no_rollback') or []
         if not updates:
             if blockers:
-                details='Откат заблокирован:\n'+'\n'.join(blockers+no_rollback)
-                self.set_operation_state('error','Откат заблокирован · см. журнал')
+                details='回退受阻：\n'+'\n'.join(blockers+no_rollback)
+                self.set_operation_state('error','回退受阻 · 请查看日志')
                 self.show_result(details)
                 return
             if no_rollback:
-                self.set_operation_state('success','Откат не требуется: профиль восстановления уже активен')
-                self.show_result('Откат не требуется.\n'+'\n'.join(no_rollback))
+                self.set_operation_state('success','无需回退：恢复配置文件已激活')
+                self.show_result('无需回退。\n'+'\n'.join(no_rollback))
                 return
-            self.set_operation_state('cancelled','Откат недоступен: нет сохранённого пакета')
+            self.set_operation_state('cancelled','无法回退：没有已保存的配置包')
             return
         cards=[]
         for index,item in enumerate(updates):
@@ -3405,9 +3405,9 @@ class Window:
             cards.append({'title':self._sim_title(item.get('slot'),line),
                           'current':f"{str(line.get('bundle_identifier','')).removeprefix('com.apple.')} {line.get('bundle_version','')}",
                           'proposed':str(profile.get('label') or profile.get('version','')),
-                          'compatibility':'точный сохранённый пакет','rollback':'восстановление без повторного сброса' if item.get('resume_reset') else 'RESET + восстановление',
-                          'status':'Сброс подтверждён; можно продолжить' if item.get('resume_reset') else 'Можно откатить независимо','selectable':True,
-                          'update_index':index,'details':['Подтверждённый RESET уже выполнен; точная установка recovery bundle' if item.get('resume_reset') else 'RESET, затем точная установка recovery bundle']})
+                          'compatibility':'精确的已保存配置包','rollback':'无需重新重置直接恢复' if item.get('resume_reset') else 'RESET + 恢复',
+                          'status':'重置已确认；可继续恢复' if item.get('resume_reset') else '可独立回退','selectable':True,
+                          'update_index':index,'details':['已确认的 RESET 已完成；将精确安装 recovery bundle' if item.get('resume_reset') else '先执行 RESET，再精确安装 recovery bundle']})
         # A blocked or already-restored SIM must not prevent the other SIM's
         # rollback: show it as an unselectable card with its reason.
         for text in blockers+no_rollback:
@@ -3416,30 +3416,30 @@ class Window:
                 line=(self.view or {}).get('lines',{}).get(slot) or {}
                 cards.append({'title':self._sim_title(slot,line),
                               'current':f"{str(line.get('profile','')).strip()} {str(line.get('version','')).strip()}".strip() or '—',
-                              'proposed':'без изменений','compatibility':'—','rollback':'—',
-                              'status':'Не участвует в откате','selectable':False,'reason':str(text)})
+                              'proposed':'保持不变','compatibility':'—','rollback':'—',
+                              'status':'不参与回退','selectable':False,'reason':str(text)})
         def apply_selected(indices):
             chosen=[updates[i] for i in indices if 0<=i<len(updates)]
             if not chosen:return
             filtered=dict(plan,updates=chosen)
-            self.start('Продолжение отката' if all(i.get('resume_reset') for i in chosen) else 'Откат обновления',lambda:self.engine.rollback_binding_apply(filtered),
+            self.start('继续回退' if all(i.get('resume_reset') for i in chosen) else '回退更新',lambda:self.engine.rollback_binding_apply(filtered),
                        self.action_result,mode='write',invalidate=True)
         if all(i.get('resume_reset') for i in updates):
-            description='Сброс уже подтверждён. Будут восстановлены сохранённые пакеты без повторного RESET; потребуется одна перезагрузка iPhone.'
+            description='重置已确认。无需再次执行 RESET，将直接恢复已保存的配置包；iPhone 需重启一次。'
         elif any(i.get('resume_reset') for i in updates):
-            description='Для SIM с подтверждённым сбросом повторный RESET не нужен. При выборе остальных SIM — до двух перезагрузок iPhone.'
+            description='已完成确认重置的 SIM 卡无需重复 RESET；选择其他 SIM 卡时最多重启两次 iPhone。'
         else:
-            description='Будет выполнен RESET и восстановление точного предыдущего пакета. При успешном откате — две перезагрузки iPhone. Откат не отключает downgrade guard.'
-        self.confirm_sim_cards('Откатить обновление',
+            description='将执行 RESET 并恢复精确的先前配置包。成功回退需重启 iPhone 两次。回退不会关闭防降级保护。'
+        self.confirm_sim_cards('回退更新',
             description,
             cards,lambda ok:None,on_confirm=apply_selected)
 
     def bind_packages(self):
         choices=self.selected_choices()
-        if choices and not self.busy and self.view.get('catalog_ready',True):self.start('Привязка пакетов',lambda:self.engine.bind(choices),self.action_result,mode='write',invalidate=True)
+        if choices and not self.busy and self.view.get('catalog_ready',True):self.start('绑定配置包',lambda:self.engine.bind(choices),self.action_result,mode='write',invalidate=True)
     def run_action(self,name):
         opts,_,_=self.actions[name];slots=[s for s in SLOTS if opts[s].get() and self.view and self.view['lines'].get(s,{}).get('usable')]
-        if name=='RESET' and slots and self.view.get('catalog_ready',True):self.start('Сброс привязок',lambda:self.engine.reset(slots),self.action_result,mode='write',invalidate=True)
+        if name=='RESET' and slots and self.view.get('catalog_ready',True):self.start('重置绑定',lambda:self.engine.reset(slots),self.action_result,mode='write',invalidate=True)
     def dismiss_result(self):
         self.result_message.set('')
     def show_result(self,message):
@@ -3447,7 +3447,7 @@ class Window:
         self.log.append(self.timestamp(raw));self.update_log()
     def action_result(self,result):
         state={'verified':'success','unchanged':'success','cancelled':'cancelled'}.get(result.status,'error')
-        self.set_operation_state(state,result.message.splitlines()[0][:160]+(' · см. журнал' if state=='error' else ''))
+        self.set_operation_state(state,result.message.splitlines()[0][:160]+(' · 请查看日志' if state=='error' else ''))
         self.show_result(result.message)
     def model_changed(self,*args):
         self.board_var.set(self.models.get(self.model_var.get(),''));self.firmware_map={};self.firmware_var.set('');self.firmware_combo.configure(values=[]);self.update_controls()
@@ -3457,19 +3457,19 @@ class Window:
         def show(records):
             if self.model_var.get().strip()!=model:return
             self.firmware_map={f"{x['version']} ({x['build']})":x for x in records};self.firmware_combo.configure(values=list(self.firmware_map));self.firmware_var.set(next(iter(self.firmware_map),''))
-            if not records:self.notice('iOS','Нет доступных точных записей IPSW для этой модели.')
-        self.start('Получение списка iOS',lambda:self.engine.firmware_list(model),show)
+            if not records:self.notice('iOS','此机型没有可用的精确 IPSW 记录。')
+        self.start('获取 iOS 列表',lambda:self.engine.firmware_list(model),show)
     def use_current_device(self):
         if not self.view:return
         d=self.view['device']
         if self.models.get(d['product'],'').casefold()!=d['hardware'].casefold():
-            self.notice('Модель','Плата подключённого iPhone не совпадает с каталогом моделей.');return
+            self.notice('机型','已连接 iPhone 的主板与机型目录不匹配。');return
         self.model_var.set(d['product']);self.board_var.set(d['hardware']);key=f"{d['version']} ({d['build']})";self.firmware_map={key:{'version':d['version'],'build':d['build'],'device':d['product']}};self.firmware_combo.configure(values=[key]);self.firmware_var.set(key)
     def firmware_changed(self,*args):
         if hasattr(self,'target_cache_text'):
             if hasattr(self,'target_counts'):self.show_target_cache(None)
-            self.target_cache_text.set('Кеш выбранной прошивки не проверен')
-            self.progress.configure(value=0);self.progress_text.set('Не запущена')
+            self.target_cache_text.set('尚未检查所选固件的缓存')
+            self.progress.configure(value=0);self.progress_text.set('未启动')
         self.update_controls()
     def selected_target(self):
         record=self.firmware_map.get(self.firmware_var.get());model=self.model_var.get().strip();board=self.board_var.get().strip()
@@ -3482,23 +3482,23 @@ class Window:
         return target
     def download(self):
         try:target=self.selected_target()
-        except Exception as exc:self.notice('Загрузка',str(exc));return
+        except Exception as exc:self.notice('下载',str(exc));return
         if not target:return
         model,board=target['product'],target['hardware']
-        self.show_target_cache(None);self.target_cache_text.set('Кеш выбранной прошивки не проверен');self.progress.configure(value=0)
+        self.show_target_cache(None);self.target_cache_text.set('尚未检查所选固件的缓存');self.progress.configure(value=0)
         def reply(ok):
             if ok:
-                self.download_started=time.monotonic();self.progress_text.set('Подготовка индекса точной прошивки…')
-                self.start('Загрузка пакетов',lambda:self.engine.download(target,self.cancel.is_set,lambda *v:self.events.put(('progress',v))),self.download_result,mode='download',invalidate=True)
-        self.confirm_inline('Скачать пакеты','Загрузить и проверить пакеты выбранной прошивки? Телефон не изменяется.',f"{model} · {board}\niOS {target['version']} ({target['build']})",reply)
+                self.download_started=time.monotonic();self.progress_text.set('正在准备精确固件索引…')
+                self.start('下载配置包',lambda:self.engine.download(target,self.cancel.is_set,lambda *v:self.events.put(('progress',v))),self.download_result,mode='download',invalidate=True)
+        self.confirm_inline('下载配置包','下载并校验所选固件的配置包？手机不会被更改。',f"{model} · {board}\niOS {target['version']} ({target['build']})",reply)
     def cancel_download(self):
-        if self.mode=='download':self.cancel.set();self.progress_text.set('Отмена запрошена; завершается текущий пакет…')
+        if self.mode=='download':self.cancel.set();self.progress_text.set('已请求取消；将在当前配置包完成后停止…')
     def download_result(self,result):
-        state='Отменено' if result['canceled'] else ('Завершено с ошибками' if result['failed'] else 'Завершено');self.progress_text.set(f"{state}: проверено {result['ok']} / {result['total']}, ошибок {result['failed']}")
+        state='已取消' if result['canceled'] else ('已完成（有错误）' if result['failed'] else '已完成');self.progress_text.set(f"{state}：已校验 {result['ok']} / {result['total']}，错误 {result['failed']}")
         visual='cancelled' if result['canceled'] else ('error' if result['failed'] else 'success')
-        detail={'cancelled':'Отменено','error':'Ошибка','success':'Готово'}[visual]+' · Загрузка пакетов'
+        detail={'cancelled':'已取消','error':'错误','success':'完成'}[visual]+' · 下载配置包'
         if visual=='error' and getattr(self,'last_error_text',''):
-            detail += ': '+self.last_error_text
+            detail += '：'+self.last_error_text
         self.set_operation_state(visual,detail)
         self.show_target_cache(result['cache_summary'])
     def show_target_cache(self,summary):
@@ -3507,35 +3507,35 @@ class Window:
 
     @staticmethod
     def format_cache(summary):
-        if summary is None:return 'Нет индекса точной прошивки; количество пакетов неизвестно.'
-        return f"Всего в динамическом каталоге: {summary['total']} · проверено в кеше: {summary['cached']} · не загружено: {summary['missing']} · ошибок: {summary['errors']}"
+        if summary is None:return '缺少精确固件索引；配置包数量未知。'
+        return f"动态目录总数：{summary['total']} · 缓存已校验：{summary['cached']} · 未下载：{summary['missing']} · 错误：{summary['errors']}"
     def check_target_cache(self):
         try:target=self.selected_target()
-        except Exception as exc:self.notice('Кеш',str(exc));return
+        except Exception as exc:self.notice('缓存',str(exc));return
         if target:
             def show(summary):
                 self.show_target_cache(summary)
                 if summary is None:
-                    self.set_operation_state('error','Ошибка · проверка кеша: нет индекса прошивки')
+                    self.set_operation_state('error','错误 · 缓存检查：缺少固件索引')
                 elif int(summary.get('errors',0))>0:
-                    self.set_operation_state('error',f"Ошибка · проверка кеша: {summary['errors']} пакетов")
+                    self.set_operation_state('error',f"错误 · 缓存检查：{summary['errors']} 个配置包出错")
                 else:
-                    self.set_operation_state('success','Готово · проверка кеша')
-            self.start('Проверка кеша выбранной прошивки',lambda:self.engine.cached_target_summary(target),show)
+                    self.set_operation_state('success','完成 · 缓存检查')
+            self.start('检查所选固件缓存',lambda:self.engine.cached_target_summary(target),show)
     def clear_cache(self):
         if self.busy or self.pending_confirm is not None:return
         def reply(ok):
             if ok:
                 self.firmware_changed()
-                self.start('Очистка кеша',self.engine.clear_cache,self.cache_clear_result,mode='cache',invalidate=True)
-        self.confirm_inline('Очистить кеш пакетов','Удалить скачанные полные пакеты? Данные восстановления сохраняются.','Кеш пакетов',reply)
+                self.start('清空缓存',self.engine.clear_cache,self.cache_clear_result,mode='cache',invalidate=True)
+        self.confirm_inline('清空配置包缓存','删除已下载的完整配置包？恢复数据将保留。','配置包缓存',reply)
     def cache_clear_result(self,result):
         self.action_result(result)
         if result.status=='verified':self.render_cache_inventory([])
     def update_cache_summary(self):
         if not hasattr(self,'cache_summary'):return
-        if not self.view:self.cache_summary.configure(text='iPhone не подключён · кеш доступен независимо от устройства.');return
-        d=self.view['device'];self.cache_summary.configure(text=f"Подключённый iPhone · {d['product']} · {d['build']}: "+self.format_cache(self.view.get('cache_summary')))
+        if not self.view:self.cache_summary.configure(text='未连接 iPhone · 缓存可独立于设备使用。');return
+        d=self.view['device'];self.cache_summary.configure(text=f"已连接 iPhone · {d['product']} · {d['build']}："+self.format_cache(self.view.get('cache_summary')))
     @staticmethod
     def _compact_log(entries):
         import re
@@ -3567,9 +3567,9 @@ class Window:
                     if removed:chars=self._journal_adjust_anchor(chars,0,len(self._compact_log(previous[:removed])))
                     self._journal_restore_anchor(live,(chars,offset))
         page=getattr(self,'log_text',None)
-        if page is not None and self.current_page=='Журнал операций':
+        if page is not None and self.current_page=='操作日志':
             saved=getattr(self,'saved_log_text','')
-            prefix=saved+'\n\nТекущая сессия:\n' if saved else ''
+            prefix=saved+'\n\n当前会话：\n' if saved else ''
             entries_full=list(self.log)
             previous=getattr(self,'_log_text_entries',[])
             follow=getattr(page,'_cs_follow',True) and not getattr(page,'_cs_scrolling',False)
@@ -3604,11 +3604,11 @@ class Window:
     def read_log(self):
         def work():
             path=self.engine.core.log_path()
-            if not path.is_file():return 'Сохранённый журнал отсутствует.\n'
+            if not path.is_file():return '没有已保存的日志。\n'
             with path.open('rb') as f:f.seek(max(0,path.stat().st_size-512000));return self.engine.core.scrub(f.read().decode('utf-8','replace'))
         def show_saved(text):
             self.saved_log_text=text;self.update_log()
-        self.start('Чтение журнала',work,show_saved)
+        self.start('读取日志',work,show_saved)
     def _refresh_system_theme(self, *, force=False):
         if self.theme_mode!='system' or self._closing or self.busy or self.pending_confirm is not None:
             return
@@ -3653,13 +3653,13 @@ class Window:
                 except FileNotFoundError:data={}
             except (OSError,ValueError,TypeError) as exc:
                 # Never replace settings that could not be read.
-                self.notice('Настройки','сохранённые настройки не прочитаны; выбор не сохранён: '+str(exc))
+                self.notice('设置','未能读取已保存的设置；所选更改未保存：'+str(exc))
                 return
             if not isinstance(data,dict):data={}
             data.pop('font',None)
             data.update({'settings_schema':SETTINGS_SCHEMA,'theme':selected})
             try:self._store_settings(data)
-            except (OSError,TypeError,ValueError,OverflowError) as exc:self.notice('Настройки',str(exc))
+            except (OSError,TypeError,ValueError,OverflowError) as exc:self.notice('设置',str(exc))
     def _interactive_widgets(self):
         classes=('TButton','TEntry','TCombobox','TSpinbox','TCheckbutton','Button','Entry','Combobox','Spinbox','Checkbutton')
         def walk(w):
@@ -3893,7 +3893,7 @@ class Window:
         if self.pending_confirm is not None:
             self.pending_confirm(False);return
         if self.busy:
-            self.notice('Операция выполняется','Закрытие заблокировано до завершения операции. Не отключайте iPhone.');return
+            self.notice('操作正在进行中','操作完成前禁止关闭窗口。请勿断开 iPhone。');return
         self.stop_timers(type('Event',(),{'widget':self.root})())
         self.root.destroy()
 
@@ -3919,7 +3919,7 @@ def _profile_ui(no_device=False):
             start=time.perf_counter();app.show_page(name);root.update();result[name]=(time.perf_counter()-start)*1000
         return result
     tabs=measure_tabs();tabs_second=measure_tabs()
-    app.show_page('Журнал операций')
+    app.show_page('操作日志')
     for i in range(1000):app.events.put(('log',f'[{i}] profile line\n'))
     start=time.perf_counter();batches=0
     while True:
@@ -3940,8 +3940,8 @@ def _scroll_self_test():
     from tkinter import ttk
     root=tk.Tk();root.withdraw();engine=Engine();app=Window(root,engine,autoload=False)
     root.geometry('1200x800');root.deiconify();root.update()
-    tall=ttk.Frame(app.pages['Пакеты'],height=2500);tall.pack(fill='x')
-    wide=ttk.Frame(app.pages['Пакеты'],height=20,width=4000);wide.pack(fill='x')
+    tall=ttk.Frame(app.pages['配置包'],height=2500);tall.pack(fill='x')
+    wide=ttk.Frame(app.pages['配置包'],height=20,width=4000);wide.pack(fill='x')
     app._sync_page_scroll();root.update()
     def packed(dx,dy):
         return ((int(dx)&0xffff)<<16)|(int(dy)&0xffff)
@@ -3953,7 +3953,7 @@ def _scroll_self_test():
     if app.host_scroll.get()==(0.0,1.0) and app.host_hscroll.get()==(0.0,1.0):
         raise RuntimeError('scrollbar positions were not updated')
     # Natural device overflow: add content to the device frame, not a fake region.
-    app.log.extend(app.timestamp(f'Событие {i}') for i in range(100));app.update_log();root.update();app.live_log.yview_moveto(0)
+    app.log.extend(app.timestamp(f'事件 {i}') for i in range(100));app.update_log();root.update();app.live_log.yview_moveto(0)
     d0=app.live_log.yview();app.live_log.event_generate('<TouchpadScroll>',delta=packed(0,-120));root.update()
     if app.live_log.yview()==d0:raise RuntimeError('TouchpadScroll live journal did not move')
     app._key_scroll(2);root.update()
@@ -3966,7 +3966,7 @@ def _font_report():
     from tkinter import font as tkfont
     root=tk.Tk();root.withdraw()
     try:
-        sample='Очень длинное сообщение о проверке пакета '*30
+        sample='用于测量字体与配置包校验提示的超长示例文本'*30
         default=tkfont.nametofont('TkDefaultFont',root=root)
         requested=tkfont.Font(root=root,family=default.actual('family'),size=11,weight='bold')
         measure=lambda text:sum(default.measure(text[i:i+64]) for i in range(0,len(text),64))
@@ -4020,11 +4020,11 @@ def _capture_ui(directory,no_device=False):
         for i,name in enumerate(pages,1):
             app.show_page(name);root.update()
             shot(f'{theme}-{i:02d}-{list(app.pages).index(name)+1:02d}')
-    app.theme.set('dark');app.configure_style();app.show_page('Пакеты');root.update()
-    for state,label in (('waiting','Ожидание подтверждения'),('running','Выполняется операция'),('success','Готово'),('error','Ошибка операции')):
+    app.theme.set('dark');app.configure_style();app.show_page('配置包');root.update()
+    for state,label in (('waiting','等待确认'),('running','正在执行操作'),('success','完成'),('error','操作出错')):
         app.set_operation_state(state,label);app.update_controls();root.update()
         shot(f'dark-state-{state}')
-    app.set_operation_state('', '');root.focus_force();app.nav['Пакеты'].focus_set();root.update()
+    app.set_operation_state('', '');root.focus_force();app.nav['配置包'].focus_set();root.update()
     shot('dark-focus-nav')
     focus_button=next((w for w in app.controls if isinstance(w,ttk.Button)),None)
     if focus_button is not None:
@@ -4036,7 +4036,7 @@ def _capture_ui(directory,no_device=False):
                 try:focus_button.state([f'!{state}'])
                 except Exception:pass
     for theme in ('dark','light'):
-        app.theme.set(theme);app.configure_style();app.show_page('Пакеты');root.update()
+        app.theme.set(theme);app.configure_style();app.show_page('配置包');root.update()
         for width,height in ((1200,780),(1600,1000)):
             root.geometry(f'{width}x{height}+40+40');root.update();shot(f'{theme}-size-{width}x{height}')
     app.theme.set('dark');app.configure_style()
@@ -4081,9 +4081,9 @@ def main():
         for child in root.winfo_children():child.destroy()
         root.title(WINDOW_TITLE);root.geometry('680x320')
         f=ttk.Frame(root,padding=18);f.pack(fill='both',expand=True)
-        ttk.Label(f,text='Не удалось запустить CarrierSelector').pack(anchor='w',pady=8)
+        ttk.Label(f,text='无法启动 CarrierSelector').pack(anchor='w',pady=8)
         ttk.Label(f,text=str(exc),wraplength=620,justify='left').pack(fill='x',anchor='w',pady=8)
-        ttk.Button(f,text='Закрыть',command=root.destroy).pack(anchor='e',pady=8)
+        ttk.Button(f,text='关闭',command=root.destroy).pack(anchor='e',pady=8)
         root.deiconify();root.mainloop();return 2
 
 if __name__=='__main__':raise SystemExit(main())

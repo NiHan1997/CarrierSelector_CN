@@ -201,9 +201,9 @@ class DynamicProvider:
         if paths:
             digests = {bundle_digest(path): path for path in paths}
             if len(digests) != 1:
-                raise DynamicError(f"Несколько разных подписанных копий {identifier} {version} для этой модели/платы; пакет отката неоднозначен")
+                raise DynamicError(f"当前型号/主板存在多个不同的已签名 {identifier} {version} 副本；回退配置包不唯一")
             if progress:
-                progress(f"Пакет отката {identifier} {version} найден в кеше этой модели и платы")
+                progress(f"已在当前型号与主板的缓存中找到回退配置包 {identifier} {version}")
             return next(iter(digests.values()))
         return self.find_previous_release_bundle(identifier, version, overview, progress=progress)
 
@@ -237,23 +237,23 @@ class DynamicProvider:
                   and str(row.get("build")) != current_build
                   and (not target or vt(row.get("version")) < target)]
         if not stable:
-            raise DynamicError(f"Предыдущий стабильный релиз не найден для {device} {current_version} ({current_build}); история AppleDB не содержит более старого stable")
+            raise DynamicError(f"未找到 {device} {current_version} ({current_build}) 的上一个正式版；AppleDB 历史记录中没有更早的 stable 版本")
         # Discovery.records is newest-first; this is the immediately preceding
         # stable release for this exact device.
         previous = stable[0]
         build = str(previous["build"]); ios = str(previous["version"])
         if progress:
-            progress(f"Проверка предыдущего стабильного релиза {ios} ({build})")
+            progress(f"正在检查上一个正式版 {ios} ({build})")
         data = self.ensure_index(device, build, ios, hardware)
         if data is None:
-            raise DynamicError(f"Индекс предыдущего stable {ios} ({build}) отсутствует; пакет отката {identifier} {version} не найден")
+            raise DynamicError(f"缺少上一个正式版 {ios} ({build}) 的索引；未找到回退配置包 {identifier} {version}")
         rows = index_module.profile_rows(data, overview)
         matches = [row for row in rows
                    if str(row.get("identifier")) == identifier
                    and str(row.get("version")) == version
                    and int(row.get("compatibility_score", 0)) >= 400]
         if not matches:
-            raise DynamicError(f"Пакет {identifier} {version} отсутствует в предыдущем stable {ios} ({build}) для {device}; обновление этой SIM не начато")
+            raise DynamicError(f"{device} 的上一个正式版 {ios} ({build}) 中不存在配置包 {identifier} {version}；尚未开始更新此 SIM 卡")
         paths = []
         errors = []
         for row in matches:
@@ -262,10 +262,10 @@ class DynamicProvider:
             except Exception as exc:
                 errors.append(f"{type(exc).__name__}: {str(exc)[:160]}")
         if errors:
-            raise DynamicError(f"Проверка пакета {identifier} {version} в stable {ios} ({build}) неполна: " + "; ".join(errors))
+            raise DynamicError(f"正式版 {ios} ({build}) 中的配置包 {identifier} {version} 校验未完成：" + "；".join(errors))
         digests = {bundle_digest(path): path for path in paths}
         if len(digests) != 1:
-            raise DynamicError(f"Несколько разных копий {identifier} {version} в stable {ios} ({build}): " + ", ".join(sorted(digests))[:300])
+            raise DynamicError(f"正式版 {ios} ({build}) 中存在多个不同的 {identifier} {version} 副本：" + ", ".join(sorted(digests))[:300])
         return next(iter(digests.values()))
 
     def materialize_virtual(self, relative: str) -> Path:

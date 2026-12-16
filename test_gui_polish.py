@@ -21,7 +21,7 @@ class PolishTests(unittest.TestCase):
     def tearDown(self):self.root.destroy()
     def test_confirmation_buttons_visible_and_cancel(self):
         done=threading.Event();answer=[]
-        self.app.confirm_dialog('Для установки введите INSTALL:','План\n'*100,done,answer)
+        self.app.confirm_dialog('要执行安装请输入 INSTALL：','计划\n'*100,done,answer)
         self.root.update()
         self.assertFalse(any(isinstance(w,tk.Toplevel) for w in self.root.winfo_children()))
         def walk(w):
@@ -29,8 +29,8 @@ class PolishTests(unittest.TestCase):
             for c in w.winfo_children():yield from walk(c)
         buttons=[w for w in walk(self.app.confirm_frame) if w.winfo_class()=='TButton']
         self.assertTrue(all(w.winfo_ismapped() and w.winfo_height()>1 for w in buttons))
-        self.app.show_page('Настройки');self.assertEqual(self.app.current_page,'Пакеты')
-        next(w for w in buttons if w['text']=='Отмена').invoke()
+        self.app.show_page('设置');self.assertEqual(self.app.current_page,'配置包')
+        next(w for w in buttons if w['text']=='取消').invoke()
         self.assertEqual(answer,[False]);self.assertTrue(done.is_set());self.assertIsNone(self.app.confirm_frame)
     def test_confirmation_yes_and_sequential_gates(self):
         for word in ('FOREIGN','INSTALL','RESET','RESTORE','RETRY','CLEAR'):
@@ -40,9 +40,9 @@ class PolishTests(unittest.TestCase):
             self.assertEqual(answer,[True]);self.assertTrue(done.is_set())
     def test_confirmation_summary_retains_warnings(self):
         from gui_polish import confirmation_summary
-        raw='Пакет A: проверяю локальный кеш...\nПакет готов: A (23 байт, 0.1 с)\nSIM 1 → A\nВНИМАНИЕ: риск\nSIM 1: обратный пакет B подготовлен.'
+        raw='配置包 A：正在校验本地缓存...\n配置包已就绪：A（23 字节，0.1 秒）\nSIM 1 → A\n注意：存在风险\nSIM 1：已准备回退配置包 B。'
         result=confirmation_summary(raw,self.app.view)
-        self.assertNotIn('байт',result);self.assertIn('MTS_ru 73.0 → A',result);self.assertIn('ВНИМАНИЕ: риск',result);self.assertIn('обратный пакет B',result)
+        self.assertNotIn('字节',result);self.assertIn('MTS_ru 73.0 → A',result);self.assertIn('注意：存在风险',result);self.assertIn('回退配置包 B',result)
     def test_close_cancels_pending_confirmation(self):
         done=threading.Event();answer=[]
         self.app.confirm_dialog('INSTALL','План',done,answer);self.app.close()
@@ -135,14 +135,14 @@ class PolishTests(unittest.TestCase):
             self.assertEqual(card._radius,12)
 
     def test_confirmation_prompt(self):
-        a,b=confirmation_text('Для одной установки введите INSTALL:');self.assertEqual(a,'Привязать пакеты');self.assertNotIn('INSTALL',b)
+        a,b=confirmation_text('要执行单次安装请输入 INSTALL：');self.assertEqual(a,'绑定配置包');self.assertNotIn('INSTALL',b)
     def test_candidate_portrait(self):
         im=Image.new('RGBA',(400,200),'black');front=candidate(im);self.assertEqual(front.size,(180,320));self.assertLess(front.getbbox()[2]-front.getbbox()[0],180)
 
     def test_only_standard_reset_in_navigation(self):
         self.assertIn('RESET',self.app.nav)
-        self.assertEqual(self.app.nav['RESET']['text'],'Сброс привязок')
-        self.assertNotIn('Восстановление',self.app.pages)
+        self.assertEqual(self.app.nav['RESET']['text'],'重置绑定')
+        self.assertNotIn('恢复',self.app.pages)
         self.assertEqual(set(self.app.actions),{'RESET'})
         self.app.actions['RESET'][0]['kOne'].set(True)
         with patch.object(self.app,'start') as start, patch.object(self.e,'reset',return_value=0) as reset, patch.object(self.e,'restore') as restore:
@@ -150,20 +150,20 @@ class PolishTests(unittest.TestCase):
             start.call_args.args[1]();reset.assert_called_once_with(['kOne']);restore.assert_not_called()
     def test_write_confirmation_returns_to_existing_page(self):
         self.app.busy=True;self.app.mode='write';done=threading.Event();answer=[]
-        self.app.confirm_dialog('RESET','Предупреждение',done,answer)
+        self.app.confirm_dialog('RESET','警告',done,answer)
         self.app.pending_confirm(False)
-        self.assertEqual(answer,[False]);self.assertEqual(self.app.current_page,'Пакеты')
-        self.root.update_idletasks();self.assertTrue(self.app.pages['Пакеты'].winfo_ismapped())
+        self.assertEqual(answer,[False]);self.assertEqual(self.app.current_page,'配置包')
+        self.root.update_idletasks();self.assertTrue(self.app.pages['配置包'].winfo_ismapped())
 
     def test_operation_progress_and_guard(self):
         import time
         release=threading.Event()
-        self.app.start('Проверка',lambda:release.wait(2),mode='write')
+        self.app.start('检查',lambda:release.wait(2),mode='write')
         try:
             self.root.update_idletasks()
             self.assertEqual(self.app.operation_state,'running')
             self.assertEqual(str(self.app.nav['RESET']['state']),'disabled')
-            self.app.show_page('Настройки');self.assertEqual(self.app.current_page,'Пакеты')
+            self.app.show_page('设置');self.assertEqual(self.app.current_page,'配置包')
         finally:
             release.set()
             deadline=time.monotonic()+3
@@ -209,8 +209,8 @@ class OperationStateTests(unittest.TestCase):
         done=threading.Event();answer=[];self.app.confirm_dialog('RESET','План',done,answer)
         texts=[w.cget('text') for w in all_labels(self.app.confirm_frame) if w.winfo_class()=='TLabel']
         joined=chr(10).join(str(x) for x in texts)
-        self.assertIn('SIM 1',joined);self.assertIn('MTS_ru',joined);self.assertIn('Не определён',joined)
-        self.assertIn('SIM 2',joined);self.assertIn('Без изменений',joined)
+        self.assertIn('SIM 1',joined);self.assertIn('MTS_ru',joined);self.assertIn('未确定',joined)
+        self.assertIn('SIM 2',joined);self.assertIn('保持不变',joined)
         self.app.pending_confirm(False)
     def test_status_contrast_both_themes(self):
         def luminance(value):
@@ -226,16 +226,16 @@ class OperationStateTests(unittest.TestCase):
                 bg=self.app.palette['panel']
                 self.assertGreaterEqual(ratio(fg,bg),4.5,(theme,state,fg,bg))
     def test_read_does_not_replace_previous_global_status(self):
-        self.app.set_operation_state('success','Готово · Привязка пакетов')
-        self.app.start('Чтение устройства',lambda:'ok')
+        self.app.set_operation_state('success','完成 · 绑定配置包')
+        self.app.start('读取设备',lambda:'ok')
         deadline=__import__('time').monotonic()+3
         while self.app.busy and __import__('time').monotonic()<deadline:self.root.update()
-        self.assertEqual(self.app.operation_state,'success');self.assertIn('Готово',self.app.status.get())
+        self.assertEqual(self.app.operation_state,'success');self.assertIn('完成',self.app.status.get())
     def test_status_persists_across_navigation(self):
-        self.app.set_operation_state('success','Готово · Привязка пакетов')
-        self.app.show_page('Настройки')
+        self.app.set_operation_state('success','完成 · 绑定配置包')
+        self.app.show_page('设置')
         self.assertEqual(self.app.operation_state,'success')
-        self.assertIn('Готово',self.app.status.get())
+        self.assertIn('完成',self.app.status.get())
     def test_download_error_reason_is_visible(self):
         self.app.last_error_text='Ошибка Telia_dk: подпись не совпала'
         self.app.download_result({'canceled':False,'failed':1,'ok':0,'total':1,'cache_summary':None})
@@ -290,35 +290,35 @@ class OperationStateTests(unittest.TestCase):
         self.assertEqual(answer,[False]);self.assertEqual(self.app.operation_state,'cancelled')
 
     def test_cache_confirmation_starts_operation_before_autoload(self):
-        self.app.autoload=True;self.app.current_page='Управление кешем';calls=[]
+        self.app.autoload=True;self.app.current_page='缓存管理';calls=[]
         def fake_start(label,*args,**kwargs):
             calls.append(label);self.app.busy=True
         self.app.start=fake_start
         def reply(ok):
-            if ok:self.app.start('Удаление комплекта кеша')
-        self.app.confirm_inline('Удалить комплект кеша','Проверка','iPhone16,1',reply)
+            if ok:self.app.start('删除缓存套件')
+        self.app.confirm_inline('删除缓存套件','检查','iPhone16,1',reply)
         self.app.pending_confirm(True)
-        self.assertEqual(calls,['Удаление комплекта кеша'])
+        self.assertEqual(calls,['删除缓存套件'])
         self.app.busy=False
     def test_download_confirmation_survives_no_phone(self):
         done=threading.Event();answer=[]
-        self.app.confirm_dialog('DOWNLOAD','План',done,answer)
+        self.app.confirm_dialog('DOWNLOAD','计划',done,answer)
         self.app.on_usb(self.app.usb_epoch,(),False)
         self.assertIsNotNone(self.app.pending_confirm);self.assertEqual(answer,[])
         self.app.pending_confirm(False)
     def test_later_read_error_keeps_previous_operation_result(self):
-        self.app.set_operation_state('success','Готово · Привязка пакетов')
-        self.app.events.put(('done',('Чтение устройства',None,None,'iPhone заблокирован',False)))
+        self.app.set_operation_state('success','完成 · 绑定配置包')
+        self.app.events.put(('done',('读取设备',None,None,'iPhone 已锁定',False)))
         self.app.drain()
         self.assertEqual(self.app.operation_state,'success')
-        self.assertIn('Готово',self.app.status.get())
+        self.assertIn('完成',self.app.status.get())
         self.assertEqual(str(self.app.status_label.cget('style')),'Operation.success.TLabel')
 
     def test_no_phone_keeps_final_global_status(self):
-        self.app.set_operation_state('success','Готово · Привязка пакетов')
+        self.app.set_operation_state('success','完成 · 绑定配置包')
         self.app.usb_ids=()
         self.app.on_usb(self.app.usb_epoch,(),False)
-        self.assertIn('Готово',self.app.status.get());self.assertEqual(self.app.operation_state,'success')
+        self.assertIn('完成',self.app.status.get());self.assertEqual(self.app.operation_state,'success')
     def test_code_two_reason_is_specific(self):
         from gui_backend import operation_outcome
         result=operation_outcome('INSTALL',2,['SIM 1: пакет не отправлен — соединение потеряно.'])
@@ -343,7 +343,7 @@ class OperationStateTests(unittest.TestCase):
                                            'no_update': []})
         self.assertIsNone(self.app.pending_confirm)
         self.assertEqual(self.app.operation_state, 'error')
-        self.assertIn('заблокировано', self.app.status.get())
+        self.assertIn('受阻', self.app.status.get())
         self.assertNotIn('APN regression', self.app.status.get())
         self.assertIn('APN regression', self.app.result_message.get())
 
@@ -365,11 +365,11 @@ class OperationStateTests(unittest.TestCase):
             for w in root.winfo_children():
                 if w.winfo_class()=='TButton':yield w
                 yield from buttons(w)
-        done=threading.Event();answer=[];self.app.confirm_dialog('INSTALL','План',done,answer)
-        self.assertEqual(next(w.cget('style') for w in buttons(self.app.confirm_frame) if w.cget('text')=='Привязать пакеты'),'Primary.TButton')
+        done=threading.Event();answer=[];self.app.confirm_dialog('INSTALL','计划',done,answer)
+        self.assertEqual(next(w.cget('style') for w in buttons(self.app.confirm_frame) if w.cget('text')=='绑定配置包'),'Primary.TButton')
         self.app.pending_confirm(False)
-        done=threading.Event();answer=[];self.app.confirm_dialog('RESET','План',done,answer)
-        self.assertEqual(next(w.cget('style') for w in buttons(self.app.confirm_frame) if w.cget('text')=='Сбросить привязки'),'Danger.TButton')
+        done=threading.Event();answer=[];self.app.confirm_dialog('RESET','计划',done,answer)
+        self.assertEqual(next(w.cget('style') for w in buttons(self.app.confirm_frame) if w.cget('text')=='重置绑定'),'Danger.TButton')
         self.app.pending_confirm(False)
 
     def test_duplicate_start_is_blocked(self):
@@ -383,24 +383,24 @@ class OperationStateTests(unittest.TestCase):
 class OutcomeTests(unittest.TestCase):
     def test_code_zero_not_success_without_evidence(self):
         from gui_backend import operation_outcome
-        self.assertEqual(operation_outcome('INSTALL',0,['Готово.']).status,'unconfirmed')
+        self.assertEqual(operation_outcome('INSTALL',0,['完成。']).status,'unconfirmed')
         self.assertEqual(operation_outcome('INSTALL',0,[]).status,'unconfirmed')
     def test_confirmed_install(self):
         from gui_backend import operation_outcome
-        self.assertEqual(operation_outcome('INSTALL',0,['После перезагрузки подтверждены:\n','  SIM 1: Vodafone_ro 73.0\n','Готово.\n']).status,'verified')
+        self.assertEqual(operation_outcome('INSTALL',0,['重启后已确认：\n','  SIM 1：Vodafone_ro 73.0\n','完成。\n']).status,'verified')
     def test_cancel_and_no_change(self):
         from gui_backend import operation_outcome
-        self.assertEqual(operation_outcome('INSTALL',0,['Отменено; телефон не изменён.']).status,'cancelled')
-        self.assertEqual(operation_outcome('INSTALL',0,['Все выбранные профили уже активны; установка не требуется.']).status,'unchanged')
+        self.assertEqual(operation_outcome('INSTALL',0,['已取消；未对 iPhone 做出更改。']).status,'cancelled')
+        self.assertEqual(operation_outcome('INSTALL',0,['所选配置文件均已激活；未对 iPhone 做出更改。']).status,'unchanged')
     def test_reset_requires_deletion_evidence(self):
         from gui_backend import operation_outcome
-        evidence=['SIM 1: журнал iPhone сообщил об удалении привязки; на SIM сейчас MTS_ru 73.0.\n','Готово.']
+        evidence=['SIM 1：iPhone 日志已确认删除绑定；此 SIM 卡当前为 MTS_ru 73.0。\n','完成。']
         self.assertEqual(operation_outcome('RESET',0,evidence).status,'verified')
         self.assertEqual(operation_outcome('RESET',3,evidence).status,'unconfirmed')
-        self.assertEqual(operation_outcome('RESET',0,['Готово.']).status,'unconfirmed')
+        self.assertEqual(operation_outcome('RESET',0,['完成。']).status,'unconfirmed')
     def test_partial_install_not_verified(self):
         from gui_backend import operation_outcome
-        self.assertEqual(operation_outcome('INSTALL',3,['После перезагрузки подтверждены:\n','Готово.']).status,'unconfirmed')
+        self.assertEqual(operation_outcome('INSTALL',3,['重启后已确认：\n','完成。']).status,'unconfirmed')
     def test_native_profile_from_core(self):
         from unittest.mock import Mock
         from test_gui_backend import FakeCore
@@ -408,20 +408,20 @@ class OutcomeTests(unittest.TestCase):
         c.native_profile=Mock(return_value={'identifier':'com.apple.MTS_ru'})
         c.native_firmware_version=Mock(return_value='73.0')
         view=Engine(c).refresh()
-        self.assertEqual(view['lines']['kOne']['native_profile'],'MTS_ru 73.0 или новее')
+        self.assertEqual(view['lines']['kOne']['native_profile'],'MTS_ru 73.0 或更高版本')
         c.native_firmware_version.assert_called()
     def test_result_banner_stays_on_main_page_after_refresh(self):
         from gui_backend import OperationOutcome
         c=FakeCore();self.addCleanup(c.tmp.cleanup);e=Engine(c)
         root=tk.Tk();self.addCleanup(root.destroy);app=Window(root,e,autoload=False);app.set_view(e.refresh())
-        app.action_result(OperationOutcome('verified','Профиль подтверждён'))
-        root.update_idletasks();self.assertEqual(app.current_page,'Пакеты')
-        self.assertFalse(hasattr(app,'result_panel'));self.assertIn('Профиль подтверждён',app.status.get())
+        app.action_result(OperationOutcome('verified','配置文件已确认'))
+        root.update_idletasks();self.assertEqual(app.current_page,'配置包')
+        self.assertFalse(hasattr(app,'result_panel'));self.assertIn('配置文件已确认',app.status.get())
         app.clear_view();app.set_view(e.refresh());root.update_idletasks()
-        self.assertEqual(app.result_message.get(),'Профиль подтверждён')
-        self.assertFalse(hasattr(app,'result_panel'));self.assertIn('Профиль подтверждён',app.status.get())
+        self.assertEqual(app.result_message.get(),'配置文件已确认')
+        self.assertFalse(hasattr(app,'result_panel'));self.assertIn('配置文件已确认',app.status.get())
         self.assertNotIn('name',app.tree['displaycolumns'])
-        self.assertIn('Текущий профиль',app.reset_labels['kOne']['text'])
+        self.assertIn('当前配置文件',app.reset_labels['kOne']['text'])
     def test_timestamp(self):
         self.assertRegex(Window.timestamp('Строка\n'),r'^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\] Строка\n$')
 
@@ -528,12 +528,12 @@ class CacheInventoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             base=Path(td);root=base/'cache';entry=root/'iPhone16,1'/'24C65'/'d83'/'73.0'/'A.bundle.entry';entry.mkdir(parents=True)
             (entry.parent/'B.bundle.entry').symlink_to(entry,target_is_directory=True)
-            rows=cache_inventory(root,base/'indexes',[('iPhone16,1','D83AP')]);self.assertEqual(len(rows),1);self.assertEqual(rows[0]['count'],0);self.assertIn('неполных: 1',rows[0]['note'])
+            rows=cache_inventory(root,base/'indexes',[('iPhone16,1','D83AP')]);self.assertEqual(len(rows),1);self.assertEqual(rows[0]['count'],0);self.assertIn('不完整：1',rows[0]['note'])
     def test_combobox_arrow_retains_native_popup(self):
         root=tk.Tk();self.addCleanup(root.destroy)
         core=FakeCore();self.addCleanup(core.tmp.cleanup);app=Window(root,Engine(core),autoload=False)
         from tkinter import ttk
-        app.show_page('Загрузка пакетов');combo=app.model_combo;root.update()
+        app.show_page('下载配置包');combo=app.model_combo;root.update()
         for theme in ('dark','light'):
             app.theme.set(theme);app.configure_style();root.update()
             hits=[(x,combo.identify(x,combo.winfo_height()//2)) for x in range(combo.winfo_width())]
@@ -587,7 +587,7 @@ class UsbReplacementTests(unittest.TestCase):
         with patch.object(self.app,'refresh') as refresh:
             self.app.on_usb(self.app.usb_epoch,('new-device',),False)
             refresh.assert_called_once();self.assertIsNone(self.app.view)
-            self.assertEqual(self.app.plan_vars['kOne'].get(),'Без изменений')
+            self.assertEqual(self.app.plan_vars['kOne'].get(),'保持不变')
             self.assertTrue(self.app.bind_button.instate(['disabled']))
     def test_usb_error_invalidates_old_view(self):
         self.app.on_usb(self.app.usb_epoch,None,True)
@@ -611,15 +611,15 @@ class NoDeviceOperationTests(unittest.TestCase):
         self._target()
         with patch.object(self.app,'start') as start:
             self.app.download();self.assertIsNotNone(self.app.pending_confirm);self.app.pending_confirm(True)
-            start.assert_called_once();self.assertIn('Загрузка пакетов',start.call_args.args[0])
+            start.assert_called_once();self.assertIn('下载配置包',start.call_args.args[0])
     def test_cache_clear_without_iphone(self):
         with patch.object(self.app,'start') as start:
             self.app.clear_cache();self.assertIsNotNone(self.app.pending_confirm);self.app.pending_confirm(True)
-            start.assert_called_once();self.assertIn('Очистка кеша',start.call_args.args[0])
+            start.assert_called_once();self.assertIn('清空缓存',start.call_args.args[0])
     def test_cache_page_explains_delete_and_clear_without_iphone(self):
-        self.app.show_page('Управление кешем');self.app.render_cache_inventory([])
-        self.assertIn('iPhone не подключён',self.app.cache_summary.cget('text'))
-        self.assertEqual(self.app.cache_summary.cget('text'),'iPhone не подключён · кеш доступен независимо от устройства.')
+        self.app.show_page('缓存管理');self.app.render_cache_inventory([])
+        self.assertIn('未连接 iPhone',self.app.cache_summary.cget('text'))
+        self.assertEqual(self.app.cache_summary.cget('text'),'未连接 iPhone · 缓存可独立于设备使用。')
 
 class CacheDeletionTests(unittest.TestCase):
     def test_selected_set_only_and_cancel(self):
@@ -655,7 +655,7 @@ class CacheDeletionTests(unittest.TestCase):
             self.assertTrue(outside.is_dir())
     def test_selection_controls_and_target(self):
         root=tk.Tk();self.addCleanup(root.destroy);core=FakeCore();self.addCleanup(core.tmp.cleanup);app=Window(root,Engine(core),autoload=False)
-        row=dict(product='iPhone16,1',hardware='D83AP',build='24C65',ios='27.3',count=681,total=681,note='Все записи на диске')
+        row=dict(product='iPhone16,1',hardware='D83AP',build='24C65',ios='27.3',count=681,total=681,note='所有记录均在磁盘中')
         app.render_cache_inventory([row]);self.assertTrue(app.delete_cache_button.instate(['disabled']))
         app.cache_tree.selection_set(app.cache_tree.get_children()[0]);app.update_controls();self.assertFalse(app.delete_cache_button.instate(['disabled']))
         with patch.object(app,'start') as start,patch.object(app.engine,'delete_cache_set') as delete:
@@ -697,26 +697,26 @@ class SettingsPolishTests(unittest.TestCase):
             patcher.start();self.addCleanup(patcher.stop)
         self.root=tk.Tk();self.addCleanup(lambda:self.root.destroy())
         self.app=Window(self.root,Engine(self.core),autoload=False)
-        self.app.show_page('Настройки');self.root.update()
+        self.app.show_page('设置');self.root.update()
 
     def test_settings_russian_labels_and_roundtrip(self):
         from gui_polish import read_settings
-        self.assertEqual(tuple(self.app.theme_buttons),('Системная','Светлая','Тёмная'))
-        self.assertEqual(self.app.theme_buttons['Системная'].cget('style'),'Primary.TButton')
-        self.app.theme_choice.set('Светлая')
+        self.assertEqual(tuple(self.app.theme_buttons),('跟随系统','浅色','深色'))
+        self.assertEqual(self.app.theme_buttons['跟随系统'].cget('style'),'Primary.TButton')
+        self.app.theme_choice.set('浅色')
         self.app.save_settings();self.assertEqual(self.app.theme.get(),'light')
         self.assertEqual(read_settings(self.app.settings_path),
                          {'settings_schema':2,'theme':'light'})
         self.root.destroy()
         self.root=tk.Tk()
         other=Window(self.root,Engine(self.core),autoload=False)
-        self.assertEqual(other.theme_choice.get(),'Светлая')
+        self.assertEqual(other.theme_choice.get(),'浅色')
 
     def test_fresh_settings_migrate_once_to_the_system_theme(self):
         from gui_polish import read_settings
         # setUp already opened the app on a fresh state: the one-time
         # migration has written the marker and the system theme.
-        self.assertEqual(self.app.theme_choice.get(),'Системная')
+        self.assertEqual(self.app.theme_choice.get(),'跟随系统')
         self.assertEqual(read_settings(self.app.settings_path),
                          {'settings_schema':2,'theme':'system'})
 
@@ -727,7 +727,7 @@ class SettingsPolishTests(unittest.TestCase):
         path.write_text(json.dumps({'theme':'light','font':13,'custom':'keep'}),encoding='utf-8')
         self.root.destroy();self.root=tk.Tk()
         app=Window(self.root,Engine(self.core),autoload=False)
-        self.assertEqual(app.theme_choice.get(),'Системная')
+        self.assertEqual(app.theme_choice.get(),'跟随系统')
         data=read_settings(path)
         self.assertEqual(data['theme'],'system')
         self.assertEqual(data['settings_schema'],2)
@@ -735,10 +735,10 @@ class SettingsPolishTests(unittest.TestCase):
         self.assertNotIn('font',data)
 
     def test_manual_choice_survives_later_launches_after_migration(self):
-        self.app.theme_choice.set('Светлая');self.app.save_settings()
+        self.app.theme_choice.set('浅色');self.app.save_settings()
         self.root.destroy();self.root=tk.Tk()
         other=Window(self.root,Engine(self.core),autoload=False)
-        self.assertEqual(other.theme_choice.get(),'Светлая')
+        self.assertEqual(other.theme_choice.get(),'浅色')
         self.assertEqual(other.theme_mode,'light')
 
     def test_legacy_json_with_null_value_still_migrates_to_plist(self):
@@ -778,13 +778,13 @@ class SettingsPolishTests(unittest.TestCase):
         self.app.settings_path.write_text('{"theme":"dark","font":1e309}',encoding='utf-8')
         self.root.destroy();self.root=tk.Tk()
         app=Window(self.root,Engine(self.core),autoload=False)
-        self.assertEqual(app.theme_choice.get(),'Системная')
+        self.assertEqual(app.theme_choice.get(),'跟随系统')
 
     def test_unreadable_settings_are_never_replaced(self):
         path=self.app.settings_path
         path.write_bytes(b'\xff\xfe\x00bad')
         before=path.read_bytes()
-        self.app.show_page('Настройки');self.app.theme_choice.set('Светлая');self.app.save_settings()
+        self.app.show_page('设置');self.app.theme_choice.set('浅色');self.app.save_settings()
         self.assertEqual(path.read_bytes(),before)
 
     def test_migrated_plist_with_dark_theme_is_honoured(self):
@@ -796,7 +796,7 @@ class SettingsPolishTests(unittest.TestCase):
             with patch('gui_polish.prefs_path',return_value=target):
                 self.root.destroy();self.root=tk.Tk()
                 app=Window(self.root,Engine(self.core),autoload=False)
-                self.assertEqual(app.theme_choice.get(),'Тёмная')
+                self.assertEqual(app.theme_choice.get(),'深色')
                 self.assertEqual(app.theme_mode,'dark')
                 self.assertNotIn('font',plistlib.loads(target.read_bytes()))
 
@@ -809,7 +809,7 @@ class SettingsPolishTests(unittest.TestCase):
             with patch('gui_polish.prefs_path',return_value=target):
                 self.root.destroy();self.root=tk.Tk()
                 app=Window(self.root,Engine(self.core),autoload=False)
-                self.assertEqual(app.theme_choice.get(),'Системная')
+                self.assertEqual(app.theme_choice.get(),'跟随系统')
                 data=plistlib.loads(target.read_bytes())
                 self.assertEqual(data['theme'],'system')
                 self.assertEqual(data['settings_schema'],2)
@@ -846,7 +846,7 @@ class NavigationStateTests(unittest.TestCase):
         self.assertEqual(self.app.nav_corners,{})
 
     def test_hover_leave_does_not_leave_layers(self):
-        button=self.app.nav['APN и MMS']
+        button=self.app.nav['APN 与彩信']
         for event in ('<Enter>','<Leave>','<ButtonPress>','<ButtonRelease>'):
             button.event_generate(event);self.root.update()
             self._assert_single_rounded_layer()
@@ -856,8 +856,8 @@ class NavigationStateTests(unittest.TestCase):
         self._assert_single_rounded_layer()
 
     def test_active_focus_theme_transition(self):
-        button=self.app.nav['APN и MMS']
-        self.app.show_page('APN и MMS');self.root.update()
+        button=self.app.nav['APN 与彩信']
+        self.app.show_page('APN 与彩信');self.root.update()
         self.assertIn('Active.Nav.TButton',str(button.cget('style')))
         self.root.focus_force();button.focus_set();button.state(['focus'])
         self.app._on_nav_event(button);self.root.update()
@@ -885,7 +885,7 @@ class ScrollRoutingTests(unittest.TestCase):
     def test_page_wheel_and_keyboard_scroll(self):
         import tkinter as tk
         from tkinter import ttk
-        tall=ttk.Frame(self.app.pages['Пакеты'],height=2200)
+        tall=ttk.Frame(self.app.pages['配置包'],height=2200)
         tall.pack(fill='x')
         self.root.update_idletasks();self.app._sync_page_scroll();self.root.update_idletasks();self.root.update()
         before=self.app.host_canvas.yview()
@@ -906,7 +906,7 @@ class ScrollRoutingTests(unittest.TestCase):
 
     def test_page_horizontal_scroll_reaches_host(self):
         from tkinter import ttk
-        wide=ttk.Frame(self.app.pages['Пакеты'],width=4000,height=20)
+        wide=ttk.Frame(self.app.pages['配置包'],width=4000,height=20)
         wide.pack(fill='x')
         self.root.update_idletasks();self.app._sync_page_scroll();self.root.update_idletasks();self.root.update()
         self.app.host_canvas.xview_moveto(0)
@@ -984,7 +984,7 @@ class ScrollRoutingTests(unittest.TestCase):
         self.root.deiconify();self.root.update()
         visited=[]
         def click():
-            b=self.app.nav['Настройки']
+            b=self.app.nav['设置']
             b.event_generate('<Enter>',x=10,y=10)
             b.event_generate('<ButtonPress-1>',x=10,y=10)
             b.event_generate('<ButtonRelease-1>',x=10,y=10)
@@ -993,7 +993,7 @@ class ScrollRoutingTests(unittest.TestCase):
         self.root.after(30,click)
         self.root.after(150,finish)
         self.root.mainloop()
-        self.assertEqual(visited,['Настройки'])
+        self.assertEqual(visited,['设置'])
 
 
 class UpdateProgressTests(unittest.TestCase):
@@ -1018,7 +1018,7 @@ class UpdateProgressTests(unittest.TestCase):
         plan={'blockers':['SIM 1: old package unavailable'],'updates':[],'no_update':[]}
         self.app.show_binding_update_plan(plan)
         self.root.update_idletasks()
-        self.assertIn('заблокировано',self.app.status.get())
+        self.assertIn('受阻',self.app.status.get())
         self.assertNotIn('old package unavailable',self.app.status.get())
         self.assertIn('old package unavailable',self.app.result_message.get())
 
@@ -1065,8 +1065,8 @@ class TouchpadScrollTests(unittest.TestCase):
         import tkinter as tk
         from tkinter import ttk
         if float(tk.TkVersion)<9.0:self.skipTest('TouchpadScroll is Tk 9+')
-        tall=ttk.Frame(self.app.pages['Пакеты'],height=2400);tall.pack(fill='x')
-        wide=ttk.Frame(self.app.pages['Пакеты'],height=20,width=4000);wide.pack(fill='x')
+        tall=ttk.Frame(self.app.pages['配置包'],height=2400);tall.pack(fill='x')
+        wide=ttk.Frame(self.app.pages['配置包'],height=20,width=4000);wide.pack(fill='x')
         self.root.update_idletasks();self.app._sync_page_scroll();self.root.update()
         y0=self.app.host_canvas.yview()
         self.app.host_canvas.event_generate('<TouchpadScroll>',delta=self.packed(dy=-120));self.root.update()
@@ -1118,7 +1118,7 @@ class UpdateCardTests(unittest.TestCase):
         walk(self.app.confirm_frame);joined='\n'.join(labels)
         self.assertIn('SIM 1',joined);self.assertIn('SIM 2',joined)
         self.assertIn('MTN_cy 74.0',joined)
-        self.assertIn('Без изменений',joined)
+        self.assertIn('保持不变',joined)
         self.assertNotIn('kOne',joined);self.assertNotIn('kTwo',joined)
         self.app.pending_confirm(False)
 
@@ -1213,30 +1213,30 @@ class JournalFollowTests(unittest.TestCase):
     def test_tab_switch_preserves_journal_position(self):
         self.add(0,200);self.pause(self.app.live_log)
         pos=self.app.live_log.yview()[0]
-        self.app.show_page('Настройки');self.pump()
-        self.app.show_page('Пакеты');self.pump()
+        self.app.show_page('设置');self.pump()
+        self.app.show_page('配置包');self.pump()
         self.assertAlmostEqual(self.app.live_log.yview()[0],pos,places=3)
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.assert_at_end(self.app.log_text)
         self.pause(self.app.log_text)
         jpos=self.app.log_text.yview()[0]
-        self.app.show_page('Настройки');self.pump();self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('设置');self.pump();self.app.show_page('操作日志');self.pump()
         self.assertAlmostEqual(self.app.log_text.yview()[0],jpos,places=3)
 
     def test_journal_page_anchor_survives_updates_while_away(self):
         self.add(0,400)
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.pause_middle(self.app.log_text)
         line=self.visible_line(self.app.log_text)
-        self.app.show_page('Настройки');self.pump()
+        self.app.show_page('设置');self.pump()
         self.add(400,440)
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.assertEqual(self.visible_line(self.app.log_text),line)
         self.assertFalse(self.app.log_text._cs_follow)
 
     def test_journal_page_follows_and_pauses(self):
         self.add(0,200)
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.assert_at_end(self.app.log_text)
         self.pause(self.app.log_text)
         jpos=self.app.log_text.yview()[0]
@@ -1327,7 +1327,7 @@ class JournalFollowTests(unittest.TestCase):
 
     def test_saved_journal_anchor_survives_session_trim(self):
         self.app.saved_log_text='\n'.join(f'Saved {i:04d}' for i in range(200))
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.add_capped(0,2100)
         page=self.app.log_text
         page.yview_moveto(0.05);self.app._journal_check(page);self.root.update()
@@ -1345,13 +1345,13 @@ class JournalFollowTests(unittest.TestCase):
         self.assertEqual(self.visible_logical_line(self.app.live_log),first)
         self.assertFalse(self.app.live_log._cs_follow)
         self.app.saved_log_text='\n'.join(f'Saved {i:04d}' for i in range(100))
-        self.app.show_page('Журнал операций');self.pump()
+        self.app.show_page('操作日志');self.pump()
         self.add_capped(0,2000)
         page=self.app.log_text
         page.yview('1500.0');self.app._journal_check(page);self.root.update()
         self.app.log=[self.app.timestamp(f'Другая {i}') for i in range(2000)]
         self.app.update_log();self.pump()
-        prefix=self.app.saved_log_text+'\n\nТекущая сессия:\n'
+        prefix=self.app.saved_log_text+'\n\n当前会话：\n'
         self.assertEqual(page.index('@0,0 display linestart'),
                          page.index(f'1.0 + {len(prefix)} chars display linestart'))
 

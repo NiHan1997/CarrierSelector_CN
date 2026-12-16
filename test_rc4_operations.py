@@ -92,11 +92,11 @@ class VirtualOperationMatrix(unittest.TestCase):
                 self.assertEqual(b.app.current_page, name)
                 self.assertTrue(b.pump(8, lambda: not b.app.busy))
             b.refresh_view()
-            b.app.nav['Пакеты'].invoke()
+            b.app.nav['配置包'].invoke()
             b.app.plan_vars['kOne'].set('Telia_dk 68.0')
             b.app.plan_vars['kTwo'].set('Vodafone_ro 73.0')
             b.app.bind_button.invoke()
-            self.approve(b, 'Привязать пакеты')
+            self.approve(b, '绑定配置包')
             self.assertEqual(b.app.operation_state, 'success')
             self.assertEqual([(s.bundle, s.version) for s in b.phone.sims],
                              [('com.apple.Telia_dk', '68.0'), (IDENT, VERSION)])
@@ -131,7 +131,7 @@ class VirtualOperationMatrix(unittest.TestCase):
                 plan = b.engine.update_binding_plan()
                 self.assertEqual(plan['blockers'], [])
                 self.assertEqual(plan['updates'], [])
-                self.assertTrue(any('актуален' in text for text in plan['no_update']), plan)
+                self.assertTrue(any('已是最新' in text for text in plan['no_update']), plan)
                 request.assert_not_called()
             self.assertEqual(b.phone.sent_selectors, before)
             self.assertEqual(b.phone.restarts, 1)
@@ -169,7 +169,7 @@ class VirtualOperationMatrix(unittest.TestCase):
         with self.bench() as b:
             plan = self.recovery_plan(b)
             b.phone.sims[0].version = '75.0'
-            with self.assertRaisesRegex(b.engine.core.BuildError, 'SIM или профиль изменились'):
+            with self.assertRaisesRegex(b.engine.core.BuildError, 'SIM 卡或配置文件已变更'):
                 b.engine.rollback_binding_apply(plan)
             self.assertEqual(b.phone.resets, 0)
             self.assertEqual(b.phone.restarts, 1)
@@ -179,7 +179,7 @@ class VirtualOperationMatrix(unittest.TestCase):
             plan = self.recovery_plan(b)
             path = b.engine.core.bundle_path(plan['updates'][0]['recovery']['path'])
             (path/'carrier.plist').write_bytes(b'damaged test fixture')
-            with self.assertRaisesRegex(b.engine.core.BuildError, 'повреждён'):
+            with self.assertRaisesRegex(b.engine.core.BuildError, '已损坏'):
                 b.engine.rollback_binding_apply(plan)
             self.assertEqual(b.phone.resets, 0)
             self.assertEqual(b.phone.restarts, 1)

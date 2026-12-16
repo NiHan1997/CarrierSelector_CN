@@ -113,7 +113,7 @@ class GuiPageTests(unittest.TestCase):
         self.assertEqual(self.errors, [])
 
     def test_download_page_selects_firmware_checks_cache_and_downloads(self):
-        self.app.show_page("Загрузка пакетов"); self.root.update()
+        self.app.show_page("下载配置包"); self.root.update()
         self.app.use_current_device(); self.pump()
         self.app.model_var.set("iPhone16,1")
         key = "27.2.1 (24B156)"
@@ -137,14 +137,14 @@ class GuiPageTests(unittest.TestCase):
             self.assertIsNotNone(self.app.pending_confirm)
             self.app.pending_confirm(True); self.pump()
         self.assertEqual(downloaded, ["24B156"])
-        self.assertIn("проверено", self.app.progress_text.get())
+        self.assertIn("已校验", self.app.progress_text.get())
         self.app.cancel_download()
 
     def test_cache_inventory_delete_and_clear(self):
-        self.app.show_page("Управление кешем"); self.root.update()
+        self.app.show_page("缓存管理"); self.root.update()
         import gui_polish
         row = {"product": "iPhone16,1", "hardware": "D83AP", "ios": "27.2.1",
-               "build": "24B156", "count": 1, "total": 2, "note": "проверен"}
+               "build": "24B156", "count": 1, "total": 2, "note": "已校验"}
         with mock.patch.object(gui_polish, "cache_inventory", return_value=[row]):
             self.app.refresh_cache_inventory(); self.pump()
         self.assertEqual(len(self.app.cache_rows), 1)
@@ -152,61 +152,61 @@ class GuiPageTests(unittest.TestCase):
         self.app.cache_tree.selection_set(iid); self.root.update()
         deleted = []
         with mock.patch.object(self.app.engine, "delete_cache_set",
-                               side_effect=lambda target: deleted.append(target) or OperationOutcome("verified", "удалён")):
+                               side_effect=lambda target: deleted.append(target) or OperationOutcome("verified", "已删除")):
             self.app.delete_selected_cache(); self.root.update()
             self.assertIsNotNone(self.app.pending_confirm)
             self.app.pending_confirm(True); self.pump()
         self.assertEqual(deleted[0]["build"], "24B156")
         cleared = []
         with mock.patch.object(self.app.engine, "clear_cache",
-                               side_effect=lambda: cleared.append(True) or OperationOutcome("verified", "очищен")):
+                               side_effect=lambda: cleared.append(True) or OperationOutcome("verified", "已清空")):
             self.app.clear_cache(); self.root.update()
             self.app.pending_confirm(True); self.pump()
         self.assertTrue(cleared)
 
     def test_settings_roundtrip_and_log_reading(self):
-        self.app.show_page("Настройки"); self.root.update()
-        self.app.theme_choice.set("Светлая")
+        self.app.show_page("设置"); self.root.update()
+        self.app.theme_choice.set("浅色")
         # macOS stores settings in the real user plist; a test must not write it.
         with mock.patch("gui_polish.prefs_path", side_effect=lambda legacy: legacy):
             self.app.save_settings()
         self.assertEqual(self.app.theme.get(), "light")
-        self.app.show_page("Журнал операций"); self.root.update()
+        self.app.show_page("操作日志"); self.root.update()
         self.app.read_log(); self.pump()
         self.assertIn("journal line", self.app.log_text.get("1.0","end"))
         self.assertNotIn("journal line", self.app.live_log.get("1.0","end"))
         with mock.patch.object(gui_app, "open_folder") as opened:
-            button = next(w for w in descendants(self.app.pages["Журнал операций"])
-                          if w.winfo_class() == "TButton" and "Открыть папку" in str(w.cget("text")))
+            button = next(w for w in descendants(self.app.pages["操作日志"])
+                          if w.winfo_class() == "TButton" and "打开日志文件夹" in str(w.cget("text")))
             button.invoke(); opened.assert_called_once()
 
     def test_about_help_and_reset_controls(self):
-        self.app.show_page("О программе"); self.root.update()
+        self.app.show_page("关于"); self.root.update()
         def descendants(widget):
             for child in widget.winfo_children():
                 yield child
                 yield from descendants(child)
-        self.assertTrue(any(w.winfo_class() == "TLabel" for w in descendants(self.app.pages["О программе"])))
-        self.app.show_page("APN и MMS"); self.root.update()
+        self.assertTrue(any(w.winfo_class() == "TLabel" for w in descendants(self.app.pages["关于"])))
+        self.app.show_page("APN 与彩信"); self.root.update()
         self.app.show_page("RESET"); self.root.update()
         self.assertTrue(self.app.actions["RESET"][2].instate(["disabled"]))
-        self.app.show_page("Пакеты"); self.root.update()
+        self.app.show_page("配置包"); self.root.update()
         self.app.nav["RESET"].invoke(); self.root.update()
         self.assertEqual(self.app.current_page, "RESET")
 
     def test_update_and_rollback_plan_rendering(self):
-        self.app.show_page("Пакеты"); self.root.update()
-        self.app.show_binding_update_plan({"updates": [], "blockers": [], "no_update": ["уже актуально"]})
-        self.app.show_rollback_plan({"updates": [], "blockers": ["нет recovery"]})
+        self.app.show_page("配置包"); self.root.update()
+        self.app.show_binding_update_plan({"updates": [], "blockers": [], "no_update": ["已是最新版本"]})
+        self.app.show_rollback_plan({"updates": [], "blockers": ["无 recovery 记录"]})
         self.root.update()
-        self.assertIn("нет recovery", "".join(self.app.log))
+        self.assertIn("无 recovery 记录", "".join(self.app.log))
 
     def test_device_refresh_replaces_profile_page(self):
-        self.assertNotIn("Текущие профили",self.app.nav)
-        self.app.show_page("Пакеты");self.root.update()
+        self.assertNotIn("当前配置文件",self.app.nav)
+        self.app.show_page("配置包");self.root.update()
         self.app.status_refresh.invoke();self.pump()
         self.assertIn("73.0",self.app.sim_labels["kOne"].cget("text"))
-        self.assertIn("Чтение данных iPhone и SIM",self.app.live_log.get("1.0","end"))
+        self.assertIn("正在读取 iPhone 与 SIM 卡数据",self.app.live_log.get("1.0","end"))
 
 
 

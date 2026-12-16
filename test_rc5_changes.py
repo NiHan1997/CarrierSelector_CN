@@ -72,7 +72,7 @@ class RC5PolicyTests(unittest.TestCase):
             self.assertEqual(plan['blockers'],[],plan)
             self.assertEqual(len(plan['updates']),1,plan)
             self.assertIn('Изменён APN',' '.join(plan['updates'][0]['changes']))
-            self.assertIn('риск',' '.join(plan['warnings']).lower())
+            self.assertIn('风险',' '.join(plan['warnings']).lower())
 
 class RC5PresentationTests(unittest.TestCase):
     def setUp(self):
@@ -89,15 +89,15 @@ class RC5PresentationTests(unittest.TestCase):
         self.assertLess(self.root.winfo_width(),1600)
         self.assertLess(self.root.winfo_height(),980)
     def test_system_theme_and_manual_override(self):
-        self.assertEqual(self.app.theme_choice.get(),'Системная')
+        self.assertEqual(self.app.theme_choice.get(),'跟随系统')
         with patch('gui_app.system_theme',return_value='dark'):
             self.app._refresh_system_theme(force=True)
             self.assertEqual(self.app.theme.get(),'dark')
-        self.app.theme_choice.set('Светлая');self.app.save_settings()
+        self.app.theme_choice.set('浅色');self.app.save_settings()
         with patch('gui_app.system_theme',return_value='dark'):
             self.app._refresh_system_theme(force=True)
             self.assertEqual(self.app.theme.get(),'light')
-        self.app.theme_choice.set('Системная')
+        self.app.theme_choice.set('跟随系统')
         with patch('gui_app.system_theme',return_value='dark'):
             self.app.save_settings()
             self.assertEqual(self.app.theme.get(),'dark')
@@ -161,7 +161,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
             'device':{'udid':'another-phone','product':c.o['product'],'hardware':c.o['hardware']}},''))
         plan=self.plan()
         self.assertEqual(plan['updates'],[])
-        self.assertTrue(any('другом iPhone' in b for b in plan['blockers']),plan)
+        self.assertTrue(any('另一台 iPhone' in b for b in plan['blockers']),plan)
 
     def test_foreign_pending_blocks_only_its_own_sim(self):
         from carrier_semantics import bundle_digest
@@ -174,15 +174,15 @@ class SignedUpdatePolicyTests(unittest.TestCase):
             side_effect=lambda line: ('valid',dict(foreign),'') if line['slot']=='kOne' else ('absent',None,''))
         plan=self.plan()
         self.assertEqual([x['slot'] for x in plan['updates']],['kTwo'],plan)
-        self.assertTrue(any('другом iPhone' in b for b in plan['blockers']),plan)
+        self.assertTrue(any('另一台 iPhone' in b for b in plan['blockers']),plan)
 
     def test_update_plan_blocks_damaged_pending_device_metadata(self):
         c=self.c
         c.pending_recovery_bundle_state=Mock(
-            return_value=('damaged',None,'метаданные устройства восстановления повреждены: в поле device нет udid'))
+            return_value=('damaged',None,'恢复设备元数据已损坏：device 字段缺少 udid'))
         plan=self.plan()
         self.assertEqual(plan['updates'],[])
-        self.assertTrue(any('повреждена' in b and 'udid' in b for b in plan['blockers']),plan)
+        self.assertTrue(any('已损坏' in b and 'udid' in b for b in plan['blockers']),plan)
 
     def test_update_plan_allows_legacy_pending_without_device(self):
         from carrier_semantics import bundle_digest
@@ -203,7 +203,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
             'path':'recovery/pending','digest':'x','identifier':'com.apple.1and1_de','version':'72.0',
             'device':{'udid':'another-phone','product':c.o['product'],'hardware':c.o['hardware']}},''))
         c.execute_plan=Mock()
-        with self.assertRaisesRegex(c.BuildError,'другом iPhone'):
+        with self.assertRaisesRegex(c.BuildError,'另一台 iPhone'):
             self.engine.update_binding_apply(plan)
         c.execute_plan.assert_not_called()
 
@@ -212,9 +212,9 @@ class SignedUpdatePolicyTests(unittest.TestCase):
         c.load_binding=Mock(return_value=None)
         c.recovery_dir=Mock(return_value=self.root/'recovery')
         c.pending_recovery_bundle_state=Mock(
-            return_value=('damaged',None,'контрольная сумма пакета не совпадает'))
+            return_value=('damaged',None,'配置包校验和不匹配'))
         c.execute_plan=Mock()
-        with self.assertRaisesRegex(c.BuildError,'повреждена'):
+        with self.assertRaisesRegex(c.BuildError,'已损坏'):
             self.engine.update_binding_apply(plan)
         c.execute_plan.assert_not_called()
 
@@ -228,7 +228,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
             'identifier':'com.apple.1and1_de','version':'72.0'},''))
         c.build_plan=Mock(return_value=[])
         c.execute_plan=Mock()
-        with self.assertRaisesRegex(c.BuildError,'Не удалось подготовить'):
+        with self.assertRaisesRegex(c.BuildError,'未能准备好'):
             self.engine.update_binding_apply(plan)
         c.execute_plan.assert_not_called()
 
@@ -241,7 +241,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
         self.row['version']='72.0'
         plan=self.plan()
         self.assertEqual(plan['blockers'],[]);self.assertEqual(plan['updates'],[])
-        self.assertIn('актуален',' '.join(plan['no_update']))
+        self.assertIn('已是最新',' '.join(plan['no_update']))
         self.provider.find_update_source_bundle.assert_not_called()
     def test_wrong_board_not_offered(self):
         self.row['cdn']['hardware']='d83'
@@ -446,7 +446,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
         recovery['device']=dict(plan['overview'],udid='another-phone')
         blocked=self.engine.rollback_binding_plan()
         self.assertEqual(blocked['updates'],[])
-        self.assertTrue(any('другом iPhone' in b for b in blocked['blockers']),blocked)
+        self.assertTrue(any('另一台 iPhone' in b for b in blocked['blockers']),blocked)
         recovery['device']=dict(plan['overview'])
         c.native_profile.return_value={'identifier':'com.apple.VimpelCom_ru','version':'73.0'}
         self.assertFalse(self.engine.rollback_binding_plan()['updates'][0].get('resume_reset'))
@@ -461,7 +461,7 @@ class SignedUpdatePolicyTests(unittest.TestCase):
     def test_rollback_wrong_prepared_manifest_never_resets(self):
         plan,_=self.rollback_fixture();c=self.c
         c.package_entry_for.return_value={'bundle_identifier':'com.apple.1and1_de','bundle_version':'99.0'}
-        with self.assertRaisesRegex(c.BuildError,'пакет восстановления'):
+        with self.assertRaisesRegex(c.BuildError,'恢复配置包'):
             self.engine.rollback_binding_apply(plan)
         c.execute_reset.assert_not_awaited();c.execute_plan.assert_not_awaited()
 
@@ -497,8 +497,8 @@ class SignedUpdatePolicyTests(unittest.TestCase):
         recovery['device']=dict(plan['overview'],udid='another-phone')
         plan=self.engine.rollback_binding_plan()
         self.assertEqual(plan['updates'],[])
-        self.assertTrue(any('другом iPhone' in b for b in plan['blockers']),plan)
-        with self.assertRaisesRegex(c.BuildError,'другом iPhone'):
+        self.assertTrue(any('另一台 iPhone' in b for b in plan['blockers']),plan)
+        with self.assertRaisesRegex(c.BuildError,'另一台 iPhone'):
             self.engine.rollback_binding_apply(
                 dict(plan,updates=[dict(recovery=recovery,line=dict(c.o['lines'][0]),slot='kOne',
                                         profile={'path':recovery['path'],'identifier':recovery['identifier'],

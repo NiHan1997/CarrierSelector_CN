@@ -13,9 +13,9 @@ class WindowTests(unittest.TestCase):
     def test_independent_selection(self):
         a=self.app;a.plan_vars['kOne'].set('Telia_dk 68.0');a.plan_vars['kTwo'].set('Vodafone_tr 73.0');self.assertEqual(len(a.selected_choices()),2);a.plan_vars['kOne'].set(UNCHANGED);self.assertEqual(set(a.selected_choices()),{'kTwo'})
     def test_filter_and_assign(self):
-        a=self.app;a.filter_mode.set('Все пакеты');a.query.set('vodafone');self.assertEqual(len(a.tree.get_children()),1);a.filter_slot.set('SIM 2');a.tree.selection_set(a.tree.get_children()[0]);a.assign_current();self.assertEqual(a.plan_vars['kTwo'].get(),'Vodafone_tr 73.0');self.assertEqual(a.plan_vars['kOne'].get(),UNCHANGED)
+        a=self.app;a.filter_mode.set('全部配置包');a.query.set('vodafone');self.assertEqual(len(a.tree.get_children()),1);a.filter_slot.set('SIM 2');a.tree.selection_set(a.tree.get_children()[0]);a.assign_current();self.assertEqual(a.plan_vars['kTwo'].get(),'Vodafone_tr 73.0');self.assertEqual(a.plan_vars['kOne'].get(),UNCHANGED)
     def test_forbidden_features_absent(self):
-        self.assertNotIn('Проверка встроенных пакетов',self.app.nav);self.assertEqual(tuple(self.app.tree['columns']),('name','region','identifier','version','cache'));self.assertEqual(tuple(self.app.tree['displaycolumns']),('identifier','region','version'));self.assertNotIn('Текущие профили',self.app.nav)
+        self.assertNotIn('内置配置包校验',self.app.nav);self.assertEqual(tuple(self.app.tree['columns']),('name','region','identifier','version','cache'));self.assertEqual(tuple(self.app.tree['displaycolumns']),('identifier','region','version'));self.assertNotIn('当前配置文件',self.app.nav)
     def test_stale_selection_clears(self):
         a=self.app;a.plan_vars['kOne'].set('Telia_dk 68.0');a.actions['RESET'][0]['kOne'].set(True);a.clear_view();self.assertEqual(a.selected_choices(),{});self.assertFalse(a.actions['RESET'][0]['kOne'].get())
     def test_firmware_choice_from_current(self):

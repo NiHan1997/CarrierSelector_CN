@@ -74,7 +74,7 @@ class PackageGeometryTests(unittest.TestCase):
         for theme in ('dark','light'):
             # The cache section below activates its page; return to the
             # catalog before checking its rule again on the next iteration.
-            a.show_page('Пакеты')
+            a.show_page('配置包')
             a.theme.set(theme);a.configure_style();self.settle()
             for slot in ('kOne','kTwo'):
                 a.plan_vars[slot].set(list(a.choice_maps[slot])[-1]);a.actions['RESET'][0][slot].set(True)

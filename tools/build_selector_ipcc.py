@@ -531,7 +531,7 @@ def build_selection(args: argparse.Namespace) -> int:
                 child.unlink()
         output.rmdir()
         raise
-    print("Профиль подготовлен, подпись Apple проверена.")
+    print("配置文件已就绪，Apple 签名已通过校验。")
     return 0
 
 

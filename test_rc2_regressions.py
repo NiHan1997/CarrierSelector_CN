@@ -88,14 +88,14 @@ class AdapterTests(unittest.TestCase):
     def test_target_valid_case_insensitive(self): self.e.validate_target(target('d83ap'))
     def test_target_unknown_product(self): self.assertRaises(self.c.BuildError,self.e.validate_target,dict(target(),product='iPhone99,1'))
     def test_numeric_old_version_not_rank_and_tested_flag(self):
-        a=dict(P1,key='telia-test',legacy=True,tested=True);b=dict(a,version='73.0');self.assertEqual(older_note(a,[a,b]),'Проверенная старая версия')
-        self.assertEqual(older_note(dict(a,tested=False),[a,b]),'Старая версия')
+        a=dict(P1,key='telia-test',legacy=True,tested=True);b=dict(a,version='73.0');self.assertEqual(older_note(a,[a,b]),'已验证旧版本')
+        self.assertEqual(older_note(dict(a,tested=False),[a,b]),'旧版本')
         self.assertEqual(older_note(dict(a,legacy=False),[a]),'')
-        self.assertEqual(older_note(dict(a,cdn={},key='catalog-x',tested=False),[a,b]),'Старая версия')
-        self.assertEqual(older_note(dict(a,tested=True),[a]),'Проверенная старая версия')
+        self.assertEqual(older_note(dict(a,cdn={},key='catalog-x',tested=False),[a,b]),'旧版本')
+        self.assertEqual(older_note(dict(a,tested=True),[a]),'已验证旧版本')
     def test_console_references_remapped(self):
-        self.assertEqual(gui_message('Пункт 4; пунктом 3; пункт 7; ответьте Q'),'главный экран, кнопка «Обновить устройство»; раздел «Сброс привязок»; резервный механизм восстановления (через поддержку); нажмите «Отмена»')
-        with self.e.callbacks(lambda t:None,lambda p,t:False): self.c.print('пункт 7');self.assertIn('резервный механизм восстановления',self.e.transcript[0])
+        self.assertEqual(gui_message('选项 4; 选项 3; 选项 7; 输入 Q'),'主界面「刷新设备」按钮; 「重置绑定」页面; 备用恢复机制（通过支持途径）; 点击「取消」')
+        with self.e.callbacks(lambda t:None,lambda p,t:False): self.c.print('选项 7');self.assertIn('备用恢复机制',self.e.transcript[0])
     def test_full_cache_counts_hidden_rows(self):
         full=[dict(P1,cdn={'hardware':'d83'}),dict(P2,cdn={'hardware':'d83'}),dict(P2,path='extra',cdn={'hardware':'d83'})]
         self.c.profiles=full[:1];provider=Mock();provider.index_for.return_value={'format':1};provider.profiles.return_value=full;provider.cached_bundle.side_effect=lambda p:Path('cached') if p=='telia' else None
@@ -149,7 +149,7 @@ class WindowRegressionTests(unittest.TestCase):
         self.app.busy=True;self.app.update_controls();self.app.busy=False;self.app.update_controls()
         for w in (self.app.model_combo,self.app.board_combo,self.app.firmware_combo):self.assertEqual(str(w['state']),'readonly')
     def test_clear_view_resets_cache_summary(self):
-        self.app.view['cache_summary']={'total':3,'cached':2,'missing':1,'errors':0};self.app.update_cache_summary();self.assertIn('3',self.app.cache_summary['text']);self.app.clear_view();self.assertNotIn('3',self.app.cache_summary['text']);self.assertIn('iPhone не подключён',self.app.cache_summary['text'])
+        self.app.view['cache_summary']={'total':3,'cached':2,'missing':1,'errors':0};self.app.update_cache_summary();self.assertIn('3',self.app.cache_summary['text']);self.app.clear_view();self.assertNotIn('3',self.app.cache_summary['text']);self.assertIn('未连接 iPhone',self.app.cache_summary['text'])
     def test_firmware_change_resets_download_and_cache(self):
         self.app.use_current_device();self.app.target_cache_text.set('старый кеш');self.app.progress.configure(value=12);self.app.model_var.set('');self.assertNotEqual(self.app.target_cache_text.get(),'старый кеш');self.assertEqual(float(self.app.progress['value']),0);self.assertIsNone(self.app.selected_target())
 

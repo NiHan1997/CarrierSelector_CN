@@ -36,7 +36,7 @@ def main(argv: list[str]) -> int:
     version = platform.python_version()
     tag = f"python{sys.version_info.major}{sys.version_info.minor}"
     url = f"https://www.python.org/ftp/python/{version}/python-{version}-embed-amd64.zip"
-    print(f"Скачиваю {url}")
+    print(f"正在下载 {url}")
     with urllib.request.urlopen(url, timeout=120) as response:
         data = response.read()
     with zipfile.ZipFile(io.BytesIO(data)) as zipped:
@@ -61,7 +61,7 @@ def main(argv: list[str]) -> int:
     )
     for cache in site_packages.rglob("__pycache__"):
         shutil.rmtree(cache, ignore_errors=True)
-    print(f"Готово: {out} (Python {version})")
+    print(f"完成：{out} (Python {version})")
     return 0
 
 

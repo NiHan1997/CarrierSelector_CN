@@ -77,14 +77,14 @@ def main() -> int:
 
     for _ in range(counts["confirm"]):
         answers = []
-        app.confirm_inline("Удалить комплект кеша", "Проверка", "План", answers.append)
+        app.confirm_inline("删除缓存套件", "检查", "计划", answers.append)
         root.update()
         def descendants(widget):
             for child in widget.winfo_children():
                 yield child
                 yield from descendants(child)
         cancel = next(w for w in descendants(app.confirm_frame)
-                      if w.winfo_class() == "TButton" and w.cget("text") == "Отмена")
+                      if w.winfo_class() == "TButton" and w.cget("text") == "取消")
         cancel.invoke()
         root.update_idletasks()
         if answers != [False]:

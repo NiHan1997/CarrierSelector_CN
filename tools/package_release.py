@@ -60,7 +60,7 @@ def copy(src: Path, dst: Path, executable: bool = False) -> None:
     destination folder is created, so a refused copy leaves nothing behind.
     """
     if src.is_symlink():
-        raise SystemExit(f"отказ: файл выпуска является символической ссылкой: {src.name}")
+        raise SystemExit(f"拒绝：发布文件是符号链接：{src.name}")
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dst)
     os.chmod(dst, 0o755 if executable else 0o644)
@@ -76,11 +76,11 @@ def reject_symlinks(root: Path) -> None:
     through here, so its intentional framework links are unaffected.
     """
     if root.is_symlink():
-        raise SystemExit(f"отказ: вход выпуска является символической ссылкой: {root}")
+        raise SystemExit(f"拒绝：发布入口是符号链接：{root}")
     for path in sorted(root.rglob("*")):
         if path.is_symlink():
             relative = path.relative_to(root).as_posix()
-            raise SystemExit(f"отказ: в папке выпуска найдена символическая ссылка: {relative}")
+            raise SystemExit(f"拒绝：发布文件夹中发现符号链接：{relative}")
 
 
 def copytree(src: Path, dst: Path) -> None:
@@ -132,16 +132,16 @@ def release_folder(out: Path, version: str, label: str) -> Path:
     if not label or not label.strip():
         raise SystemExit("--label must not be empty")
     if any(separator in label for separator in ("/", "\\")) or "\x00" in label:
-        raise SystemExit("отказ: метка выпуска не должна содержать разделители пути")
+        raise SystemExit("拒绝：发布标签不能包含路径分隔符")
     if label in (".", "..") or label.startswith(".") or label.startswith("~"):
-        raise SystemExit("отказ: метка выпуска не должна начинаться с точки или тильды")
+        raise SystemExit("拒绝：发布标签不能以点或波浪号开头")
     if Path(label).is_absolute() or Path(label).name != label:
-        raise SystemExit("отказ: метка выпуска должна быть одним именем, а не путём")
+        raise SystemExit("拒绝：发布标签必须是单一名称，而非路径")
     root = out.resolve()
     folder = (root / f"CarrierSelector v.{version} - {label}")
     resolved = folder.resolve()
     if resolved.parent != root:
-        raise SystemExit("отказ: папка выпуска вышла за каталог назначения")
+        raise SystemExit("拒绝：发布文件夹超出目标目录")
     return folder
 
 

@@ -427,14 +427,14 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
     async def test_bound_73_refuses_standalone_68_before_any_send(self):
         """Меню и отдельный запуск отказывают одинаково: ноль изменений телефона."""
         self.write_binding(self.app.BINDING_BOUND)
-        with self.assertRaisesRegex(BuildError, "более старая версия"):
+        with self.assertRaisesRegex(BuildError, "更旧.?版本"):
             self.app.refuse_downgrade_over_own_package(
                 self.state(), "com.apple.Telia_dk", "68.0", "Telia_dk 68.0")
         mocks = self.patches()
         for patcher in mocks:
             patcher.start()
             self.addCleanup(patcher.stop)
-        with self.assertRaisesRegex(BuildError, "более старая версия"):
+        with self.assertRaisesRegex(BuildError, "更旧.?版本"):
             await install_prepared_pair.run(self.args())
         install_prepared_pair.send_once.assert_not_called()
         install_prepared_pair.restart_once.assert_not_called()
@@ -457,7 +457,7 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
         binding = self.app.load_binding(self.state())
         self.assertEqual(binding["status"], self.app.BINDING_PENDING, "исход неизвестен — запись держится")
         self.assertEqual(binding["identity"]["bundle_version"], "73.0")
-        with self.assertRaisesRegex(BuildError, "более старая версия"):
+        with self.assertRaisesRegex(BuildError, "更旧.?版本"):
             self.app.refuse_downgrade_over_own_package(
                 self.state("com.apple.MTS_ru", "62.0"), "com.apple.Telia_dk", "68.0", "Telia_dk 68.0")
 
@@ -471,7 +471,7 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
                               reason="test")
         observed = self.state("com.apple.SyntheticA", "74.0")
         self.app.record_verified_evidence(observed, observed)
-        with self.assertRaisesRegex(BuildError, "более старая версия"):
+        with self.assertRaisesRegex(BuildError, "更旧.?版本"):
             self.app.refuse_downgrade_over_own_package(observed, "com.apple.Telia_dk",
                                                        "73.5", "Telia_dk 73.5")
         manifest = self.manifest("com.apple.SyntheticB", "68.0")
@@ -487,7 +487,7 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(binding["status"], self.app.BINDING_PENDING)
         self.assertEqual(binding["live_before"]["bundle_version"], "74.0",
                          "наблюдённый порог переносится в новую попытку")
-        with self.assertRaisesRegex(BuildError, "более старая версия"):
+        with self.assertRaisesRegex(BuildError, "更旧.?版本"):
             self.app.refuse_downgrade_over_own_package(observed, "com.apple.Telia_dk",
                                                        "73.5", "Telia_dk 73.5")
 
@@ -503,7 +503,7 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
             for patcher in mocks:
                 patcher.start()
                 self.addCleanup(patcher.stop)
-            with self.assertRaisesRegex(BuildError, "результат неизвестен"):
+            with self.assertRaisesRegex(BuildError, "结果尚未确认|在获得已保存的确认凭证"):
                 await install_prepared_pair.run(
                     self.args(direction=direction, command=command))
             install_prepared_pair.send_once.assert_not_called()
@@ -586,7 +586,7 @@ class StandaloneBindingLedgerTests(unittest.IsolatedAsyncioTestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         with mock.patch.object(self.app, "_write_binding_record", return_value=False):
-            with self.assertRaisesRegex(BuildError, "не удалось сохранить состояние привязки"):
+            with self.assertRaisesRegex(BuildError, "无法在状态目录中保存 SIM 卡绑定状态"):
                 await install_prepared_pair.run(self.args())
         install_prepared_pair.send_once.assert_not_called()
         self.assertEqual(list(self.root.glob(".*sent*")), [], "маркер не создан")
@@ -731,8 +731,8 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
                 binding = self.app.load_binding(dict(self.state(), **self.OBSERVED))
                 self.assertEqual(binding["status"], self.app.BINDING_BOUND)
                 self.assertEqual(binding["identity"]["bundle_version"], "74.0")
-                self.assertIn("ВНИМАНИЕ: служебная квитанция не сохранена", out)
-                self.assertIn("запись привязки сохранена", out)
+                self.assertIn("警告：未能保存服务回执", out)
+                self.assertIn("绑定记录已保存", out)
                 self.assertEqual(list((self.root / "pair").glob("*.once")), [],
                                  "маркер убран: попытка разрешена")
 
@@ -765,9 +765,9 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(self.app.load_binding(observed)["status"], self.app.BINDING_PENDING)
             self.assertIsNotNone(self.app.load_verified_evidence(observed),
                                  "квитанция проверки удерживает наблюдённый профиль")
-            self.assertIn("записи привязки НЕТ, но квитанция проверки сохранена", out)
-            self.assertIn("Сброс не требуется", out)
-            self.assertNotIn("Готово", out)
+            self.assertIn("无绑定记录，但校验回执已保存", out)
+            self.assertIn("无需重置", out)
+            self.assertNotIn("完成。", out)
             self.assertEqual(len(list((self.root / "pair").glob("*.once"))), 1,
                              "маркер сохранён: следующий запуск не отправит вслепую")
 
@@ -786,12 +786,11 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(sent.await_count, 1)
             self.assertEqual(restarted.await_count, 1)
             observed = dict(self.state(), **self.OBSERVED)
-            self.assertIn("причина: запись привязки не записалась или не совпала "
-                          "при перечитывании", out,
+            self.assertIn("原因：绑定记录未写入或回读时不一致", out,
                           "сработала обязательная сверка записи, а не только статус")
-            self.assertIn("iPhone уже изменён", out)
+            self.assertIn("iPhone 已被更改", out)
             self.assertIsNotNone(self.app.load_verified_evidence(observed))
-            self.assertNotIn("Готово", out)
+            self.assertNotIn("完成。", out)
             self.assertEqual(len(list((self.root / "pair").glob("*.once"))), 1,
                              "маркер сохранён после неподтверждённой публикации")
 
@@ -836,13 +835,13 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.app.load_binding(observed)["status"], self.app.BINDING_BOUND)
         self.assertFalse(self.app.has_unresolved_attempt(observed))
         # Сводка и причины не противоречат этому.
-        self.assertIn("запись привязки сохранена", out)
-        self.assertIn("резервное подтверждение", out)
-        self.assertIn("причина: квитанция проверки не записалась", out)
-        for contradictory in ("локальная защита", "пока не восстановите состояние",
-                              "более старую версию на эту SIM не устанавливайте",
-                              "проверка пунктом 4 и сброс пунктом 3",
-                              "восстановите состояние"):
+        self.assertIn("绑定记录已保存", out)
+        self.assertIn("校验回执仅为备用确认", out)
+        self.assertIn("原因：校验回执未写入或回读时不一致", out)
+        for contradictory in ("本地防降级保护", "在恢复状态前",
+                              "请勿向此 SIM 卡安装更旧版本",
+                              "执行选项 4 检查并执行选项 3 重置",
+                              "请勿向此 SIM 卡执行安装"):
             self.assertNotIn(contradictory, out, f"устаревший совет в выводе: {contradictory}")
         self.assertEqual(len(list((self.root / "pair").glob("*.once"))), 1,
                          "маркер сохранён: следующий запуск не отправит вслепую")
@@ -850,13 +849,13 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
     def test_authoritative_failures_are_reported_truthfully_and_keep_the_marker(self):
         observed = dict(self.state(), **self.OBSERVED)
         cases = [
-            ({"evidence_fails": True}, "запись привязки сохранена",
-             "резервное подтверждение", self.app.BINDING_BOUND),
-            ({"bound_fails": True}, "записи привязки НЕТ, но квитанция проверки сохранена",
-             "Сброс не требуется", self.app.BINDING_PENDING),
+            ({"evidence_fails": True}, "绑定记录已保存",
+             "校验回执仅为备用确认", self.app.BINDING_BOUND),
+            ({"bound_fails": True}, "无绑定记录，但校验回执已保存",
+             "无需重置", self.app.BINDING_PENDING),
             ({"evidence_fails": True, "bound_fails": True},
-             "исход этой установки не подтверждён ничем",
-             "iPhone уже изменён", self.app.BINDING_PENDING),
+             "绑定记录与校验回执均未保存：本次安装结果缺乏任何凭证",
+             "iPhone 已被更改", self.app.BINDING_PENDING),
         ]
         for options, expected, second, final_status in cases:
             with self.subTest(options=options):
@@ -867,8 +866,8 @@ class StandalonePostSendPersistenceTests(unittest.IsolatedAsyncioTestCase):
                     self.assertEqual(restarted.await_count, 1)
                     self.assertIn(expected, out)
                     self.assertIn(second, out)
-                    self.assertIn("Повторную отправку не выполняйте", out)
-                    self.assertNotIn("Готово", out)
+                    self.assertIn("请勿重复发送", out)
+                    self.assertNotIn("完成。", out)
                     self.assertEqual(len(list((self.root / "pair").glob("*.once"))), 1,
                                      "маркер сохранён: следующий запуск не отправит вслепую")
                     self.assertEqual(self.app.load_binding(observed)["status"], final_status,

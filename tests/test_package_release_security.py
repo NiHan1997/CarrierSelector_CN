@@ -32,7 +32,7 @@ class ReleaseCopyTests(unittest.TestCase):
         destination = self.root / "destination"
         with self.assertRaises(SystemExit) as caught:
             package_release.copytree(source, destination)
-        self.assertIn("символическая ссылка", str(caught.exception))
+        self.assertIn("符号链接", str(caught.exception))
         self.assertFalse(destination.exists(), "отказ не оставляет частичный вывод")
         self.assertFalse((self.root / "secret-copy.txt").exists())
 
@@ -81,7 +81,7 @@ class ReleaseFileCopyTests(unittest.TestCase):
         destination = self.root / "out" / "folder" / "CarrierSelector"
         with self.assertRaises(SystemExit) as caught:
             package_release.copy(link, destination, executable=True)
-        self.assertIn("символической ссылкой", str(caught.exception))
+        self.assertIn("符号链接", str(caught.exception))
         self.assertFalse(destination.parent.exists(), "каталог не создан при отказе")
 
     def test_internal_file_link_is_refused(self):

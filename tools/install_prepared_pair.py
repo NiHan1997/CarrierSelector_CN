@@ -80,9 +80,9 @@ class RestartRefusedError(BuildError):
 
 INSTALL_ERROR_HINTS = {
     "InstallProhibited": (
-        "установка запрещена ограничениями iPhone. Проверьте: Настройки → Экранное время → "
-        "Контент и конфиденциальность → Покупки в iTunes и App Store → Установка приложений → "
-        "«Разрешить». Если iPhone управляется организацией (MDM), снять запрет может только она."
+        "iPhone 限制禁止安装。请检查：设置 → 屏幕使用时间 → "
+        "内容和隐私访问限制 → iTunes Store 与 App Store 购买项目 → 安装 App → "
+        "「允许」。如果 iPhone 受组织 (MDM) 管理，则仅组织管理员可解除此限制。"
     ),
 }
 
@@ -108,7 +108,7 @@ def describe_install_error(exc: BaseException) -> str:
     text = str(exc).strip()
     for code, hint in INSTALL_ERROR_HINTS.items():
         if code in text:
-            return f"{hint} (код iOS: {code})"
+            return f"{hint}（iOS 错误代码：{code}）"
     return text
 
 
@@ -218,7 +218,7 @@ def version_tuple(value: object) -> tuple[int, ...]:
             break
         parts.append(int(match.group()))
     if not parts:
-        raise BuildError(f"версия операторского пакета не числовая: {value!r}")
+        raise BuildError(f"运营商配置包版本号不是数字：{value!r}")
     while len(parts) > 1 and parts[-1] == 0:
         parts.pop()
     return tuple(parts)
@@ -304,7 +304,7 @@ async def send_once(payload: bytes, expected_serial: str | None = None) -> None:
             if expected_serial:
                 usb = [candidate for candidate in usb if candidate.serial == expected_serial]
             elif len(usb) > 1:
-                raise BuildError("подключено несколько iPhone по USB; оставьте один")
+                raise BuildError("检测到多台通过 USB 连接的 iPhone；请仅保留一台")
             if not usb:
                 raise DeviceNotFoundError("iPhone temporarily absent from usbmux")
             device = await asyncio.wait_for(
@@ -326,14 +326,14 @@ async def send_once(payload: bytes, expected_serial: str | None = None) -> None:
                 # underlying error as the cause so ROLLBACK can wait for the
                 # unlock inside its own 180-second budget.
                 raise PreTransferConnectionError(
-                    "iPhone заблокирован; пакет не отправлялся: " + type(exc).__name__
+                    "iPhone 已锁定；尚未发送配置包：" + type(exc).__name__
                 ) from exc
             last_error = exc
             await asyncio.sleep(CONNECT_RETRY_DELAY)
     if device is None:
-        detail = f": {type(last_error).__name__}: {last_error}" if last_error else ""
+        detail = f"：{type(last_error).__name__}: {last_error}" if last_error else ""
         raise PreTransferConnectionError(
-            "iPhone не вернулся в usbmux до начала отправки; пакет не отправлялся" + detail
+            "发送前 iPhone 未重新出现在 usbmux 中；尚未发送配置包" + detail
         ) from last_error
     transfer_started = False
     transfer_completed = False
@@ -360,14 +360,14 @@ async def send_once(payload: bytes, expected_serial: str | None = None) -> None:
             # installd answered with an explicit Error/ErrorDescription.  The
             # package was refused, so there is nothing to reboot or verify.
             raise InstallRejectedError(
-                f"iPhone отклонил пакет: {describe_install_error(explicit)}"
+                f"iPhone 拒绝了配置包：{describe_install_error(explicit)}"
             ) from exc
         if transfer_started:
             raise InstallResultUnknownError(
-                f"соединение прервалось после начала отправки: {type(exc).__name__}: {exc}"
+                f"开始发送后连接中断：{type(exc).__name__}: {exc}"
             ) from exc
         raise PreTransferConnectionError(
-            f"служба установки недоступна до начала отправки; пакет не отправлялся: "
+            f"开始发送前安装服务不可用；尚未发送配置包："
             f"{type(exc).__name__}: {exc}"
         ) from exc
     finally:
@@ -390,7 +390,7 @@ async def restart_once(expected_serial: str | None = None) -> None:
             if expected_serial:
                 usb = [candidate for candidate in usb if candidate.serial == expected_serial]
             elif len(usb) > 1:
-                raise BuildError("подключено несколько iPhone по USB; оставьте один")
+                raise BuildError("检测到多台通过 USB 连接的 iPhone；请仅保留一台")
             if not usb:
                 raise DeviceNotFoundError("iPhone temporarily absent from usbmux")
             device = await asyncio.wait_for(
@@ -406,9 +406,9 @@ async def restart_once(expected_serial: str | None = None) -> None:
             last_error = exc
             await asyncio.sleep(CONNECT_RETRY_DELAY)
     if device is None:
-        detail = f": {type(last_error).__name__}: {last_error}" if last_error else ""
+        detail = f"：{type(last_error).__name__}: {last_error}" if last_error else ""
         raise PreTransferConnectionError(
-            "iPhone не вернулся в usbmux до команды перезагрузки; команда не отправлялась" + detail
+            "发送重启命令前 iPhone 未重新出现在 usbmux 中；尚未发送命令" + detail
         ) from last_error
     restart_started = False
     restart_completed = False
@@ -424,14 +424,14 @@ async def restart_once(expected_serial: str | None = None) -> None:
                 and "failed the restart" in str(exc).casefold()):
             # The phone answered "not Success": it will not reboot by itself.
             raise RestartRefusedError(
-                f"iPhone отказался перезагружаться по команде: {exc}"
+                f"iPhone 拒绝按命令重启：{exc}"
             ) from exc
         if restart_started:
             raise RestartResultUnknownError(
-                f"соединение закрылось после команды перезагрузки: {type(exc).__name__}: {exc}"
+                f"发送重启命令后连接已关闭：{type(exc).__name__}: {exc}"
             ) from exc
         raise PreTransferConnectionError(
-            f"служба перезагрузки недоступна до отправки команды: {type(exc).__name__}: {exc}"
+            f"发送重启命令前重启服务不可用：{type(exc).__name__}: {exc}"
         ) from exc
     finally:
         with contextlib.suppress(Exception):
@@ -451,8 +451,8 @@ async def wait_for_verified_state(
     if not expected_serial:
         return None
     loop = asyncio.get_running_loop()
-    # Часы можно подменить: тест управляет временем сам и не зависит от
-    # загрузки машины. По умолчанию — часы работающего цикла.
+    # Clock is injectable so tests control time without depending on host load;
+    # defaults to the running event loop clock.
     now = clock or loop.time
     deadline = now() + args.verify_timeout
     disconnected = False
@@ -493,7 +493,7 @@ def auxiliary_receipt(path: Path, receipt: dict[str, object]) -> str | None:
     try:
         write_receipt(path, receipt)
     except OSError as exc:
-        return scrub(exc) or "ошибка записи"
+        return scrub(exc) or "写入失败"
     return None
 
 
@@ -521,7 +521,7 @@ def app_module():
     """
     try:
         import carrier_app
-    except ImportError:  # запуск отдельным скриптом из папки tools
+    except ImportError:  # running standalone script from tools/
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
         import carrier_app
     return carrier_app
@@ -683,7 +683,7 @@ async def _run(args: argparse.Namespace) -> int:
         receipt_problem = auxiliary_receipt(receipt_path, receipt) or receipt_problem
         print("UNCONFIRMED: no second install or restart was sent. Unlock the phone and run preflight.")
         if receipt_problem:
-            print(f"ВНИМАНИЕ: служебная квитанция не сохранена ({receipt_problem}); телефон уже изменён.")
+            print(f"警告：未能保存服务回执（{receipt_problem}）；手机已被更改。")
         return 3
     receipt["phase"] = "verified"
     receipt["after"] = safe_state(after)
@@ -716,43 +716,40 @@ async def _run(args: argparse.Namespace) -> int:
         marker.unlink(missing_ok=True)
         if receipt_problem:
             # The authoritative records are durable; only the switch log is missing.
-            print("ВНИМАНИЕ: служебная квитанция не сохранена "
-                  f"({receipt_problem}). Телефон уже изменён, запись привязки сохранена; "
-                  "повторная отправка не нужна.")
+            print("警告：未能保存服务回执"
+                  f"（{receipt_problem}）。手机已被更改，绑定记录已保存；"
+                  "无需重复发送。")
         return 0
     # Post-send failure: never report success, never claim the phone is
     # untouched, and keep the marker so the next run cannot resend blindly.
-    print("ВНИМАНИЕ: iPhone уже изменён — после перезагрузки он показал "
-          f"{desired_identifier} {after.get('bundle_version')}, но локальные записи "
-          "сохранены не полностью.")
+    print("警告：iPhone 已被更改——重启后其显示为 "
+          f"{desired_identifier} {after.get('bundle_version')}，但本地记录"
+          "未能完整保存。")
     # Each combination says exactly what is durable, so the user is never told
     # to reset when protection survived, and never told the SIM is free when
     # nothing proves the outcome.
     if bound_problem is not None and evidence_problem is not None:
-        print("  записи привязки НЕТ и квитанции проверки НЕТ: исход этой установки "
-              "не подтверждён ничем, поэтому следующая установка на эту SIM будет "
-              "считаться неразрешённой. Проверьте профиль (preflight) и выполните "
-              "подтверждённый сброс (пункт 3 меню).")
+        print("  绑定记录与校验回执均未保存：本次安装结果缺乏任何凭证，"
+              "因此下次对该 SIM 卡的安装将被视为未经许可。"
+              "请检查配置文件（preflight）并执行已确认的重置（菜单第 3 项）。")
     elif bound_problem is not None:
-        print("  записи привязки НЕТ, но квитанция проверки сохранена: наблюдённый "
-              f"профиль {after.get('bundle_identifier')} {after.get('bundle_version')} "
-              "защищён — более старая версия на эту SIM не установится. Сброс не "
-              "требуется; запись привязки восстановится следующей подтверждённой "
-              "проверкой.")
+        print("  无绑定记录，但校验回执已保存：观测到的配置文件 "
+              f"{after.get('bundle_identifier')} {after.get('bundle_version')} "
+              "已受保护——无法向此 SIM 卡安装更旧版本。无需重置；"
+              "绑定记录将在下次已确认校验时自动恢复。")
     elif evidence_problem is not None:
-        print("  запись привязки сохранена: пакет привязан к этой SIM, защита от более "
-              "старой версии действует. Квитанция проверки — резервное подтверждение, "
-              "её отсутствие само по себе сброса не требует.")
+        print("  绑定记录已保存：配置包已绑定至此 SIM 卡，防降级保护已生效。"
+              "校验回执仅为备用确认，其缺失本身不需要重置。")
     # Neutral causes only: the lower-level messages carry generic advice written
     # for the case where nothing was saved, and repeating it here would
     # contradict the summary above when the other record did survive.
     if bound_problem is not None:
-        print("  причина: запись привязки не записалась или не совпала при перечитывании.")
+        print("  原因：绑定记录未写入或回读时不一致。")
     if evidence_problem is not None:
-        print("  причина: квитанция проверки не записалась или не совпала при перечитывании.")
+        print("  原因：校验回执未写入或回读时不一致。")
     if receipt_problem:
-        print(f"  служебная квитанция тоже не сохранена ({receipt_problem}).")
-    print("Повторную отправку не выполняйте; сначала проверьте состояние телефона.")
+        print(f"  服务回执同样未保存（{receipt_problem}）。")
+    print("请勿重复发送；请先检查手机状态。")
     return 3
 
 

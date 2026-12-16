@@ -145,26 +145,26 @@ def compare_effective(current: dict, candidate: dict) -> dict[str, list[str]]:
             if any(other.startswith(child_prefix) for other in right):
                 continue
         if path not in left:
-            change = f"добавлено: {path} = {right[path]!r}"
+            change = f"新增：{path} = {right[path]!r}"
             changes.append(change)
             # Only explicitly classified metadata/additive APN entries are
             # safe.  Any other new functional path remains a blocker.
             if any(path.startswith(prefix) for prefix in SAFE_ADDITION_PREFIXES):
                 continue
             if not _known_root(path):
-                blockers.append(f"неизвестное функциональное изменение: {change}")
+                blockers.append(f"未知功能变更：{change}")
             else:
-                blockers.append(f"неклассифицированное функциональное добавление: {change}")
+                blockers.append(f"未分类功能新增：{change}")
             continue
         if path not in right:
-            change = f"удалено: {path} (было {left[path]!r})"
+            change = f"删除：{path}（原值 {left[path]!r}）"
         else:
-            change = f"изменено: {path}: {left[path]!r} → {right[path]!r}"
+            change = f"变更：{path}：{left[path]!r} → {right[path]!r}"
         changes.append(change)
         if path in right and _additive_mask(path, left[path], right[path]):
             continue
         if _critical(path) or not _known_root(path):
-            blockers.append(("регрессия: " if _critical(path) else "неизвестное функциональное изменение: ") + change)
+            blockers.append(("回归：" if _critical(path) else "未知功能变更：") + change)
     return {"changes": changes, "blockers": blockers}
 
 

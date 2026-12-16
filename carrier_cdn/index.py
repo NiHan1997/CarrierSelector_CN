@@ -54,24 +54,24 @@ def _supported(row: dict) -> set[str]:
 def compatibility(row: dict, overview: dict | None) -> tuple[int, str]:
     """Return (score, human-readable reason) without touching a bundle."""
     if not overview:
-        return 100, "плата iPhone не определена"
+        return 100, "未确定 iPhone 主板"
     hardware = str(overview.get("hardware", ""))
     product = str(overview.get("product", ""))
     try:
         board = board_component(hardware)
     except Exception:
-        return OTHER_BOARD, "плата iPhone не определена"
+        return OTHER_BOARD, "未确定 iPhone 主板"
     groups = _groups(row)
     supported = {item.removesuffix("ap") for item in _supported(row)}
     if any(board in group for group in groups):
-        return EXACT, f"точные настройки {board}"
+        return EXACT, f"精确主板配置 {board}"
     if groups:
-        return OTHER_BOARD, "общие настройки; override только для других плат"
+        return OTHER_BOARD, "通用配置；仅包含其他主板的覆写文件"
     if supported and board not in supported and product.casefold() not in {
         item.casefold() for item in _supported(row)
     }:
-        return ADVISORY_MISS, "общий профиль; плата не перечислена в справочном списке"
-    return COMMON, "универсальные общие настройки"
+        return ADVISORY_MISS, "通用配置文件；参考列表未包含当前主板"
+    return COMMON, "通用配置"
 
 
 def _resolved_aliases(data: dict) -> dict[str, str]:

@@ -500,7 +500,7 @@ class AuditObligationTests(unittest.TestCase):
         root = tk.Tk(); self.addCleanup(root.destroy)
         app = gui_app.Window(root, gui_app.Engine(core), autoload=False)
         answers = []
-        app.confirm_inline("Удалить комплект кеша", "Проверка", "План", answers.append)
+        app.confirm_inline("删除缓存套件", "检查", "计划", answers.append)
         root.update()
         finish = app.pending_confirm
         finish(False); finish(False)
@@ -517,7 +517,7 @@ class AuditObligationTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = verify_model_binding.main(["--ios", "27.2.1"])
-        self.assertIn("ПРОБЛЕМ: 0", output.getvalue())
+        self.assertIn("问题数：0", output.getvalue())
         self.assertEqual(code, 0)
 
 

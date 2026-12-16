@@ -12,10 +12,10 @@ from gui_app import RoundedPanel, Window
 from gui_backend import Engine
 from test_gui_backend import FakeCore
 
-PAGES = ('RESET', 'Загрузка пакетов', 'Управление кешем', 'APN и MMS')
-ALL_PAGES = ('Пакеты', 'RESET', 'Загрузка пакетов', 'Управление кешем',
-             'APN и MMS', 'Журнал операций', 'Настройки', 'О программе')
-FOOTER_PAGES = ('Пакеты', 'RESET', 'Загрузка пакетов', 'Управление кешем', 'APN и MMS')
+PAGES = ('RESET', '下载配置包', '缓存管理', 'APN 与彩信')
+ALL_PAGES = ('配置包', 'RESET', '下载配置包', '缓存管理',
+             'APN 与彩信', '操作日志', '设置', '关于')
+FOOTER_PAGES = ('配置包', 'RESET', '下载配置包', '缓存管理', 'APN 与彩信')
 
 
 def inside(widget, container):
@@ -174,8 +174,8 @@ class AdaptiveLayoutTests(unittest.TestCase):
                               (active, label, str(hit)))
 
     def test_dynamic_apn_buttons_respect_the_focus_gate(self):
-        fixture = ("Ростелеком Мобайл — RT\n  Сотовые данные: internet.rt.ru\n  MMS: mms.rt.ru\n\n"
-                   "Беларусь — МТС\n  Сотовые данные: internet.mts.by\n  MMS: mms.mts.by\n")
+        fixture = ("Rostelecom Mobile — RT\n  蜂窝数据：internet.rt.ru\n  彩信：mms.rt.ru\n\n"
+                   "白俄罗斯 — MTS\n  蜂窝数据：internet.mts.by\n  彩信：mms.mts.by\n")
         core = FakeCore()
         core.APN_HELP_RU = fixture
         root = tk.Tk()
@@ -185,7 +185,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         root.update()
         old_buttons = list(app.apn_operator_buttons.values())
         self.assertTrue(old_buttons)
-        choose = app.apn_country_buttons.get('Беларусь')
+        choose = app.apn_country_buttons.get('白俄罗斯')
         self.assertIsNotNone(choose)
         choose.invoke()
         root.update()
@@ -194,16 +194,16 @@ class AdaptiveLayoutTests(unittest.TestCase):
         for button in old_buttons:
             self.assertFalse(bool(button.winfo_exists()))
             self.assertNotIn(button, app._takefocus_originals)
-        app.show_page('APN и MMS')
+        app.show_page('APN 与彩信')
         root.update()
         self.assertTrue(app._takefocus_allowed(operators[0]._w))
-        app.show_page('Настройки')
+        app.show_page('设置')
         root.update()
         for button in operators:
             self.assertEqual(app._takefocus_allowed(button._w), 0)
 
     def test_focus_gate_rejects_inactive_footer_controls(self):
-        self.app.show_page('APN и MMS')
+        self.app.show_page('APN 与彩信')
         self.settle()
         active = self.app.apn_copy_button
         inactive = self.app.download_button
@@ -221,16 +221,16 @@ class AdaptiveLayoutTests(unittest.TestCase):
         button.focus_set()
         self.root.update()
         self.assertEqual(self.root.focus_get(), button)
-        self.app.show_page('Настройки')
+        self.app.show_page('设置')
         self.settle()
-        self.assertEqual(self.root.focus_get(), self.app.nav['Настройки'])
+        self.assertEqual(self.root.focus_get(), self.app.nav['设置'])
 
     def test_confirmation_hides_and_restores_the_footer_panel(self):
-        self.app.show_page('Управление кешем')
+        self.app.show_page('缓存管理')
         self.settle()
-        footer = self.app._footer_for('Управление кешем')
+        footer = self.app._footer_for('缓存管理')
         replies = []
-        self.app.confirm_inline('Удалить комплект кеша', 'Проверка', 'План', replies.append)
+        self.app.confirm_inline('删除缓存套件', '检查', '计划', replies.append)
         self.settle()
         self.assertIsNotNone(self.app.confirm_overlay)
         self.assertFalse(bool(footer.winfo_manager()))
@@ -247,11 +247,11 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.assertTrue(bool(footer.winfo_manager()))
 
     def test_progress_display_follows_the_window_interpreter(self):
-        self.app.show_page('Загрузка пакетов')
+        self.app.show_page('下载配置包')
         self.settle()
-        self.app.progress_text.set('Проверка отображения прогресса')
+        self.app.progress_text.set('正在检查进度显示')
         self.settle()
-        self.assertIn('Проверка', str(self.app.progress_label.cget('text')))
+        self.assertIn('正在检查', str(self.app.progress_label.cget('text')))
 
     def test_focus_reveal_scrolls_in_both_directions_after_scrolling(self):
         import types
@@ -326,16 +326,16 @@ class AdaptiveLayoutTests(unittest.TestCase):
         a.mode = 'check'
         a.autoload = True
         try:
-            a.set_operation_state('running', 'Активная операция')
-            a.show_page('Управление кешем')
+            a.set_operation_state('running', '进行中的操作')
+            a.show_page('缓存管理')
             self.settle()
             self.assertEqual(a.operation_state, 'running')
-            self.assertIn('Активная операция', a.status.get())
+            self.assertIn('进行中的操作', a.status.get())
             self.assertTrue(getattr(a, 'cache_inventory_pending', False))
             a._refresh_cache_after_switch()
             self.settle()
             self.assertEqual(a.operation_state, 'running')
-            self.assertIn('Активная операция', a.status.get())
+            self.assertIn('进行中的操作', a.status.get())
             self.assertTrue(getattr(a, 'cache_inventory_pending', False))
         finally:
             a.busy = False
@@ -344,7 +344,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             a.cache_inventory_pending = False
 
     def test_progress_bar_does_not_displace_controls(self):
-        self.app.show_page('Загрузка пакетов')
+        self.app.show_page('下载配置包')
         self.settle()
         slot=self.app.progress_slot
         self.assertTrue(slot.winfo_ismapped())
@@ -352,7 +352,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         self.assertLessEqual(slot.winfo_rootx()+slot.winfo_width(),
                              self.root.winfo_rootx()+self.root.winfo_width())
         release = threading.Event()
-        self.app.start('Загрузка пакетов', lambda: release.wait(3), mode='download')
+        self.app.start('下载配置包', lambda: release.wait(3), mode='download')
         try:
             deadline = time.monotonic() + 3
             while not self.app.progress.winfo_ismapped() and time.monotonic() < deadline:
@@ -372,7 +372,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         # Tk 8.6 may leave an off-screen window item at its old allocated
         # width. The finishing pass must stop retrying and still record the
         # layout instead of rescheduling forever inside the event loop.
-        self.app.show_page('Журнал операций')
+        self.app.show_page('操作日志')
         self.settle()
         page=self.app.current_page
         host=self.app.page_host
@@ -416,7 +416,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         # switch; the blue active fill alone marks the current page.
         self.root.focus_force()
         self.root.update()
-        button = self.app.nav['Настройки']
+        button = self.app.nav['设置']
         button.focus_set()
         self.settle()
         if self.root.focus_get() is not button:
@@ -446,7 +446,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
         # final mode depends on the host width, so assert the invariant, not
         # one particular row/column pair.
         self.settle()
-        widgets = list(self._descendants(self.app.pages['Пакеты']))
+        widgets = list(self._descendants(self.app.pages['配置包']))
         entries = [widget for widget in widgets
                    if isinstance(widget, ttk.Entry)
                    and str(widget.cget('textvariable')) == str(self.app.query)]
@@ -455,10 +455,10 @@ class AdaptiveLayoutTests(unittest.TestCase):
         siblings = entry.master.winfo_children()
         buttons = [widget for widget in siblings
                    if isinstance(widget, ttk.Button)
-                   and str(widget.cget('text')) == 'Очистить']
+                   and str(widget.cget('text')) == '清空']
         labels = [widget for widget in siblings
                   if isinstance(widget, ttk.Label)
-                  and 'Поиск пакетов' in str(widget.cget('text'))]
+                  and '搜索配置包' in str(widget.cget('text'))]
         self.assertEqual(len(buttons), 1)
         self.assertEqual(len(labels), 1)
         cells = {}
@@ -490,7 +490,7 @@ class AdaptiveLayoutTests(unittest.TestCase):
             frame = self.app.confirm_frame
             self.assertIsNotNone(frame, action)
             buttons = [w for w in walk(frame) if w.winfo_class() == 'TButton']
-            cancel = next((b for b in buttons if str(b.cget('text')) == 'Отмена'), None)
+            cancel = next((b for b in buttons if str(b.cget('text')) == '取消'), None)
             confirm = next((b for b in buttons if str(b.cget('text')) == action), None)
             self.assertIsNotNone(cancel, action)
             self.assertIsNotNone(confirm, action)
@@ -508,8 +508,8 @@ class AdaptiveLayoutTests(unittest.TestCase):
             self.assertEqual(answers, [False], action)
             self.assertIsNone(self.app.confirm_frame, action)
 
-        for action in ('Привязать пакеты', 'Обновить привязки', 'Откатить обновление',
-                       'Сброс привязок', 'Удалить комплект кеша', 'Очистить кэш пакетов'):
+        for action in ('绑定配置包', '更新绑定', '回退更新',
+                       '重置绑定', '删除缓存套件', '清空配置包缓存'):
             check(action)
 
 if __name__ == '__main__':

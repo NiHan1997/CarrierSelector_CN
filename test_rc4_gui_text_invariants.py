@@ -24,15 +24,15 @@ def descendants(widget):
 class TextInvariantTests(unittest.TestCase):
     def setUp(self):
         self.core = FakeCore()
-        self.core.APN_HELP_RU = "Справка\n" + "\n".join(f"строка {i}" for i in range(200))
+        self.core.APN_HELP_RU = "参考\n" + "\n".join(f"第 {i} 行" for i in range(200))
         self.addCleanup(self.core.tmp.cleanup)
         self.root = tk.Tk()
         self.addCleanup(self._destroy)
         self.app = gui_app.Window(self.root, gui_app.Engine(self.core), autoload=False)
         self.app.set_view(self.app.engine.refresh())
-        self.app.show_page("APN и MMS")
+        self.app.show_page("APN 与彩信")
         self.root.update()
-        self.text = next(w for w in descendants(self.app.pages["APN и MMS"])
+        self.text = next(w for w in descendants(self.app.pages["APN 与彩信"])
                          if w.winfo_class() == "Text")
 
     def _destroy(self):
@@ -81,10 +81,10 @@ class FocusAndKeyboardTests(unittest.TestCase):
     @unittest.skipIf(sys.platform in ("darwin", "win32"), "window system does not expose keyboard focus to off-screen test windows")
     def test_cancel_button_receives_focus_and_escape_cancels(self):
         answers = []
-        self.app.confirm_inline("Удалить комплект кеша", "Проверка", "План", answers.append)
+        self.app.confirm_inline("删除缓存套件", "检查", "计划", answers.append)
         self.root.update()
         cancel = next(w for w in descendants(self.app.confirm_frame)
-                      if w.winfo_class() == "TButton" and w.cget("text") == "Отмена")
+                      if w.winfo_class() == "TButton" and w.cget("text") == "取消")
         self.assertEqual(self.root.focus_get(), cancel)
         self.root.event_generate("<Escape>"); self.root.update()
         self.assertEqual(answers, [False])
@@ -92,10 +92,10 @@ class FocusAndKeyboardTests(unittest.TestCase):
 
     @unittest.skipIf(sys.platform in ("darwin", "win32"), "window system does not expose keyboard focus to off-screen test windows")
     def test_keyboard_activation_of_navigation(self):
-        button = self.app.nav["Настройки"]
+        button = self.app.nav["设置"]
         button.focus_set(); self.root.update()
         button.event_generate("<space>"); self.root.update()
-        self.assertEqual(self.app.current_page, "Настройки")
+        self.assertEqual(self.app.current_page, "设置")
 
     def test_close_is_idempotent(self):
         self.app.close(); self.root.update()

@@ -45,7 +45,7 @@ class LegacyGuiInvariantTests(unittest.TestCase):
 
     def test_close_is_blocked_while_a_write_worker_runs(self):
         release = threading.Event()
-        self.app.start("Привязка пакетов", lambda: release.wait(3), mode="write")
+        self.app.start("绑定配置包", lambda: release.wait(3), mode="write")
         try:
             self.app.close()
             self.assertTrue(self.root.winfo_exists())
@@ -57,16 +57,16 @@ class LegacyGuiInvariantTests(unittest.TestCase):
 
     def test_navigation_is_allowed_during_a_background_read(self):
         release = threading.Event()
-        self.app.start("Чтение устройства", lambda: release.wait(3), mode="read")
+        self.app.start("读取设备", lambda: release.wait(3), mode="read")
         try:
-            self.app.show_page("Настройки")
-            self.assertEqual(self.app.current_page, "Настройки")
+            self.app.show_page("设置")
+            self.assertEqual(self.app.current_page, "设置")
         finally:
             release.set()
             self.wait_idle()
 
     def test_drain_recovers_after_a_render_failure(self):
-        self.app.start("Привязка пакетов", lambda: 0, mode="write")
+        self.app.start("绑定配置包", lambda: 0, mode="write")
         real = self.app._drain_events
         calls = {"n": 0}
         def drain_once():
@@ -81,9 +81,9 @@ class LegacyGuiInvariantTests(unittest.TestCase):
         self.wait_idle()
 
     def test_apn_help_shows_every_operator_section_completely(self):
-        self.app.show_page("APN и MMS")
+        self.app.show_page("APN 与彩信")
         self.root.update()
-        texts = [w for w in descendants(self.app.pages["APN и MMS"]) if w.winfo_class() == "Text"]
+        texts = [w for w in descendants(self.app.pages["APN 与彩信"]) if w.winfo_class() == "Text"]
         self.assertEqual(len(texts), 1)
         text = texts[0]
         # The approved layout shows one operator section at a time; the old
@@ -92,8 +92,8 @@ class LegacyGuiInvariantTests(unittest.TestCase):
         blocks = {}
         for block in carrier_app.APN_HELP_RU.strip().split("\n\n"):
             lines = block.splitlines()
-            if len(lines) > 1 and lines[1].startswith("  Сотовые данные"):
-                blocks[lines[0].removeprefix("Беларусь — ")] = block
+            if len(lines) > 1 and lines[1].startswith("  蜂窝数据"):
+                blocks[lines[0].removeprefix("白俄罗斯 — ")] = block
         self.assertTrue(blocks)
         countries = getattr(self.app, "apn_country_buttons", {})
         self.assertTrue(countries)

@@ -45,7 +45,7 @@ def state_root() -> Path:
     """
     try:
         from carrier_app import state_root as app_state_root
-    except ImportError:  # запуск отдельного инструмента из папки tools
+    except ImportError:  # running standalone tool from tools/
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
         from carrier_app import state_root as app_state_root
     return app_state_root()
@@ -95,9 +95,8 @@ def lock_held() -> bool:
 
 def busy_message() -> str:
     return (
-        "с телефоном уже работает другая копия программы (окно или команда в терминале). "
-        "Дождитесь её завершения и повторите: две операции одновременно могут отменить "
-        "защиту от понижения версии. Телефон не изменён"
+        "已有另一个程序副本（窗口或终端命令）正在操作该手机。"
+        "请等待其完成再重试：同时运行两个操作可能会破坏防降级保护。手机未被更改"
     )
 
 
@@ -116,8 +115,8 @@ def device_operation_lock():
         handle = open(path, "a+b")
     except OSError:
         raise BuildError(
-            "не удалось открыть файл блокировки в папке состояния; "
-            "установка не начата, телефон не изменён") from None
+            "无法在状态目录中打开锁文件；"
+            "安装未开始，手机未被更改") from None
     with contextlib.suppress(OSError):
         os.chmod(path, 0o600)
     try:

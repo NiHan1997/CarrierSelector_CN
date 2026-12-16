@@ -18,9 +18,9 @@ class VirtualIPhoneBenchTests(unittest.TestCase):
     def test_navigation_works_during_background_read(self):
         with VirtualIPhoneBench() as b:
             release=threading.Event()
-            b.app.start('Тестовая фоновая операция',lambda:release.wait(1),mode='read')
-            b.app.show_page('Настройки');b.root_window.update()
-            self.assertEqual(b.app.current_page,'Настройки')
+            b.app.start('测试后台操作',lambda:release.wait(1),mode='read')
+            b.app.show_page('设置');b.root_window.update()
+            self.assertEqual(b.app.current_page,'设置')
             release.set();self.assertTrue(b.pump(2, lambda: not b.app.busy))
             self.assertFalse(b.app.busy)
 
@@ -52,7 +52,7 @@ class VirtualOperationTests(unittest.TestCase):
             self.assertEqual(b.install_first_profile(),0)
             view=b.refresh_view()
             self.assertEqual(view['lines']['kOne']['baseline_profile'],'MTS_ru 73.0')
-            self.assertIn('Не определён',view['lines']['kOne']['native_profile'])
+            self.assertIn('未确定',view['lines']['kOne']['native_profile'])
             # Synthetic firmware metadata ONLY for the simulated phone. It is
             # not evidence of an actual Apple IPSW and must never ship in the app.
             indexes=b.root/'indexes';indexes.mkdir(exist_ok=True)
@@ -63,8 +63,8 @@ class VirtualOperationTests(unittest.TestCase):
             }))
             with patch.dict(os.environ,{'CARRIER_CDN_DISABLE':'0'}):
                 view=b.engine.view()
-            self.assertEqual(view['lines']['kOne']['native_profile'],'MTS_ru 73.0 или новее')
-            self.assertEqual(view['lines']['kTwo']['native_profile'],'MTS_ru 73.0 или новее')
+            self.assertEqual(view['lines']['kOne']['native_profile'],'MTS_ru 73.0 或更高版本')
+            self.assertEqual(view['lines']['kTwo']['native_profile'],'MTS_ru 73.0 或更高版本')
             self.assertEqual(view['lines']['kOne']['baseline_profile'],'MTS_ru 73.0')
 
     def test_reset_through_real_engine_and_fake_transport(self):
@@ -117,11 +117,11 @@ class VirtualLifecycleTests(unittest.TestCase):
     def test_cache_page_refresh_without_phone(self):
         with VirtualIPhoneBench() as b:
             b.phone.absent_now = 1
-            b.app.show_page('Управление кешем')
+            b.app.show_page('缓存管理')
             b.app.refresh_cache_inventory()
             self.assertTrue(b.pump(3, lambda: not b.app.busy))
             self.assertEqual(b.app.cache_rows, {})
-            self.assertIn('Скачанных комплектов', b.app.inventory_summary.cget('text'))
+            self.assertIn('没有已下载的套件', b.app.inventory_summary.cget('text'))
 
 class VirtualIsolationTests(unittest.TestCase):
     def test_dual_sim_read(self):
@@ -173,7 +173,7 @@ class VirtualGuiOperationTests(unittest.TestCase):
                     yield from descendants(child)
 
             buttons = [w for w in descendants(frame)
-                       if w.winfo_class() == "TButton" and w.cget("text") == "Отмена"]
+                       if w.winfo_class() == "TButton" and w.cget("text") == "取消"]
             self.assertEqual(len(buttons), 1)
             buttons[0].invoke()
             self.assertTrue(b.pump(5, lambda: not b.app.busy))

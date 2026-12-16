@@ -759,8 +759,8 @@ class CarrierCatalogTests(unittest.TestCase):
             carrier_app.show_apn_help()
         text = output.getvalue()
         for operator in (
-            "МТС", "МегаФон", "Yota", "Билайн", "T2 / Tele2", "СберМобайл",
-            "Ростелеком Мобайл", "Т-Банк Мобайл", "ВТБ Мобайл", "Газпромбанк Мобайл",
+            "MTS", "MegaFon", "Yota", "Beeline", "T2 / Tele2", "SberMobile",
+            "Rostelecom Mobile", "T-Bank Mobile", "VTB Mobile", "Gazprombank Mobile",
         ):
             self.assertIn(operator, text)
         self.assertIn("internet.mts.ru", text)
@@ -779,43 +779,42 @@ class CarrierCatalogTests(unittest.TestCase):
         text = carrier_app.APN_HELP_RU
         self.assertEqual(reference.rstrip("\n"), text.rstrip("\n"))
         self.assertNotIn("APN кратко", text)
-        self.assertEqual(13, sum(1 for line in text.splitlines() if line.startswith("  MMS:")),
+        self.assertEqual(13, sum(1 for line in text.splitlines() if line.startswith("  彩信：")),
                          "у каждого из 13 операторов должен быть раздел MMS")
-        for operator in ("МТС", "МегаФон", "Yota", "Билайн", "T2 / Tele2", "СберМобайл",
-                         "Ростелеком Мобайл", "Т-Банк Мобайл", "ВТБ Мобайл",
-                         "Газпромбанк Мобайл", "Беларусь — МТС BY", "Беларусь — A1",
-                         "Беларусь — life:)"):
+        for operator in ("MTS", "MegaFon", "Yota", "Beeline", "T2 / Tele2", "SberMobile",
+                         "Rostelecom Mobile", "T-Bank Mobile", "VTB Mobile",
+                         "Gazprombank Mobile", "白俄罗斯 — MTS BY", "白俄罗斯 — A1",
+                         "白俄罗斯 — life:)"):
             self.assertIn(operator, text, operator)
         self.assertGreaterEqual(text.count("MMSC"), 8)
-        self.assertGreaterEqual(text.count("прокси"), 8)
-        self.assertGreaterEqual(text.count("размер"), 8)
+        self.assertGreaterEqual(text.count("代理"), 8)
+        self.assertGreaterEqual(text.count("彩信最大尺寸"), 8)
         self.assertTrue(text.rstrip().endswith(
-            "Остальные APN сверены с официальными\n"
-            "справочными страницами соответствующих операторов."))
+            "的主要参数均读取自内置 Apple 运营商配置包；其余 APN 均已与对应运营商官方支持页面核对。"))
 
     @requires_full_catalog
     def test_apn_help_belarus_matches_apple_bundles(self):
         """v6.2: Belarus values in item 6 are exactly those in Apple's own bundles."""
         text = carrier_app.APN_HELP_RU
-        self.assertIn("APN и MMS операторов России и Беларуси", text)
+        self.assertIn("俄罗斯与白俄罗斯运营商 APN 与彩信设置", text)
         root = Path(carrier_app.bundle_path("ios2721-v53/MTS_by.bundle")).parent
-        for name, title in (("MTS_by", "Беларусь — МТС BY"), ("mobilkom_by", "Беларусь — A1"),
-                            ("life_by", "Беларусь — life:)")):
+        for name, title in (("MTS_by", "白俄罗斯 — MTS BY"), ("mobilkom_by", "白俄罗斯 — A1"),
+                            ("life_by", "白俄罗斯 — life:)")):
             self.assertIn(title, text)
             section = text.split(title, 1)[1].split("\n\n", 1)[0]
             data = plistlib.loads((root / f"{name}.bundle" / "carrier.plist").read_bytes())
             internet = next(a for a in data["apns"] if int(a.get("type-mask", 0)) & 1)
             mms = next(a for a in data["apns"] if int(a.get("type-mask", 0)) & 4)
-            first, second = section.split("\n  MMS:", 1)
-            self.assertIn(f"Режим модема: {internet['apn']} ", first)
+            first, second = section.split("\n  彩信：", 1)
+            self.assertIn(f"蜂窝数据 / LTE / 个人热点：{internet['apn']} ", first)
             self.assertIn(f"APN {mms['apn']} ", second)
             if internet.get("username"):
-                self.assertIn(f"пользователь {internet['username']} · пароль {internet['password']}", first)
+                self.assertIn(f"用户名 {internet['username']} · 密码 {internet['password']}", first)
             else:
-                self.assertIn("имя и пароль пустые", first)
+                self.assertIn("用户名和密码留空", first)
             self.assertIn(f"MMSC {data['MMS']['MMSC']} ", second)
-            self.assertIn(f"прокси {data['MMS']['Proxy']} ", second)
-            self.assertIn(f"размер {data['MMS']['MaxMessageSize']}", second)
+            self.assertIn(f"代理 {data['MMS']['Proxy']} ", second)
+            self.assertIn(f"彩信最大尺寸 {data['MMS']['MaxMessageSize']}", second)
 
     def test_mts_telia_hint(self):
         """v6.2: on a model without Telia_dk 68.0 an MTS user searching Telia is
@@ -825,7 +824,7 @@ class CarrierCatalogTests(unittest.TestCase):
         t68 = {"identifier": "com.apple.Telia_dk", "version": "68.0"}
         mts = {"mcc": "250", "mnc": "01"}
         hint = carrier_app.mts_telia_hint([t73, ro], mts, "Telia dk")
-        self.assertIn("Telia_dk 68.0 для этой модели нет", hint)
+        self.assertIn("此机型没有 Telia_dk 68.0", hint)
         self.assertIn("Vodafone_ro 73.0", hint)
         self.assertNotIn("Vodafone_ro", carrier_app.mts_telia_hint([t73], mts, "telia"))
         self.assertEqual(carrier_app.mts_telia_hint([t68, t73, ro], mts, "Telia"), "")
@@ -946,10 +945,10 @@ class DualLineExecutionTests(unittest.IsolatedAsyncioTestCase):
                 contextlib.redirect_stdout(output):
             self.assertEqual(await carrier_app.execute_plan(plan), 3)
         text = output.getvalue()
-        self.assertNotIn("Готово.", text)
-        self.assertIn("Телефон уже изменён", text)
-        self.assertIn("локальное состояние сохранено не полностью", text)
-        self.assertIn("более\nстарую версию", text)
+        self.assertNotIn("完成。", text)
+        self.assertIn("配置文件已安装并确认", text)
+        self.assertIn("本地状态未能完整保存", text)
+        self.assertIn("更旧版本", text)
 
     async def test_receipt_failure_with_a_durable_bound_record_is_reported_accurately(self):
         """R45-3: сохранённая привязка не называется потерянной."""
@@ -984,9 +983,9 @@ class DualLineExecutionTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(carrier_app.load_binding(dict(first, bundle_version="74.0"))["status"],
                              carrier_app.BINDING_BOUND)
         text = output.getvalue()
-        self.assertIn("квитанция проверки не сохранилась, но запись привязки сохранена", text)
-        self.assertNotIn("состояние привязки не сохранено", text)
-        self.assertNotIn("Готово.", text)
+        self.assertIn("未能保存校验回执，但绑定记录已保存", text)
+        self.assertNotIn("绑定记录未保存", text)
+        self.assertNotIn("完成。", text)
 
     async def test_failed_bound_write_is_reported_and_still_refuses_a_lower_version(self):
         """Q-CORE-02: успех не объявляется, а наблюдённый профиль не теряется."""
@@ -1019,9 +1018,9 @@ class DualLineExecutionTests(unittest.IsolatedAsyncioTestCase):
                 contextlib.redirect_stdout(output):
             self.assertEqual(await carrier_app.execute_plan(plan), 3)
             text = output.getvalue()
-            self.assertNotIn("Готово.", text)
-            self.assertIn("Телефон уже изменён", text)
-            self.assertNotIn("установка не начата", text)
+            self.assertNotIn("完成。", text)
+            self.assertIn("手机已被更改", text)
+            self.assertNotIn("安装未开始", text)
             # Следующий запуск читает только диск: квитанция наблюдения на месте.
             observed = dict(first, bundle_version="74.0")
             self.assertEqual(carrier_app.load_binding(observed)["status"],
@@ -1154,7 +1153,7 @@ class DualLineExecutionTests(unittest.IsolatedAsyncioTestCase):
                 contextlib.redirect_stdout(output):
             result = await carrier_app.execute_plan(plan)
         self.assertEqual(verified.await_count, 1)          # проверка всё равно выполнена
-        self.assertIn("После перезагрузки подтверждены", output.getvalue())
+        self.assertIn("重启后已确认", output.getvalue())
         self.assertNotIn("Traceback", output.getvalue())
         self.assertEqual(result, 0)
 
@@ -1642,10 +1641,10 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
                 sent.assert_not_awaited()
                 restarted.assert_not_awaited()
         message = str(caught.exception)
-        self.assertIn("результат неизвестен", message)
-        self.assertIn("Пункт 4 только читает телефон", message)
-        self.assertIn("сброс (пункт 3)", message)
-        self.assertIn("Телефон не изменён", message)
+        self.assertIn("结果未知", message)
+        self.assertIn("选项 4 仅读取手机状态", message)
+        self.assertIn("重置（选项 3）", message)
+        self.assertIn("手机未被更改", message)
         self.assertEqual(list(self.root.glob(".*-install.once")), [], "маркер не создан")
         self.assertEqual(carrier_app.load_binding(first)["status"], carrier_app.BINDING_PENDING)
 
@@ -1688,8 +1687,8 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
                 contextlib.redirect_stdout(output):
             self.assertEqual(await carrier_app.execute_plan(plan), 3)
         text = output.getvalue()
-        self.assertIn("Телефон уже изменён", text)
-        self.assertNotIn("Готово.", text)
+        self.assertIn("配置文件已安装并确认", text)
+        self.assertNotIn("完成。", text)
         self.assertIsNone(carrier_app.load_verified_evidence(first),
                           "квитанция действительно не сохранилась")
         self.assertEqual(carrier_app.load_binding(first)["status"], carrier_app.BINDING_PENDING)
@@ -1706,7 +1705,7 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
                 await carrier_app.execute_plan(next_plan)
             sent.assert_not_awaited()
             restarted.assert_not_awaited()
-        self.assertIn("результат неизвестен", str(caught.exception))
+        self.assertIn("结果未知", str(caught.exception))
         self.assertEqual(sorted(self.root.glob(".*-install.once")), markers_before,
                          "новый маркер не создан")
         self.assertEqual(carrier_app.load_binding(first)["attempt"], attempt,
@@ -1727,7 +1726,7 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
                 mock.patch("carrier_app.log_overview"), \
                 contextlib.redirect_stdout(output):
             carrier_app.current_profiles({})
-        self.assertIn("запись не выполнялась", output.getvalue())
+        self.assertIn("未执行写入", output.getvalue())
         self.assertEqual(path.read_bytes(), before, "проверка не меняет запись")
         self.assertFalse(carrier_app.evidence_path(installed).exists(),
                          "квитанцию проверка не создаёт")
@@ -1735,10 +1734,10 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(carrier_app.BuildError) as caught:
             carrier_app.refuse_unresolved_attempt(installed, "Telia_dk 73.0")
         message = str(caught.exception)
-        self.assertIn("Пункт 4 только читает телефон", message)
-        self.assertIn("подтверждением не считается", message)
-        self.assertNotIn("запись обновится", message)
-        self.assertNotIn("iPhone не показал профиль", message)
+        self.assertIn("选项 4 仅读取手机状态", message)
+        self.assertIn("并不视为确认", message)
+        self.assertNotIn("记录将更新", message)
+        self.assertNotIn("iPhone 未显示配置文件", message)
 
     # -- (d) доказуемая неотправка восстанавливает, неизвестная — нет ------
     async def test_provable_no_send_restores_the_predecessor_but_unknown_send_keeps_intent(self):
@@ -1783,7 +1782,7 @@ class UnresolvedAttemptGateTests(unittest.IsolatedAsyncioTestCase):
         path.write_text(json.dumps(stale), encoding="utf-8")
         with self.assertRaises(carrier_app.BuildError) as caught:
             carrier_app.refuse_unresolved_attempt(observed, "Telia_dk 68.0")
-        self.assertIn("результат неизвестен", str(caught.exception))
+        self.assertIn("结果未知", str(caught.exception))
         path.write_text("{не json", encoding="utf-8")
         with self.assertRaises(carrier_app.BindingRecordError):
             carrier_app.refuse_unresolved_attempt(observed, "Telia_dk 68.0")
@@ -1912,7 +1911,7 @@ class DowngradeGuardTests(unittest.TestCase):
         # be a drifted record, so the gate stays closed on the safe side.
         carrier_app.save_binding(self.state(), carrier_app.BINDING_BOUND,
                                  {"bundle_identifier": "com.apple.Vodafone_tr", "bundle_version": "73.0"})
-        with self.assertRaisesRegex(carrier_app.BuildError, "Привязка пакета к SIM не подтверждена"):
+        with self.assertRaisesRegex(carrier_app.BuildError, "SIM 卡绑定状态未确认"):
             self.guard(self.state())
         # ... and a package newer than the record is still accepted.
         carrier_app.refuse_downgrade_over_own_package(self.state(), "com.apple.Telia_dk", "74.0",
@@ -1971,14 +1970,14 @@ class DowngradeGuardTests(unittest.TestCase):
         state = self.state("com.apple.Vodafone_tr", "73.0")
         carrier_app.save_binding(state, carrier_app.BINDING_BOUND,
                                  {"bundle_identifier": "com.apple.Vodafone_tr", "bundle_version": "73.0"})
-        with self.assertRaisesRegex(carrier_app.BuildError, "версия .* не читается"):
+        with self.assertRaisesRegex(carrier_app.BuildError, "版本号无法读取"):
             self.guard(state, "not-a-version")
 
     def test_ledger_without_any_orderable_version_is_not_permission(self):
         state = self.state()
         carrier_app.save_binding(state, carrier_app.BINDING_PENDING,
                                  {"bundle_identifier": "com.apple.Telia_dk", "bundle_version": ""})
-        with self.assertRaisesRegex(carrier_app.BuildError, "версию прочитать не удалось"):
+        with self.assertRaisesRegex(carrier_app.BuildError, "无法读取其版本号"):
             self.guard(state, "68.0")
 
     def test_predecessor_rises_to_the_live_version_after_a_bound_record(self):
@@ -2001,7 +2000,7 @@ class DowngradeGuardTests(unittest.TestCase):
         state = self.state()
         carrier_app.save_binding(state, carrier_app.BINDING_UNBOUND, reason="reset-confirmed")
         with mock.patch("carrier_app.write_receipt", side_effect=OSError("disk full")):
-            with self.assertRaisesRegex(carrier_app.BuildError, "установка не начата"):
+            with self.assertRaisesRegex(carrier_app.BuildError, "安装未开始"):
                 carrier_app.save_binding(state, carrier_app.BINDING_PENDING,
                                          {"bundle_identifier": "com.apple.Telia_dk",
                                           "bundle_version": "68.0"}, required=True)
@@ -2094,7 +2093,7 @@ class DeviceSerializationTests(unittest.TestCase):
                                   carrier_app.restore_interactive,
                                   carrier_app.reset_interactive):
                     with self.assertRaisesRegex(carrier_app.DeviceBusyError,
-                                                "Телефон не изменён"):
+                                                "手机未被更改"):
                         operation({})
         blocked.assert_not_called()
 
@@ -2163,7 +2162,7 @@ class BindingCompatibilityTests(unittest.TestCase):
         path.write_text("{это не JSON", encoding="utf-8")
         with self.assertRaises(carrier_app.BindingRecordError):
             carrier_app.load_binding(state)
-        with self.assertRaisesRegex(carrier_app.BuildError, "Телефон не изменён"):
+        with self.assertRaisesRegex(carrier_app.BuildError, "手机未被更改"):
             self.guard(state)
 
     def test_unreadable_binding_file_is_refused(self):
@@ -2202,9 +2201,9 @@ class BindingCompatibilityTests(unittest.TestCase):
         path.write_bytes(b'{"format": 1, "status": "\xff\xfe"}')
         with self.assertRaises(carrier_app.BindingRecordError) as caught:
             carrier_app.load_binding(state)
-        self.assertIn("Телефон не изменён", str(caught.exception))
+        self.assertIn("手机未被更改", str(caught.exception))
         # Сообщение должно указывать на запись этой SIM, а не на всю папку.
-        self.assertIn("этой SIM", str(caught.exception))
+        self.assertIn("此 SIM 卡", str(caught.exception))
         with self.assertRaises(carrier_app.BuildError):
             self.guard(state)
 
@@ -2307,9 +2306,9 @@ class VerifiedEvidenceTests(unittest.TestCase):
                 carrier_app.save_binding(observed, carrier_app.BINDING_BOUND, identity=observed,
                                          reason="install-verified", required=True, after_send=True)
         message = str(caught.exception)
-        self.assertIn("Телефон уже изменён", message)
-        self.assertNotIn("установка не начата", message)
-        self.assertNotIn("телефон не изменён", message)
+        self.assertIn("手机已被更改", message)
+        self.assertNotIn("安装未开始", message)
+        self.assertNotIn("手机未被更改", message)
         # Следующий запуск читает только диск и обязан отказать более старой версии.
         self.assertEqual(carrier_app.load_binding(observed)["status"], carrier_app.BINDING_PENDING)
         with self.assertRaises(carrier_app.BuildError):
@@ -2426,14 +2425,14 @@ class VerifiedEvidenceTests(unittest.TestCase):
         with mock.patch.object(carrier_app, "write_receipt", side_effect=OSError("disk full")):
             with self.assertRaises(carrier_app.BuildError) as caught:
                 carrier_app.record_verified_evidence(observed, observed)
-        self.assertIn("Телефон уже изменён", str(caught.exception))
+        self.assertIn("手机已被更改", str(caught.exception))
         self.assertIsNone(carrier_app.load_verified_evidence(observed))
         # R5: наблюдение не сохранилось, поэтому исход попытки неизвестен.
         # Прежнее разрешение 73.5 здесь было дефектом: гейт обязан отказать,
         # пока попытка не разрешена проверкой, привязкой или сбросом.
         with self.assertRaises(carrier_app.BuildError) as blocked:
             carrier_app.refuse_unresolved_attempt(observed, "Telia_dk 73.5")
-        self.assertIn("результат неизвестен", str(blocked.exception))
+        self.assertIn("结果未知", str(blocked.exception))
 
     # -- (8) повреждённая квитанция закрывает проверку ---------------------
     def test_corrupted_evidence_fails_closed(self):
@@ -2466,8 +2465,8 @@ class VerifiedEvidenceTests(unittest.TestCase):
                 carrier_app.save_binding(state, carrier_app.BINDING_BOUND, identity=state,
                                          reason="install-verified", required=True,
                                          after_send=True)
-        self.assertIn("не подтвердилась", str(caught.exception))
-        self.assertIn("Телефон уже изменён", str(caught.exception))
+        self.assertIn("无法校验", str(caught.exception))
+        self.assertIn("手机已被更改", str(caught.exception))
 
     def test_pre_send_message_still_says_nothing_was_sent(self):
         state = self.state()
@@ -2477,8 +2476,8 @@ class VerifiedEvidenceTests(unittest.TestCase):
                                          identity={"bundle_identifier": "com.apple.X",
                                                    "bundle_version": "70.0"}, required=True)
         message = str(caught.exception)
-        self.assertIn("телефон не изменён", message)
-        self.assertNotIn("Телефон уже изменён", message)
+        self.assertIn("手机未被更改", message)
+        self.assertNotIn("手机已被更改", message)
 
 
 class ErrorOutputPrivacyTests(unittest.TestCase):
@@ -2490,7 +2489,7 @@ class ErrorOutputPrivacyTests(unittest.TestCase):
     def assert_no_identifiers(self, text: str) -> None:
         self.assertNotIn("001A2B3C4D5E6F70", text)
         self.assertNotIn(self.IMSI, text)
-        self.assertIn("<скрыто>", text)
+        self.assertIn("<已隐藏>", text)
 
     def test_every_explain_error_branch_is_scrubbed(self):
         for exc in (RuntimeError(f"udid {self.UDID} imsi {self.IMSI}"),
@@ -2511,7 +2510,7 @@ class ErrorOutputPrivacyTests(unittest.TestCase):
                 mock.patch("builtins.input", side_effect=["5", "", "0"]), \
                 contextlib.redirect_stdout(output):
             carrier_app.run_menu()
-        self.assertIn("ОШИБКА", output.getvalue())
+        self.assertIn("错误：", output.getvalue())
         self.assert_no_identifiers(output.getvalue())
 
 

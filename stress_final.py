@@ -18,8 +18,8 @@ import tkinter as tk
 import gui_app
 from test_gui_backend import FakeCore
 
-PAGES = ('Пакеты', 'RESET', 'Загрузка пакетов', 'Управление кешем',
-         'APN и MMS', 'Журнал операций', 'Настройки', 'О программе')
+PAGES = ('配置包', 'RESET', '下载配置包', '缓存管理',
+         'APN 与彩信', '操作日志', '设置', '关于')
 
 
 def after_tokens(root):
@@ -221,7 +221,7 @@ def main() -> int:
     report['panels_after_themes'] = len(app.rounded_panels)
 
     # 5. Journal bursts: the display keeps the newest 2000 entries.
-    app.show_page('Журнал операций')
+    app.show_page('操作日志')
     root.update()
     live = app.live_log
     for index in range(counts['journal']):
@@ -238,17 +238,17 @@ def main() -> int:
     report['page_entries'] = len(getattr(app, '_log_text_entries', []))
 
     # 6. Confirmation dialogs.
-    app.show_page('Управление кешем')
+    app.show_page('缓存管理')
     for _ in range(counts['confirm']):
         answers = []
-        app.confirm_inline('Удалить комплект кеша', 'Проверка', 'План', answers.append)
+        app.confirm_inline('删除缓存套件', '检查', '计划', answers.append)
 
         def descendants(widget):
             for child in widget.winfo_children():
                 yield child
                 yield from descendants(child)
         cancel = next(w for w in descendants(app.confirm_frame)
-                      if w.winfo_class() == 'TButton' and w.cget('text') == 'Отмена')
+                      if w.winfo_class() == 'TButton' and w.cget('text') == '取消')
         cancel.invoke()
         root.update_idletasks()
         if answers != [False]:

@@ -146,7 +146,7 @@ def recover_catalog(backup: Path, archive: Path) -> None:
         except OSError:
             pass  # Both copies remain at the backup and quarantine paths.
         raise
-    print(f"Незавершённый каталог сохранён: {quarantine}")
+    print(f"未完成的目录已保存：{quarantine}")
 
 
 def main(argv: list[str]) -> int:
@@ -155,24 +155,24 @@ def main(argv: list[str]) -> int:
     if backup.exists() and not TARGET.exists():
         os.replace(backup, TARGET)
     if not backup.exists() and (TARGET / "catalog.json").is_file() and not force:
-        print(f"Каталог уже на месте: {TARGET}")
+        print(f"目录已就位：{TARGET}")
         return 0
     with tempfile.TemporaryDirectory(dir=TARGET.parent, prefix=".catalog-staging-") as temp:
         archive = Path(temp) / CATALOG_FILE
-        print(f"Скачиваю {CATALOG_URL}")
+        print(f"正在下载 {CATALOG_URL}")
         actual = download(CATALOG_URL, archive)
         if actual != CATALOG_SHA256:
-            raise SystemExit(f"SHA-256 не совпадает: {actual}, ожидалось {CATALOG_SHA256}")
+            raise SystemExit(f"SHA-256 不匹配：{actual}，预期 {CATALOG_SHA256}")
         if backup.exists() and TARGET.exists():
             recover_catalog(backup, archive)
             if (TARGET / "catalog.json").is_file() and not force:
-                print(f"Каталог уже на месте: {TARGET}")
+                print(f"目录已就位：{TARGET}")
                 return 0
         staging = Path(temp) / "extract"
         safe_extract(archive, staging)
         prepared = staging / "embedded_catalog"
         if not (prepared / "catalog.json").is_file():
-            raise SystemExit("В загруженном каталоге отсутствует catalog.json")
+            raise SystemExit("下载的目录中缺少 catalog.json")
         had_target = TARGET.exists()
         if had_target:
             os.replace(TARGET, backup)
@@ -184,7 +184,7 @@ def main(argv: list[str]) -> int:
             raise
         if had_target:
             shutil.rmtree(backup)
-    print(f"Каталог распакован: {TARGET}")
+    print(f"目录已解压：{TARGET}")
     return 0
 
 

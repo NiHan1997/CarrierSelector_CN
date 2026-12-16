@@ -14,10 +14,10 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 
 def slug(text: str) -> str:
-    table = {"Пакеты": "packages", "Текущие профили": "profiles", "RESET": "reset",
-             "Загрузка пакетов": "download", "Управление кешем": "cache",
-             "APN и MMS": "apn", "Журнал операций": "journal", "Настройки": "settings",
-             "О программе": "about"}
+    table = {"配置包": "packages", "当前配置文件": "profiles", "RESET": "reset",
+             "下载配置包": "download", "缓存管理": "cache",
+             "APN 与彩信": "apn", "操作日志": "journal", "设置": "settings",
+             "关于": "about"}
     return table.get(text, re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-"))
 
 
@@ -46,11 +46,11 @@ with VirtualIPhoneBench(dual_sim=True, visible=True) as bench:
         root.update()
         for page in app.pages:
             app.show_page(page)
-            if page == "Управление кешем":
+            if page == "缓存管理":
                 bench.pump(5.0, lambda: not app.busy)
             root.update()
             shot(f"{theme}-{slug(page)}.png")
-        app.show_page("Пакеты")
+        app.show_page("配置包")
         app.filter_slot.set("SIM 2")
         root.update()
         rows = app.tree.get_children()
@@ -68,7 +68,7 @@ with VirtualIPhoneBench(dual_sim=True, visible=True) as bench:
             root.update()
             shot(f"{theme}-packages-sim1-full-note.png")
     # A real confirmation dialog with an independent package per SIM.
-    app.theme.set("dark"); app.configure_style(); app.show_page("Пакеты"); root.update()
+    app.theme.set("dark"); app.configure_style(); app.show_page("配置包"); root.update()
     first = app.choice_maps.get("kOne", {})
     second = app.choice_maps.get("kTwo", {})
     if first:
@@ -78,7 +78,7 @@ with VirtualIPhoneBench(dual_sim=True, visible=True) as bench:
         app.plan_vars["kTwo"].set(labels[1] if len(labels) > 1 else labels[0])
     root.update()
     answers = []
-    app.confirm_dialog("INSTALL", "Проверьте план установки.", __import__("threading").Event(), answers)
+    app.confirm_dialog("INSTALL", "请确认安装计划。", __import__("threading").Event(), answers)
     root.update()
     shot("dark-install-confirmation.png")
     app.pending_confirm(False)

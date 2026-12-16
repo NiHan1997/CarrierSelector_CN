@@ -96,11 +96,10 @@ async def read_states() -> dict[str, object]:
     usb = [device for device in devices if device.connection_type == "USB"]
     if not usb:
         raise RuntimeError(
-            "iPhone не найден по USB: подключите кабель, разблокируйте iPhone "
-            "и подтвердите «Доверять этому компьютеру»"
+            "未通过 USB 找到 iPhone：请连接数据线、解锁 iPhone 并点击「信任此电脑」"
         )
     if len(usb) > 1:
-        raise RuntimeError("подключено несколько iPhone по USB; оставьте один")
+        raise RuntimeError("检测到多台通过 USB 连接的 iPhone；请仅保留一台")
     device = await asyncio.wait_for(
         create_using_usbmux(
             serial=usb[0].serial,

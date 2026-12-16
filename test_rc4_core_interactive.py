@@ -62,11 +62,11 @@ class DownloadTests(unittest.TestCase):
         code, out = self.run_download(integration)
         self.assertEqual(code, 0)
         self.assertEqual(integration.provider_obj.calls, ["cdn/a", "cdn/b"])
-        self.assertIn("успешно 2", out)
+        self.assertIn("成功 2", out)
         failing = FakeIntegration(self.rows(), fail={"cdn/b"})
         code, out = self.run_download(failing)
         self.assertEqual(code, 2)
-        self.assertIn("ошибок 1", out)
+        self.assertIn("失败 1", out)
 
     def test_cancel_and_unavailable_provider(self):
         integration = FakeIntegration(self.rows())
@@ -79,7 +79,7 @@ class DownloadTests(unittest.TestCase):
         error = FakeIntegration([], error=RuntimeError("index"))
         code, out = self.run_download(error)
         self.assertEqual(code, 2)
-        self.assertIn("динамический каталог", out)
+        self.assertIn("动态目录", out)
         empty = FakeIntegration([])
         self.assertEqual(self.run_download(empty)[0], 0)
 
@@ -102,7 +102,7 @@ class CacheTests(unittest.TestCase):
             code, out = self.run_cache()
             self.assertEqual(code, 0)
             self.assertEqual(list(Path(temp).iterdir()), [])
-            self.assertIn("очищен", out)
+            self.assertIn("已清空", out)
 
     def test_cache_cancel_unsafe_and_error_paths(self):
         self.assertEqual(self.run_cache(answer="")[0], 0)
@@ -176,7 +176,7 @@ class AuditTests(unittest.TestCase):
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             carrier_app.audit_catalog(catalog)
-        self.assertIn("Проверено профилей", output.getvalue())
+        self.assertIn("已校验配置文件", output.getvalue())
 
 
 if __name__ == "__main__":

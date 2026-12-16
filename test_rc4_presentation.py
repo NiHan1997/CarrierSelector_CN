@@ -36,40 +36,40 @@ class RC4PresentationTests(unittest.TestCase):
         a=self.app
         for theme in ('dark','light'):
             a.theme.set(theme);a.configure_style();self.root.update()
-            a.busy=True;a.mode='write';a.operation_label='Привязка пакетов'
+            a.busy=True;a.mode='write';a.operation_label='绑定配置包'
             try:
                 before=self.geometry()
-                a.emit('  Отменить можно на следующем шаге: не вводите INSTALL.\n')
+                a.emit('  可在下一步取消：不要输入 INSTALL。\n')
                 a.drain();self.root.update()
                 self.assertNotIn('INSTALL',a.status.get())
-                self.assertIn('окне подтверждения',a.status.get())
+                self.assertIn('确认窗口',a.status.get())
                 self.assertNotIn('INSTALL', ''.join(a.log))
                 displayed=str(a.status_label.cget('text'))
-                self.assertIn('окне подтверждения',displayed.replace('\n',' '))
+                self.assertIn('确认窗口',displayed.replace('\n',' '))
                 self.assertNotIn('…',displayed)
                 self.assertLessEqual(len(displayed.splitlines()),2)
                 font=nametofont('TkDefaultFont')
                 self.assertTrue(all(font.measure(line)<=a.status_label.winfo_width()-4 for line in displayed.splitlines()))
                 self.assertEqual(self.geometry(),before)
-                a.emit('Очень длинное сообщение о проверке пакета '*30)
+                a.emit('一条非常长用于测试状态栏截断与换行的配置包校验日志消息 '*30)
                 a.drain();self.root.update()
                 displayed=str(a.status_label.cget('text'))
                 self.assertTrue(displayed.endswith('…'),
                                 (len(displayed), displayed[-60:], a.status_label.winfo_width(),
                                  font.measure(displayed)))
                 self.assertTrue(all(font.measure(line)<=a.status_label.winfo_width()-4 for line in displayed.splitlines()))
-                self.assertIn('Очень длинное сообщение', ''.join(a.log))
+                self.assertIn('一条非常长', ''.join(a.log))
                 self.assertEqual(self.geometry(),before)
             finally:a.busy=False;a.mode=''
 
     def test_rollback_restart_messages_are_numbered_only_for_rollback(self):
         a=self.app
-        cases=(('Пакеты сброса отправлены. Перезагружаю iPhone один раз...', 'Перезагрузка 1 из 2'),
-               ('Пакеты отправлены. Перезагружаю iPhone один раз...', 'Перезагрузка 2 из 2'))
+        cases=(('重置配置包已发送。正在重启 iPhone 一次...', '正在重启（第 1/2 次）'),
+               ('配置包已发送。正在重启 iPhone 一次...', '正在重启（第 2/2 次）'))
         self.core.log=Mock()
         for theme in ('dark','light'):
             a.theme.set(theme);a.configure_style();self.root.update()
-            a.busy=True;a.mode='write';a.operation_label='Откат обновления'
+            a.busy=True;a.mode='write';a.operation_label='回退更新'
             try:
                 before=self.geometry()
                 for raw,expected in cases:
@@ -82,15 +82,15 @@ class RC4PresentationTests(unittest.TestCase):
                         self.assertIn(expected,str(a.status_label.cget('text')).replace('\n',' '))
                         self.assertIn(expected,a.log[-1])
                         self.assertIn(expected,self.core.log.call_args.kwargs['message'])
-                        self.assertNotIn('один раз',a.status.get())
+                        self.assertNotIn('一次',a.status.get())
                         self.assertEqual(self.geometry(),before)
-                for label in ('Сброс привязок','Привязка пакетов','Обновление привязок'):
+                for label in ('重置绑定','绑定配置包','更新绑定'):
                     a.operation_label=label
-                    raw=cases[0 if label=='Сброс привязок' else 1][0]
+                    raw=cases[0 if label=='重置绑定' else 1][0]
                     a.emit(raw+'\n');a.drain();self.root.update()
                     self.assertIn(raw,a.status.get())
                     self.assertIn(raw,a.log[-1])
-                    self.assertNotIn('из 2',a.status.get())
+                    self.assertNotIn('/2',a.status.get())
             finally:a.busy=False;a.mode='';a.operation_label=''
 
     def test_resumed_rollback_discloses_only_one_restart(self):
@@ -101,13 +101,13 @@ class RC4PresentationTests(unittest.TestCase):
         try:
             labels='\n'.join(str(w.cget('text')) for w in descendants(a.confirm_frame)
                              if w.winfo_class()=='TLabel')
-            self.assertIn('без повторного RESET',labels)
-            self.assertIn('одна перезагрузка',labels)
+            self.assertIn('无需再次执行 RESET',labels)
+            self.assertIn('重启一次',labels)
         finally:a.pending_confirm(False);self.root.update()
-        a.busy=True;a.mode='write';a.operation_label='Продолжение отката'
+        a.busy=True;a.mode='write';a.operation_label='继续回退'
         try:
-            a.emit('Пакеты отправлены. Перезагружаю iPhone один раз...');a.drain();self.root.update()
-            self.assertIn('Перезагрузка 1 из 1',a.status.get())
+            a.emit('配置包已发送。正在重启 iPhone 一次...');a.drain();self.root.update()
+            self.assertIn('正在重启（第 1/1 次）',a.status.get())
         finally:a.busy=False;a.mode='';a.operation_label=''
 
     def test_rollback_confirmation_explains_two_planned_restarts(self):
@@ -118,22 +118,22 @@ class RC4PresentationTests(unittest.TestCase):
         try:
             labels='\n'.join(str(w.cget('text')) for w in descendants(a.confirm_frame)
                              if w.winfo_class()=='TLabel')
-            self.assertIn('две перезагрузки',labels)
+            self.assertIn('重启 iPhone 两次',labels)
             self._assert_confirmation_visible()
         finally:a.pending_confirm(False);self.root.update()
 
     def test_install_confirmation_warning_wraps_and_uses_ui_font(self):
         from tkinter.font import nametofont
         a=self.app
-        warning='⚠ С MTS_ua 73.0 звонков по Wi-Fi на МТС не будет: шлюз принимает только шифры AES-128/SHA2-256/DH14 или AES-256/SHA1/DH14, а в этом профиле их нет. 5G и VoLTE это не касается. Для звонков по Wi-Fi подходят Vodafone_tr, Vodafone_ro и Telia_dk 62.0/68.0.'
+        warning='⚠ 使用 MTS_ua 73.0 时 MTS 将不支持 Wi-Fi 通话：网关仅接受 AES-128/SHA2-256/DH14 或 AES-256/SHA1/DH14 加密套件，而此配置包不包含这些套件。5G 和 VoLTE 不受影响。如需 Wi-Fi 通话，请选择 Vodafone_tr、Vodafone_ro 或 Telia_dk 62.0/68.0。'
         for theme in ('dark','light'):
             a.theme.set(theme);a.configure_style();self.root.update()
             answer=[]
-            a.confirm_sim_cards('Привязать пакеты','Подтвердите установку.',[{
-                'title':'SIM 1 · МТС','status':'Будет установлено','current':'Vodafone_tr 73.0',
-                'proposed':'MTS_ua 73.0','compatibility':'выбранный пакет совместим с платой',
-                'rollback':'обратный пакет MTS_ru 73.0 · Mobile TeleSystems подготовлен.',
-                'reason':'точные настройки d83'}],answer.append,transcript=warning+'\nОтменить можно на следующем шаге: не вводите INSTALL.')
+            a.confirm_sim_cards('绑定配置包','请确认安装。',[{
+                'title':'SIM 1 · MTS','status':'将进行安装','current':'Vodafone_tr 73.0',
+                'proposed':'MTS_ua 73.0','compatibility':'所选配置包与主板兼容',
+                'rollback':'已准备回退配置包 MTS_ru 73.0 · Mobile TeleSystems。',
+                'reason':'精确主板配置 d83'}],answer.append,transcript=warning+'\n可在下一步取消：不要输入 INSTALL。')
             self.root.update()
             try:
                 widgets=list(descendants(a.confirm_frame))
@@ -145,8 +145,8 @@ class RC4PresentationTests(unittest.TestCase):
                 self.assertGreaterEqual(warn.winfo_height(),warn.winfo_reqheight())
                 self.assertLessEqual(warn.winfo_rootx()+warn.winfo_width(),a.confirm_frame.winfo_rootx()+a.confirm_frame.winfo_width())
                 text='\n'.join(str(w.cget('text')) for w in labels)
-                self.assertIn('Сейчас: Vodafone_tr 73.0\nПредлагается: MTS_ua 73.0',text)
-                self.assertIn('Совместимость: выбранный пакет совместим с платой\nОткат:',text)
+                self.assertIn('当前：Vodafone_tr 73.0\n目标：MTS_ua 73.0',text)
+                self.assertIn('兼容性：所选配置包与主板兼容\n回退：',text)
                 self.assertNotIn('INSTALL',a.confirm_text.get('1.0','end'))
                 self._assert_confirmation_visible()
             finally:a.pending_confirm(False);self.root.update()
@@ -154,7 +154,7 @@ class RC4PresentationTests(unittest.TestCase):
 
     def test_explicit_update_and_rollback_checks_are_running_not_previous_success(self):
         a=self.app
-        cases=(('update_bindings','update_binding_plan',{'updates':[],'no_update':['SIM 1: актуален']},'success'),
+        cases=(('update_bindings','update_binding_plan',{'updates':[],'no_update':['SIM 1: 已是最新']},'success'),
                ('rollback_bindings','rollback_binding_plan',{'updates':[],'blockers':[]},'cancelled'))
         for theme in ('dark','light'):
             a.theme.set(theme);a.configure_style()
@@ -162,10 +162,10 @@ class RC4PresentationTests(unittest.TestCase):
                 with self.subTest(theme=theme,action=action):
                     release=threading.Event()
                     def work():
-                        a.emit('Проверка предыдущего стабильного релиза')
+                        a.emit('正在检查上一个稳定版本')
                         if not release.wait(5):raise RuntimeError('test worker timed out')
                         return result
-                    a.set_operation_state('success','Предыдущая операция завершена')
+                    a.set_operation_state('success','上次操作已完成')
                     with patch.object(a.engine,method,side_effect=work):
                         try:
                             getattr(a,action)()
@@ -173,9 +173,9 @@ class RC4PresentationTests(unittest.TestCase):
                             self.assertEqual(a.operation_state,'running')
                             self.assertEqual(str(a.status_label.cget('style')),'Operation.running.TLabel')
                             deadline=time.monotonic()+3
-                            while 'предыдущего стабильного' not in a.status.get() and time.monotonic()<deadline:
+                            while '上一个稳定版本' not in a.status.get() and time.monotonic()<deadline:
                                 self.root.update();time.sleep(.01)
-                            self.assertIn('предыдущего стабильного',a.status.get())
+                            self.assertIn('上一个稳定版本',a.status.get())
                             self.assertEqual(str(a.status_label.cget('style')),'Operation.running.TLabel')
                         finally:
                             release.set()
@@ -207,13 +207,13 @@ class RC4PresentationTests(unittest.TestCase):
             self.assertIn('длинный текст',a.result_message.get())
         a.show_binding_update_plan({'blockers':['SIM 2: NetworkError: Metadata request failed'],'updates':[]})
         self.assertEqual(self.geometry(),before)
-        self.assertNotIn('NetworkError',a.status.get());self.assertIn('метаданным',a.status.get())
-        a.show_rollback_plan({'blockers':['Ошибка проверки recovery'],'updates':[]})
+        self.assertNotIn('NetworkError',a.status.get());self.assertIn('元数据',a.status.get())
+        a.show_rollback_plan({'blockers':['恢复记录校验失败'],'updates':[]})
         self.assertEqual(self.geometry(),before)
-        a.set_operation_state('running','Операция выполняется');self.assertEqual(self.geometry(),before)
-        a.set_operation_state('success','Готово');self.assertEqual(self.geometry(),before)
-        a.nav["Журнал операций"].invoke();self.root.update()
-        self.assertEqual(a.current_page,'Журнал операций')
+        a.set_operation_state('running','正在执行操作');self.assertEqual(self.geometry(),before)
+        a.set_operation_state('success','完成');self.assertEqual(self.geometry(),before)
+        a.nav["操作日志"].invoke();self.root.update()
+        self.assertEqual(a.current_page,'操作日志')
         self.assertIn('NetworkError: Metadata request failed',a.log_text.get('1.0','end'))
 
     def test_install_reset_confirmation_has_no_dummy_checkboxes(self):
@@ -221,12 +221,12 @@ class RC4PresentationTests(unittest.TestCase):
         a.plan_vars['kOne'].set(next(iter(a.choice_maps['kOne'])))
         a.actions['RESET'][0]['kOne'].set(True)
         for operation in ('INSTALL','RESET'):
-            a.set_operation_state('running','Операция выполняется');done=threading.Event();answer=[]
-            a.confirm_dialog(operation,'План',done,answer);self.root.update()
+            a.set_operation_state('running','正在执行操作');done=threading.Event();answer=[]
+            a.confirm_dialog(operation,'计划',done,answer);self.root.update()
             self.assertFalse(any(w.winfo_class()=='TCheckbutton' for w in descendants(a.confirm_frame)))
             texts='\n'.join(str(w.cget('text')) for w in descendants(a.confirm_frame) if w.winfo_class()=='TLabel')
-            self.assertNotIn('Требуется ваше подтверждение',texts)
-            self.assertIn('Без изменений',texts)
+            self.assertNotIn('需要您的确认',texts)
+            self.assertIn('保持不变',texts)
             a.pending_confirm(False);self.assertEqual(answer,[False])
         self.assertIn('SIM 2',a.actions['RESET'][1]['kTwo'].cget('text'))
 
@@ -235,10 +235,10 @@ class RC4PresentationTests(unittest.TestCase):
         for slot in ('kOne','kTwo'):
             a.plan_vars[slot].set(next(iter(a.choice_maps[slot])))
         for row in a.view['rows']:
-            row['notes']={'kOne':'Длинное предупреждение '*80,'kTwo':'Длинное предупреждение '*80}
-        a.confirm_dialog('INSTALL','⚠ Обязательная проверка',done,answer);self.root.update()
+            row['notes']={'kOne':'长警告文本 '*80,'kTwo':'长警告文本 '*80}
+        a.confirm_dialog('INSTALL','⚠ 必须确认检查',done,answer);self.root.update()
         widgets=list(descendants(a.confirm_frame))
-        for label in ('Отмена','Привязать пакеты'):
+        for label in ('取消','绑定配置包'):
             button=next(w for w in widgets if w.winfo_class()=='TButton' and w.cget('text')==label)
             self.assertTrue(button.winfo_ismapped())
             self.assertLessEqual(button.winfo_rooty()+button.winfo_height(),a.confirm_frame.winfo_rooty()+a.confirm_frame.winfo_height())
@@ -246,9 +246,9 @@ class RC4PresentationTests(unittest.TestCase):
 
     def test_update_and_rollback_keep_only_actionable_selection(self):
         a=self.app;chosen=[]
-        a.confirm_sim_cards('Обновить привязки','Выберите SIM',[
-            {'title':'SIM 1','selectable':False,'status':'Без изменений'},
-            {'title':'SIM 2','selectable':True,'update_index':7,'status':'Можно обновить независимо'}],
+        a.confirm_sim_cards('更新绑定','请选择 SIM 卡',[
+            {'title':'SIM 1','selectable':False,'status':'保持不变'},
+            {'title':'SIM 2','selectable':True,'update_index':7,'status':'可独立更新'}],
             lambda value:None,on_confirm=chosen.extend)
         self.root.update()
         self.assertFalse(any(w.winfo_class()=='TCheckbutton' for w in descendants(a.confirm_frame)))
@@ -263,14 +263,14 @@ class RC4PresentationTests(unittest.TestCase):
         c.load_baseline=Mock(side_effect=lambda line: {'bundle_identifier':'com.apple.MTS_ru','bundle_version':'73.0'} if line['slot']=='kOne' else None)
         view=self.app.engine.refresh();self.app.set_view(view)
         one,two=view['lines']['kOne'],view['lines']['kTwo']
-        self.assertIn('Не определён',one['native_profile'])
+        self.assertIn('未确定',one['native_profile'])
         self.assertEqual(one['baseline_profile'],'MTS_ru 73.0')
         self.assertNotIn('baseline_profile',two)
-        self.assertIn('Сохранённый исходный профиль: MTS_ru 73.0',self.app.reset_labels['kOne'].cget('text'))
-        self.assertNotIn('Сохранённый исходный профиль',self.app.reset_labels['kTwo'].cget('text'))
+        self.assertIn('已保存的原厂配置文件：MTS_ru 73.0',self.app.reset_labels['kOne'].cget('text'))
+        self.assertNotIn('已保存的原厂配置文件',self.app.reset_labels['kTwo'].cget('text'))
         c.native_profile.return_value={'identifier':'com.apple.MTS_ru'}
         c.native_firmware_version=Mock(return_value='74.0')
-        self.assertEqual(self.app.engine.refresh()['lines']['kOne']['native_profile'],'MTS_ru 74.0 или новее')
+        self.assertEqual(self.app.engine.refresh()['lines']['kOne']['native_profile'],'MTS_ru 74.0 或更高版本')
 
 
     @unittest.skipIf(sys.platform == "darwin", "Aqua applies Tk scaling and window decorations; exact pixel geometry is verified on the built app")
@@ -397,10 +397,10 @@ class RC4PresentationTests(unittest.TestCase):
         self.assertFalse(a.busy);self.assertTrue(a.bind_button.instate(['!disabled']))
 
     def test_download_progress_is_visible_only_during_download(self):
-        a=self.app;a.show_page('Загрузка пакетов');self.root.update()
+        a=self.app;a.show_page('下载配置包');self.root.update()
         self.assertFalse(a.progress.winfo_ismapped())
         before=self.geometry();release=threading.Event()
-        a.start('Загрузка пакетов',lambda:release.wait(3),mode='download')
+        a.start('下载配置包',lambda:release.wait(3),mode='download')
         try:
             self.root.update();self.assertTrue(a.progress.winfo_ismapped())
             # A longer platform font may reflow the footer by a line; the
@@ -415,7 +415,7 @@ class RC4PresentationTests(unittest.TestCase):
         self.assertEqual(self.geometry()[0],before[0])
 
     def test_neutral_notice_does_not_inherit_success_color(self):
-        a=self.app;a.set_operation_state('success','Готово');a.notice('Настройки','Проверка')
+        a=self.app;a.set_operation_state('success','完成');a.notice('设置','检查')
         self.assertEqual(a.status_label.cget('style'),'Muted.TLabel')
 
 

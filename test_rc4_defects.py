@@ -122,7 +122,7 @@ class ResetRevalidationTests(unittest.TestCase):
 
             sent_before = list(bench.phone.sent_selectors)
             with mock.patch.object(core, "execute_reset", side_effect=reset_then_swap):
-                with self.assertRaisesRegex(core.BuildError, "устройство или прошивка изменились"):
+                with self.assertRaisesRegex(core.BuildError, "设备或固件已变更"):
                     bench.engine.rollback_binding_apply(plan)
             self.assertEqual(bench.phone.sent_selectors, sent_before)
 
@@ -133,7 +133,7 @@ class PackageDigestTests(unittest.TestCase):
         entry = {"key": "vd", "path": donor.as_posix(),
                  "identifier": "com.apple.Vodafone_ro", "version": "73.0",
                  "package_digest": "0" * 64}
-        with self.assertRaisesRegex(carrier_app.BuildError, "пакет восстановления изменился"):
+        with self.assertRaisesRegex(carrier_app.BuildError, "恢复配置包发生变更"):
             carrier_app.prepare_package(entry, line())
 
 
@@ -452,14 +452,14 @@ class RecoveryStateTests(unittest.TestCase):
             status, record, reason = self._state(root, state)
             self.assertEqual((status, record['version'], reason), ('valid', '72.0', ''))
         for prepare, fragment in (
-                (lambda d: (d / 'metadata.json').write_text('{bad'), 'повреждены'),
-                (lambda d: (d / 'metadata.json').unlink(), 'нет файла метаданных'),
-                (lambda d: shutil.rmtree(d / 'bundle'), 'отсутствует'),
+                (lambda d: (d / 'metadata.json').write_text('{bad'), '已损坏'),
+                (lambda d: (d / 'metadata.json').unlink(), '缺少元数据文件'),
+                (lambda d: shutil.rmtree(d / 'bundle'), '不存在'),
                 (lambda d: (d / 'bundle' / 'carrier.plist').write_bytes(b'changed'),
-                 'контрольная сумма'),
+                 '校验和不匹配'),
                 (lambda d: (d / 'metadata.json').write_text(json.dumps(
                     dict(json.loads((d / 'metadata.json').read_text()), selector_sha256='0' * 64))),
-                 'другой SIM')):
+                 '其他 SIM 卡')):
             with tempfile.TemporaryDirectory() as temp:
                 root = Path(temp); self._save(root, state)
                 prepare(self._dir(root, state))
@@ -474,20 +474,20 @@ class RecoveryStateTests(unittest.TestCase):
             root = Path(temp); self._save(root, state)
             (self._dir(root, state) / 'metadata.json').write_bytes(b'\xff\xfe\x00')
             status, _, reason = self._state(root, state)
-            self.assertEqual(status, 'damaged'); self.assertIn('не читаются', reason)
+            self.assertEqual(status, 'damaged'); self.assertIn('不可读', reason)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); self._save(root, state)
             meta = self._dir(root, state) / 'metadata.json'
             data = json.loads(meta.read_text()); data.pop('digest')
             meta.write_text(json.dumps(data))
             status, _, reason = self._state(root, state)
-            self.assertEqual(status, 'damaged'); self.assertIn('контрольной суммы', reason)
+            self.assertEqual(status, 'damaged'); self.assertIn('校验和', reason)
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp); folder = self._dir(root, state)
             folder.mkdir(parents=True)
             (folder / 'pending').symlink_to(folder / 'missing-target')
             status, _, reason = self._state(root, state, pending=True)
-            self.assertEqual(status, 'damaged'); self.assertIn('ссылкой', reason)
+            self.assertEqual(status, 'damaged'); self.assertIn('符号链接', reason)
 
     def test_recovery_owner_distinguishes_legacy_valid_and_damaged(self):
         self.assertEqual(carrier_app.recovery_owner({})[0], 'legacy')
@@ -496,7 +496,7 @@ class RecoveryStateTests(unittest.TestCase):
             {'device': {'udid': 'u', 'product': 'p', 'hardware': 'h'}})
         self.assertEqual((state, owner['udid']), ('valid', 'u'))
         state, _, reason = carrier_app.recovery_owner({'device': 'broken'})
-        self.assertEqual(state, 'damaged'); self.assertIn('неверный формат', reason)
+        self.assertEqual(state, 'damaged'); self.assertIn('格式无效', reason)
         state, _, reason = carrier_app.recovery_owner({'device': {'udid': 'u'}})
         self.assertEqual(state, 'damaged')
         self.assertIn('product', reason); self.assertIn('hardware', reason)
