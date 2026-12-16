@@ -4,13 +4,19 @@
 
 iOS 18.0+ · macOS Apple Silicon · macOS Intel · Windows · Linux
 
-> 本分支（`zh-cn`）为基于上游仓库 [carrierselector/CarrierSelector](https://github.com/carrierselector/CarrierSelector) 的简体中文汉化分支，界面、命令行菜单、工具脚本与核心提示均已汉化，未修改原始签名校验证书与防降级安全机制。
+> [!IMPORTANT]
+> **原作者与源项目声明**
+> - **原作者**：`yvl86`（Yuri Leontiev）及 CarrierSelector contributors
+> - **源项目仓库**：https://github.com/carrierselector/CarrierSelector
+> - **原版下载页（Releases）**：https://github.com/carrierselector/CarrierSelector/releases
+> - **4PDA 原帖讨论**：https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834
+> - **说明**：本分支（`zh-cn`）为基于上游仓库 [carrierselector/CarrierSelector](https://github.com/carrierselector/CarrierSelector) 的简体中文汉化分支，仅对界面、命令行菜单、工具脚本与文档进行了汉化，未修改 Apple 原厂签名校验与防降级安全机制，并继续遵循原项目 [ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE)（MIT 许可）。
 
 CarrierSelector 是一款通过 USB 连接管理 iPhone 运营商配置文件的工具，无需越狱，也不会修改 Apple 原厂已签名文件的任何内容，即可完成运营商配置包的安装、更新、回退与恢复。
 
 支持实体 SIM 卡与 eSIM，并可为每张 SIM 卡分别独立选择配置文件。
 
-[下载原版 CarrierSelector](https://github.com/carrierselector/CarrierSelector/releases) · [4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
+[前往源仓库主页](https://github.com/carrierselector/CarrierSelector) · [下载原版 CarrierSelector](https://github.com/carrierselector/CarrierSelector/releases) · [4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
 
 ---
 
