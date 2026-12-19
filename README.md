@@ -18,12 +18,12 @@ Built with **Avalonia UI / .NET 10** and a verified Python core engine for **iOS
 
 | Platform / Package | File | Size (bytes) | SHA-256 |
 | --- | --- | ---: | --- |
-| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82310892` | `c6b15a0ce1bf657211d1915e251735c74a45c1733d59c8279942020361cee574` |
-| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88637188` | `222def265ba916ca8b62c6fc18b33182504de8a0637e75a9bb7de00a641f9408` |
-| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109361674` | `e14632fea6e3e731e45154aad6a3193cb122b0b2c6a11fff1b0778fda400954c` |
-| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105228344` | `6d0ecfeeb54add1db60a47b2494b96aab6378130705665db2b2766d461b45311` |
-| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132375967` | `0aa037d34d647e9b048b9d6278e2428941e9622b05fb3d6f0512b95e81448697` |
-| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112425791` | `acf6184b2ab9bfd920f28ace9aa882eb4223a189ad0fd472d234667d13d96a1d` |
+| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82304848` | `e71101a0e54d8d2e203162a8bcb5a8c32aebbe11b42e2d14e04c37473ff8cfa7` |
+| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88637198` | `67491fec9db1cf3c99e6190768d57cf8540d274b1bf2369b546a2869b1bd933b` |
+| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109361722` | `b26f1ec3b4237100ba3e33d9920efab268750277fa62651fe5efae880368aeb9` |
+| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105228385` | `b904f8a9d18e3dde255d9a4df50ec5d12d5375b2c1ea294f4fe8732ed2052a22` |
+| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132376015` | `3f5741d0a68b642b92ab49cc2f99179f0e19106270e0a07983edc055358ef808` |
+| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112425832` | `b5d01ece63b259c3a941db3d4c0500eb06fd5a244dbc6bce5fdd71742528644b` |
 | Complete source archive | `CarrierSelector-7.1.1-source.zip` | see `SHA256SUMS.txt` | see `SHA256SUMS.txt` / GitHub Release notes |
 | Checksums | `SHA256SUMS.txt` | — | Verify downloaded packages with SHA-256 |
 
@@ -75,7 +75,6 @@ See [release-notes/v7.1.1.en.md](release-notes/v7.1.1.en.md) for the complete ch
 - **Windows (x64 / ARM64):** packages have no Authenticode signature. Keep the `engine/` directory next to `CarrierSelector.Avalonia.exe`. USB iPhone access requires **Apple Mobile Device Service** (from Apple Devices or iTunes, or installed via the opt-in in-app AMDS helper).
 - **Linux (x64 / ARM64):** requires X11 or Wayland, ICU (`libicu`), `fontconfig`, and graphics libraries; USB iPhone access requires `usbmuxd` and `libusb`. Keep `engine/` next to `CarrierSelector.Avalonia`.
 - **Physical iPhone verification:** automated CI does not attach a physical iPhone. Live install, `RESET`, and rollback operations require manual user verification on hardware.
-- **Known Linux test caveat:** when `XDG_DATA_HOME` is explicitly set in the environment, `tests/test_adapter.py` (`test_real_mode_setup_isolates_all_state_roots`, line 813) fails. Unsetting `XDG_DATA_HOME` (as CI does) passes all adapter checks; this non-blocking issue is tracked for a future update.
 
 ### User Data and Shared Core State
 
@@ -132,7 +131,7 @@ python3 engine/core/.github/scripts/verify_tree.py
 python3 -c 'import sys; sys.path.insert(0, "engine/bridge"); import i18n; errs = i18n.validate_locales(); assert errs == [], errs; print("locales OK")'
 
 # Bridge / adapter / i18n / reboot regression tests
-env -u XDG_DATA_HOME python3 -m unittest \
+python3 -m unittest \
   tests/test_adapter.py \
   tests/test_log_i18n_matrix.py \
   tests/test_reboot_and_downgrade_regressions.py \

@@ -1282,6 +1282,12 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
+            if (_args.SelfTest)
+            {
+                Console.Error.WriteLine($"SELFTEST startup error: {ex.GetType().Name}: {ex.Message}");
+                ShutdownWith(1);
+                return;
+            }
             SetStatusKey("status.start_failed", "error", ("message", ex.Message));
             string message = ex.Message;
             QueueLogLocalized(() => Localizer.F("status.start_error", ("message", message)));

@@ -812,6 +812,16 @@ class AdapterTests(unittest.TestCase):
             self.assertEqual(Path(cdn_paths._home()).resolve(), (data_dir / "home").resolve())
             self.assertTrue(cdn_paths.data_root().resolve().is_relative_to(data_dir.resolve()))
             self.assertTrue(cdn_paths.cache_root().resolve().is_relative_to(data_dir.resolve()))
+            with tempfile.TemporaryDirectory(prefix="cs-av-xdg-override-") as ext_root:
+                env_overrides = {
+                    "XDG_DATA_HOME": str(Path(ext_root) / "xdg-data"),
+                    "XDG_CACHE_HOME": str(Path(ext_root) / "xdg-cache"),
+                }
+                if os.name == "nt":
+                    env_overrides["LOCALAPPDATA"] = str(Path(ext_root) / "local-app-data")
+                with mock.patch.dict(os.environ, env_overrides, clear=False):
+                    self.assertTrue(cdn_paths.data_root().resolve().is_relative_to(data_dir.resolve()))
+                    self.assertTrue(cdn_paths.cache_root().resolve().is_relative_to(data_dir.resolve()))
             import carrier_cdn.provider as cdn_provider
             self.assertEqual(Path(cdn_paths.cdn_cache_root()).resolve(), (data_dir / "cdn-cache").resolve())
             self.assertEqual(Path(cdn_paths.cdn_data_root()).resolve(), data_dir.resolve())
@@ -2630,6 +2640,47 @@ class FullAdapterTests(unittest.TestCase):
     def test_repeated_operation_cycles_no_ipc_hang_or_rss_runaway(self):
         adapter = AdapterProcess("--virtual-bench", "--test-download-delay-ms", "5")
         def rss_mb():
+            if os.name == "nt":
+                import ctypes
+                from ctypes import wintypes
+
+                class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                    _fields_ = [
+                        ("cb", wintypes.DWORD),
+                        ("PageFaultCount", wintypes.DWORD),
+                        ("PeakWorkingSetSize", ctypes.c_size_t),
+                        ("WorkingSetSize", ctypes.c_size_t),
+                        ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                        ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                        ("PagefileUsage", ctypes.c_size_t),
+                        ("PeakPagefileUsage", ctypes.c_size_t),
+                    ]
+
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+                kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+                kernel32.OpenProcess.restype = wintypes.HANDLE
+                kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+                kernel32.CloseHandle.restype = wintypes.BOOL
+                mem_fn = getattr(kernel32, "K32GetProcessMemoryInfo", None)
+                if mem_fn is None:
+                    psapi = ctypes.WinDLL("psapi", use_last_error=True)
+                    mem_fn = psapi.GetProcessMemoryInfo
+                mem_fn.argtypes = [wintypes.HANDLE, ctypes.POINTER(PROCESS_MEMORY_COUNTERS), wintypes.DWORD]
+                mem_fn.restype = wintypes.BOOL
+                handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, adapter.proc.pid)
+                if not handle:
+                    raise ctypes.WinError(ctypes.get_last_error())
+                try:
+                    counters = PROCESS_MEMORY_COUNTERS()
+                    counters.cb = ctypes.sizeof(counters)
+                    if not mem_fn(handle, ctypes.byref(counters), counters.cb):
+                        raise ctypes.WinError(ctypes.get_last_error())
+                    return counters.WorkingSetSize / (1024.0 * 1024.0)
+                finally:
+                    kernel32.CloseHandle(handle)
             try:
                 out = subprocess.check_output(["ps", "-o", "rss=", "-p", str(adapter.proc.pid)], text=True)
                 return int(out.strip()) / 1024.0

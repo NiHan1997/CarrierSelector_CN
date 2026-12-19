@@ -922,6 +922,8 @@ class Adapter:
 
         cdn_paths.cdn_cache_root = isolated_cache_root
         cdn_paths.cdn_data_root = isolated_data_root
+        cdn_paths.cache_root = isolated_cache_root
+        cdn_paths.data_root = isolated_data_root
         import carrier_cdn.provider as cdn_provider
         cdn_provider.cdn_cache_root = isolated_cache_root
         cdn_provider.cdn_data_root = isolated_data_root

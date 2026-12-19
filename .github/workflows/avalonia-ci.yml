@@ -175,34 +175,62 @@ jobs:
         shell: bash
         run: dotnet build ui/CarrierSelector.Avalonia/CarrierSelector.Avalonia.csproj -c Release -nologo
 
+      - name: Prepare Linux Python venv for Avalonia self-test
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv engine/python
+          engine/python/bin/python -m pip install --disable-pip-version-check --upgrade pip
+          if [ -f engine/core/requirements-build.txt ]; then
+            engine/python/bin/python -m pip install --disable-pip-version-check -r engine/core/requirements-build.txt
+          fi
+          test -x engine/python/bin/python3
+
       - name: Run compiled Linux self-test matrix
         if: runner.os == 'Linux'
         shell: bash
         run: |
           set -euo pipefail
+          export CS_AV_ENGINE_ROOT="$PWD/engine"
           BIN="ui/CarrierSelector.Avalonia/bin/Release/net10.0/CarrierSelector.Avalonia"
           if [ ! -x "$BIN" ]; then
-            BIN="$(find ui/CarrierSelector.Avalonia/bin/Release/net10.0 -maxdepth 2 -type f -name CarrierSelector.Avalonia | head -n 1)"
+            BIN="$(find ui/CarrierSelector.Avalonia/bin/Release/net10.0 -maxdepth 3 -type f -name CarrierSelector.Avalonia | head -n 1)"
           fi
           chmod +x "$BIN"
           run_case() {
             local label="$1"; shift
-            local out
+            local log="/tmp/selftest-${label}.log"
             local rc
             echo "=== SELFTEST $label ==="
             set +e
-            out=$(xvfb-run -a -s "-screen 0 1380x900x24" "$BIN" "$@" 2>&1)
-            rc=$?
+            timeout --kill-after=10 180 xvfb-run -a -s "-screen 0 1380x900x24" "$BIN" "$@" 2>&1 | tee "$log"
+            rc=${PIPESTATUS[0]}
             set -e
-            echo "$out" | grep -E "SELFTEST (hello|platform|settings|release|expert|apn |log_lang |i18n=|amds=|tabs=|layout=|source=|journal follow=)" || true
             if [ "$rc" -ne 0 ]; then
-              echo "$out" | tail -n 60
+              echo "SELFTEST $label failed with rc=$rc"
               exit "$rc"
             fi
-            if echo "$out" | grep -qE "Traceback|KeyError|FormatError|Message details are unavailable in English"; then
+            if grep -qE "Traceback|KeyError|FormatError|Message details are unavailable in English" "$log"; then
               echo "Forbidden diagnostic pattern found in $label"
-              echo "$out" | grep -E "Traceback|KeyError|FormatError|Message details are unavailable in English" | head -n 20
+              grep -E "Traceback|KeyError|FormatError|Message details are unavailable in English" "$log" | head -n 20
               exit 1
+            fi
+            if grep -qE "SELFTEST .*(FAIL|ok=False)" "$log"; then
+              echo "Failed SELFTEST assertion found in $label"
+              grep -E "SELFTEST .*(FAIL|ok=False)" "$log" | head -n 20
+              exit 1
+            fi
+            grep -q "SELFTEST hello .*ok=True" "$log"
+            grep -q "SELFTEST platform .*root=True python=True" "$log"
+            grep -q "SELFTEST release=ok" "$log"
+            grep -q "SELFTEST i18n=ok" "$log"
+            grep -q "SELFTEST amds=ok" "$log"
+            grep -q "SELFTEST amds ui .*saved_busy_en=True" "$log"
+            grep -q "SELFTEST apn apn_en_hidden=True apn_ru_to_en_idle=True apn_ru_to_en_busy=True apn_en_to_ru=True apn_rapid_toggle=True" "$log"
+            grep -q "SELFTEST log_lang log_lang_live_clean=True log_lang_saved_ru_en_ru=True log_lang_saved_busy=True log_lang_saved_en_ru_en=True log_lang_stress_10=True log_lang_edge_empty_corrupt=True" "$log"
+            if [[ "$label" == ota22h352-* ]]; then
+              grep -q "SELFTEST expert=ok" "$log"
             fi
           }
           run_case "en" --self-test --lang en
