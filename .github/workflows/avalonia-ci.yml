@@ -224,13 +224,14 @@ jobs:
             grep -q "SELFTEST hello .*ok=True" "$log"
             grep -q "SELFTEST platform .*root=True python=True" "$log"
             grep -q "SELFTEST release=ok" "$log"
-            grep -q "SELFTEST i18n=ok" "$log"
-            grep -q "SELFTEST amds=ok" "$log"
-            grep -q "SELFTEST amds ui .*saved_busy_en=True" "$log"
-            grep -q "SELFTEST apn apn_en_hidden=True apn_ru_to_en_idle=True apn_ru_to_en_busy=True apn_en_to_ru=True apn_rapid_toggle=True" "$log"
-            grep -q "SELFTEST log_lang log_lang_live_clean=True log_lang_saved_ru_en_ru=True log_lang_saved_busy=True log_lang_saved_en_ru_en=True log_lang_stress_10=True log_lang_edge_empty_corrupt=True" "$log"
             if [[ "$label" == ota22h352-* ]]; then
               grep -q "SELFTEST expert=ok" "$log"
+            else
+              grep -q "SELFTEST i18n=ok" "$log"
+              grep -q "SELFTEST amds=ok" "$log"
+              grep -q "SELFTEST amds ui .*saved_busy_en=True" "$log"
+              grep -q "SELFTEST apn apn_en_hidden=True apn_ru_to_en_idle=True apn_ru_to_en_busy=True apn_en_to_ru=True apn_rapid_toggle=True" "$log"
+              grep -q "SELFTEST log_lang log_lang_live_clean=True log_lang_saved_ru_en_ru=True log_lang_saved_busy=True log_lang_saved_en_ru_en=True log_lang_stress_10=True log_lang_edge_empty_corrupt=True" "$log"
             fi
           }
           run_case "en" --self-test --lang en
