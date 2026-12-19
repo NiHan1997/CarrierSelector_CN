@@ -18,12 +18,12 @@ Built with **Avalonia UI / .NET 10** and a verified Python core engine for **iOS
 
 | Platform / Package | File | Size (bytes) | SHA-256 |
 | --- | --- | ---: | --- |
-| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82304848` | `e71101a0e54d8d2e203162a8bcb5a8c32aebbe11b42e2d14e04c37473ff8cfa7` |
-| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88637198` | `67491fec9db1cf3c99e6190768d57cf8540d274b1bf2369b546a2869b1bd933b` |
-| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109361722` | `b26f1ec3b4237100ba3e33d9920efab268750277fa62651fe5efae880368aeb9` |
-| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105228385` | `b904f8a9d18e3dde255d9a4df50ec5d12d5375b2c1ea294f4fe8732ed2052a22` |
-| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132376015` | `3f5741d0a68b642b92ab49cc2f99179f0e19106270e0a07983edc055358ef808` |
-| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112425832` | `b5d01ece63b259c3a941db3d4c0500eb06fd5a244dbc6bce5fdd71742528644b` |
+| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82315169` | `e39421fb258382ba4a106eb3a07d09b930a523377474c01da8399c0fdf7b2c6e` |
+| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88619428` | `da16456d32dd9aa20d0e05277e522949e47d4ecf28608c6c136148435173f20c` |
+| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109341716` | `c0d478293a605559860367c0dd2ac514d1e4bfdd55f00787fd9996286df5fc94` |
+| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105208379` | `b160fee9d8907be08c7aeab4d422588a802102367cb4c59ed0014a2834800a8f` |
+| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132365235` | `6dce545a5c97e22083742ddeeace6a3d683f335bbc6ed4665bebec161555ecfc` |
+| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112415052` | `21e8747063bf2d3c89e94cf77573f794106519882577451183b87bb71615a7c6` |
 | Complete source archive | `CarrierSelector-7.1.1-source.zip` | see `SHA256SUMS.txt` | see `SHA256SUMS.txt` / GitHub Release notes |
 | Checksums | `SHA256SUMS.txt` | — | Verify downloaded packages with SHA-256 |
 

@@ -85,8 +85,59 @@ def verify_core_clean(core_dir: Path) -> None:
         raise RuntimeError(f"development/test material in release core: {problems[:12]}")
 
 
+def prune_python_entry_scripts(app_root: Path) -> None:
+    """Remove unused build-time Python entry-point scripts carrying host shebangs."""
+    for rel in (
+        Path("engine/python/lib/python3.14/site-packages/bin"),
+        Path("engine/python/Lib/site-packages/bin"),
+        Path("Contents/Resources/engine/python/lib/python3.14/site-packages/bin"),
+    ):
+        remove_tree(app_root / rel)
+    for rel in (
+        Path("engine/python/bin"),
+        Path("Contents/Resources/engine/python/bin"),
+    ):
+        bin_dir = app_root / rel
+        if not bin_dir.is_dir():
+            continue
+        for entry in list(bin_dir.iterdir()):
+            if entry.is_symlink() or not entry.is_file():
+                continue
+            if entry.name in ("python", "python3", "python3.14", "python3-config", "python3.14-config"):
+                continue
+            try:
+                head = entry.read_bytes()[:256]
+            except OSError:
+                continue
+            if head.startswith(b"#!") and (b"/Users/" in head or b"/home/" in head or b"\\.toolchain\\" in head):
+                remove_tree(entry)
+
+
+def _dynamic_host_markers() -> tuple[bytes, ...]:
+    """Build host-specific markers at runtime without embedding personal strings."""
+    import socket
+    markers: set[bytes] = set()
+    home = Path.home()
+    home_str = str(home)
+    if len(home_str) >= 6:
+        markers.add(home_str.encode("utf-8"))
+    home_name = home.name
+    if len(home_name) >= 4 and home_name.lower() not in ("root", "home", "user", "runner", "admin"):
+        markers.add(home_name.encode("utf-8"))
+    host = socket.gethostname().split(".", 1)[0]
+    if len(host) >= 5 and host.lower() not in ("localhost", "runner", "ubuntu"):
+        markers.add(host.encode("utf-8"))
+    for key in ("USER", "LOGNAME", "USERNAME"):
+        val = os.environ.get(key, "").strip()
+        if len(val) >= 4 and val.lower() not in ("root", "user", "runner", "admin", "debian"):
+            markers.add(val.encode("utf-8"))
+    return tuple(sorted(markers))
+
+
 def verify_package_clean(app_root: Path) -> None:
+    prune_python_entry_scripts(app_root)
     problems = []
+    host_markers = _dynamic_host_markers()
     for path in app_root.rglob("*"):
         name = path.name
         if name.startswith("._") or name in BANNED_FILE_NAMES:
@@ -97,6 +148,24 @@ def verify_package_clean(app_root: Path) -> None:
         elif path.is_file() and (name.startswith(("test_", "stress_"))
                                  or path.suffix in (".pyc", ".log")):
             problems.append(rel)
+        elif path.is_file() and not path.is_symlink():
+            if rel.endswith("engine/core/AUDIT-CHECKPOINT-2026-12-08.md"):
+                continue
+            if path.parent.name == "bin" and "/python/" in f"/{rel}/":
+                if path.name not in ("python", "python3", "python3.14", "python3-config", "python3.14-config"):
+                    try:
+                        head = path.read_bytes()[:256]
+                    except OSError:
+                        continue
+                    if head.startswith(b"#!") and (b"/Users/" in head or any(m in head for m in host_markers)):
+                        problems.append(f"build-shebang:{rel}")
+            elif path.suffix.lower() in (".py", ".sh", ".txt", ".md", ".json", ".cs", ".axaml", ".yml", ".yaml", ".csproj"):
+                try:
+                    data = path.read_bytes()
+                except OSError:
+                    continue
+                if any(m in data for m in host_markers):
+                    problems.append(f"host-path:{rel}")
     if problems:
         raise RuntimeError(f"release package hygiene failed: {problems[:12]}")
 
