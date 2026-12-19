@@ -1,0 +1,141 @@
+{
+  "release": "7.0.2",
+  "parent": "CarrierSelector 7.0.1 (published release/7.0.1)",
+  "parent_manifest": "CarrierSelector-7.0.1-SHA256.txt",
+  "parent_manifest_sha256": "89145f7ed08e845c7a59c756e2e680a245e47bd58afb7ea9bea01636a0a09e5b",
+  "parent_provenance": "CarrierSelector-7.0.1-PROVENANCE.json",
+  "parent_provenance_sha256": "b744b8c1b847ed391c76b30bb0fd20305ce89ff8b4928e7af2164464322db045",
+  "scope": "CarrierSelector 7.0.2 release candidate based on the published 7.0.1 snapshot: includes Avalonia integration changes since 7.0.1 (carrier_app, carrier_cdn OTA/cache/discovery/IPSW, tools and regression tests), release identity 7.0.2 (release_info, Avalonia UI, Windows/macOS metadata), expert mode disabled by default with clean settings isolation, renamed CarrierSelector user data root, aligned package filters, release packaging/DMG/ZIP/license/source-archive infrastructure and updated tree verification tests. Apple signature, cache integrity, device identity, recovery and stock selection policy checks remain unchanged.",
+  "changed_files": {
+    "CarrierSelector-7.0.2-PROVENANCE.json": {
+      "parent_sha256": null,
+      "release_sha256": null
+    },
+    "carrier_app.py": {
+      "parent_sha256": "b0e9cb451dfcab98350979ce6e9bd85c79ffe02c37e3c17cb5a39e98ad6d723e",
+      "release_sha256": "76b94ea45a12609480fe201e0129f73c2871698d82ff0e8bdebb88afeb246a9b"
+    },
+    "carrier_cdn/cache.py": {
+      "parent_sha256": "e141ff248e1526dbd949beceb8ba6242d948ce5077517d8d76a12d30c81a0fe6",
+      "release_sha256": "e544b3964d52892e075abe84f30f046ba761d3a059a1b68ccd46967d578c59cc"
+    },
+    "carrier_cdn/discovery.py": {
+      "parent_sha256": "68fdf3df88c2bd17dc85ed0abac15874cb9f101b35053b2db1ee12a140a5c83f",
+      "release_sha256": "5515335759b9a1454822f12d4e6dd9d422d1123feca582894d656d80b7e8d568"
+    },
+    "carrier_cdn/http.py": {
+      "parent_sha256": "b937233129087c388eb83f64ff6c3c7219190481f2dc88a5702be2f0af912d94",
+      "release_sha256": "784168db32fcd27ebf0e7074539ea699ca9aa8175518fc941c3bf0326724f3df"
+    },
+    "carrier_cdn/index.py": {
+      "parent_sha256": "2dd8550b3ca16415fdaa3f24cd3b6cf8750fa2bd1d7267dc5515165d6ad2dfe9",
+      "release_sha256": "a46b11b9fe5700e72f795766f1836fa0b2dd846ba5e26fe36d6efcdc9282ec7d"
+    },
+    "carrier_cdn/ipsw.py": {
+      "parent_sha256": "1b01a525f672a39e973ab5255ef82acb5ebf6c881895ce70746f3b1e6630ac1c",
+      "release_sha256": "f30c20fe19166f6ff72358072bdcc208d31fffee3dc2c3c0d46176edb93a0be8"
+    },
+    "carrier_cdn/ota.py": {
+      "parent_sha256": null,
+      "release_sha256": "0b8600cdd4ccf66c953a2fba821b0411a0e9118276fbcee15b5934250293d787"
+    },
+    "carrier_cdn/provider.py": {
+      "parent_sha256": "2563c233b066b8b9079de6541e92f5cb7b13ab4b610b6effe1abccac83172f12",
+      "release_sha256": "ce0eb5c9e5a116991f36fecc99a428ea5cf17e0ed2c0f7246c4d6edfe1e729b1"
+    },
+    "carrier_cdn/util.py": {
+      "parent_sha256": "d22d1cdb7332fc59a761a5c4bd8f648c7b377fd3ae0dda227d3c6f4ab350c783",
+      "release_sha256": "a2fc2bb1bd4a77ed6a5e1cc50e7560870bc5952ec3aa0792114e7922e0740bc7"
+    },
+    "gui_backend.py": {
+      "parent_sha256": "0214db4aec39757546be566c8216794cb4c270b80abb4624f32266e8e5dbea85",
+      "release_sha256": "f2ba3b3028d0cc53a2b6b1e3c5f011df01390da9a41b4ee730eca9f1f73b48cf"
+    },
+    "release_info.py": {
+      "parent_sha256": "91e5c848ffd5e2161fe8e25fa8e8d9380c56a3356bb389a10d011ada4ceb10a5",
+      "release_sha256": "cf88e75d972701a56005eddbdbd8dd42dce8e193e47dd518f0e06437d3cf5119"
+    },
+    "test_gui_approved_layout.py": {
+      "parent_sha256": "cffa9795e1caecae5be671f3da3f230e7ab0a348c54780451880fd87274dd0fe",
+      "release_sha256": "05f7d16ef09237dd38b363a83063643d2f0b8a646b19301afa465ba50d0d63f3"
+    },
+    "test_legacy_crypto.py": {
+      "parent_sha256": "fec2c28e8b2c636a861546c49f1e8dd90d70d7e59cb2ff88b161c1fc5a378dcc",
+      "release_sha256": "9b0686f11d70299e2c45aa7147e00a7ba708b8ed35c6d3d4c1f45520c2e9401e"
+    },
+    "test_rc2_regressions.py": {
+      "parent_sha256": "efbdb7ec603787a968f50d3aaf58c8ad0ca21a31f75d7f6ed57ac7fb71006e0d",
+      "release_sha256": "43193ac80b23fed506fa70fc3dc5fe62f82b63474a503fd46610e8ee18931e8d"
+    },
+    "test_rc4_cdn_ipsw.py": {
+      "parent_sha256": "fcf87d029114b24c66378017ab78f5008f51d2c3bfbd4aaee46e593bc309ada2",
+      "release_sha256": "cfedbbb55996d48a445995eca6b8ac843c2432f98950fb77cca8e21998a461f2"
+    },
+    "test_rc4_defects.py": {
+      "parent_sha256": "757da70cbd683725bc51998cc4ad19829554de68e4312755dc92a25518c98f0f",
+      "release_sha256": "bccc949c3158fc4c0a568c74cf2869f44d5978bc9ae4ed7ca81186f2d8d8a94f"
+    },
+    "test_rc5_changes.py": {
+      "parent_sha256": "a89d736a4a34d2493efe49e7ee3066e1e8a163f59a3900fa47d35ceda9b1c9c2",
+      "release_sha256": "96abfcaad42bdaa62b24657885c8caec6a82e69229abd6b38aa78def913a03e9"
+    },
+    "test_release_info.py": {
+      "parent_sha256": "1bc8cac474ae9c9777e1364c9c050efda47caebae65e8b7081abf7ebe913ade6",
+      "release_sha256": "829ec55300261f143832906af1cd15f4202477835fd377668aa5db8343bcccf2"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/Info.plist": {
+      "parent_sha256": null,
+      "release_sha256": "55fec14f628ae05eb54175b3d52a67446f583e742bed9432be5c093faf6b9179"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/carrier.plist": {
+      "parent_sha256": null,
+      "release_sha256": "7448fed4ce853f2a5ea23fa15eaf590c1a7a5f02947a5f5038db644afc59983f"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/overrides_D83_D84_D37_D38.der.pri": {
+      "parent_sha256": null,
+      "release_sha256": "de13716a4c5b53171700edd96068882471444eacada0159bf84ef73522b985aa"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/overrides_D83_D84_D37_D38.plist": {
+      "parent_sha256": null,
+      "release_sha256": "a8701e1d0e09a3ac787f0b37f187bcbee5c5bbb34ad8591c453f18f3ace477f3"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/signatures/common.plist": {
+      "parent_sha256": null,
+      "release_sha256": "57c975f5c472c5b0b920cc9161710be24a4d7329040c0acd9ca63c088e84c3aa"
+    },
+    "tests/fixtures/apple-key-2026/1and1_de.bundle/signatures/overrides_D83_D84_D37_D38.plist": {
+      "parent_sha256": null,
+      "release_sha256": "8c613d00c03abfa15d43464f5f81bb0b07afd37a295000814fcefc51a47f8937"
+    },
+    "tests/test_carrier_app.py": {
+      "parent_sha256": "4fa91e389e5d993f1c826c689b0b93d08eb41fac0a553647dc160b90a3a1418b",
+      "release_sha256": "240c049961bb4a0dececc90770afacb1906ebe9c2fcfb14ebf8f43ae815013ab"
+    },
+    "tests/test_install_prepared_pair.py": {
+      "parent_sha256": "d5bda0c0813375a2a1d18a4d16d5b22a4c771a4c94cc57c36acf9b067cc9cf8d",
+      "release_sha256": "84cc3ff4546aa11c1943db44b31f097866db55892ecd6e680efcdf7eb6260fd8"
+    },
+    "tests/test_p2_device_fixes.py": {
+      "parent_sha256": "9b1aad45e7026d519015ac90b24a2fdc237b88e1bdc4349b7521a9df16774ce1",
+      "release_sha256": "f3ad68a3cc400e962a6e834ba34dd4f5f038affb1c756569bce607cbc75cbb2b"
+    },
+    "tests/test_p3_fixes.py": {
+      "parent_sha256": "b9ad144925db1ea910d191c02c17e6e2c2c5b58e44059ae289a632770b5b15eb",
+      "release_sha256": "bb3cb48d1127d15a93223fdb6160e82fd71bb4a534aa10e4c7218d65f7a62d58"
+    },
+    "tools/build_selector_ipcc.py": {
+      "parent_sha256": "575a21e76a059faee4f1ddae618cf0fe2b4a3864e8fdf3951decd7dafa6a0aa8",
+      "release_sha256": "274ff3d3b8ebc0598a87c002d649d35026b8373c6774bf85d14b4a28bb59483a"
+    },
+    "tools/install_prepared_pair.py": {
+      "parent_sha256": "b7d422ab93f6c0620bc1bf157bb698b34065b08d5990330c5e8fd2a0dee14d66",
+      "release_sha256": "9c0ae749a8e2d6249e5c2c0ba9254137c5435fbfa273db15dccf2f6abb9d7b28"
+    },
+    "tools/read_phone_carrier_state.py": {
+      "parent_sha256": "04cd1bca8c65958101a46002a373b83c54c44ec21738e1a762623da0cf64e2a3",
+      "release_sha256": "3e9bab3f42b573b3bc0bef0e94aff5a20a2918d35f35f40e2f52897d566003a3"
+    }
+  },
+  "self_hash": null,
+  "historical": "RC3/RC4/RC5, 7.0.0 and 7.0.1 manifests and provenance files are preserved unchanged."
+}

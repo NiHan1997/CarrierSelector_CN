@@ -1,652 +1,157 @@
-# CarrierSelector 7.0.1
+English | [Русский](README.ru.md)
+
+# CarrierSelector 7.1.1
 
-**Управление операторскими профилями Apple на iPhone**
+[![CarrierSelector Avalonia CI](https://github.com/carrierselector/CarrierSelector/actions/workflows/avalonia-ci.yml/badge.svg)](https://github.com/carrierselector/CarrierSelector/actions/workflows/avalonia-ci.yml)
 
-iOS 18.0+ · macOS Apple Silicon · macOS Intel · Windows · Linux
-# CarrierSelector 7.0.1
+Cross-platform desktop tool for installing, updating, and restoring **Apple-signed iPhone carrier bundles** over USB — **without jailbreaking** and without modifying original signed Apple files.
 
-**Управление операторскими профилями Apple на iPhone**
+Built with **Avalonia UI / .NET 10** and a verified Python core engine for **iOS 18.0+**, supporting physical SIMs and eSIMs with independent per-line bundle selection.
 
-iOS 18.0+ · macOS Apple Silicon · macOS Intel · Windows · Linux
+- [Releases & Downloads](https://github.com/carrierselector/CarrierSelector/releases)
+- [Release notes (English)](release-notes/v7.1.1.en.md)
+- [CI workflow](.github/workflows/avalonia-ci.yml)
+
+> **Experimental software:** modifying carrier bundles can affect cellular data, voice calls, SMS, USSD, VoLTE, VoWiFi, and 5G behavior. Carrier availability depends on your carrier plan, iPhone model, and iOS build. All device operations run at your own risk and require explicit confirmation.
 
-CarrierSelector — программа для установки, обновления и восстановления операторских профилей на iPhone через USB без джейлбрейка и модификации оригинальных подписанных файлов Apple.
+## Downloads (7.1.1)
 
-Поддерживаются физические SIM-карты и eSIM с индивидуальным выбором профиля для каждой линии.
+| Platform / Package | File | Size (bytes) | SHA-256 |
+| --- | --- | ---: | --- |
+| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82310892` | `c6b15a0ce1bf657211d1915e251735c74a45c1733d59c8279942020361cee574` |
+| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88637188` | `222def265ba916ca8b62c6fc18b33182504de8a0637e75a9bb7de00a641f9408` |
+| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109361674` | `e14632fea6e3e731e45154aad6a3193cb122b0b2c6a11fff1b0778fda400954c` |
+| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105228344` | `6d0ecfeeb54add1db60a47b2494b96aab6378130705665db2b2766d461b45311` |
+| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132375967` | `0aa037d34d647e9b048b9d6278e2428941e9622b05fb3d6f0512b95e81448697` |
+| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112425791` | `acf6184b2ab9bfd920f28ace9aa882eb4223a189ad0fd472d234667d13d96a1d` |
+| Complete source archive | `CarrierSelector-7.1.1-source.zip` | see `SHA256SUMS.txt` | see `SHA256SUMS.txt` / GitHub Release notes |
+| Checksums | `SHA256SUMS.txt` | — | Verify downloaded packages with SHA-256 |
 
-[Скачать CarrierSelector](https://github.com/carrierselector/CarrierSelector/releases) · [Обсуждение на 4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
+Verify checksums before running:
 
----
+```bash
+# macOS
+shasum -a 256 -c SHA256SUMS.txt
 
-## Возможности программы
+# Linux
+sha256sum -c SHA256SUMS.txt
 
-- Установка оригинальных операторских профилей Apple.
-- Индивидуальное управление профилями SIM и eSIM.
-- Определение текущих операторских профилей.
-- Рекомендации с учётом оператора и модели iPhone.
-- Динамический каталог операторских пакетов.
-- Загрузка пакетов непосредственно из прошивок Apple.
-- Автоматическая проверка совместимости и подписей.
-- Обновление ранее установленных привязок.
-- Откат к сохранённому профилю.
-- Штатный сброс привязок — RESET.
-- Восстановление после прерванных операций.
-- Управление локальным кешем.
-- Справочник APN и MMS.
-- Журнал операций и диагностика.
+# Windows (PowerShell)
+Get-FileHash .\CarrierSelector-7.1.1-Windows-x64.zip -Algorithm SHA256
+```
 
-В зависимости от выбранного профиля, модели iPhone и возможностей оператора могут стать доступны 5G, VoLTE, VoWiFi, HD Voice, EVS и дополнительные настройки сотовой сети.
+## Key Features and Safety Defaults
 
-Программа не заменяет услуги оператора и не гарантирует доступность всех перечисленных функций.
+### What changed compared to `v7.0.1`
 
-## Что нового в версии 7.0.1
+- **Unified Avalonia UI (.NET 10) across 6 release targets:** adds native **Windows ARM64** and **Linux ARM64** builds alongside macOS Apple Silicon, macOS Intel, Windows x64, and Linux x64, plus a deterministic `source.zip`.
+- **Two UI languages (`en` and `ru`):** 760 paired localization keys with exact placeholder parity, OS language auto-detection, persistent manual override (`EN` / `RU` switcher in the top status bar, `--lang <en|ru|auto>`, or `CARRIERSELECTOR_LANG`), and live language switching without resetting the active tab, selected SIM, plan choices, or event-log scroll position.
+- **Neutral English catalog:** region-specific carrier recommendations and APN/MMS guidance are isolated to the Russian locale (`ru`). In English (`en`), the catalog presents neutral technical metadata (bundle name, version, board/model/iOS compatibility, cache/source flags) and hides the regional APN/MMS page cleanly.
+- **Apple OTA ZIP support (`carrier_cdn/ota.py`):** selective HTTPS Range downloads and extraction alongside IPSW firmware archives, caching verified bundles by model, hardware board, and iOS build.
+- **Informative post-reboot progress and stricter matching (`wait_for_plan` / `execute_plan`):**
+  - Replaced silent `VERIFY_TIMEOUT = 240` polling with `VERIFY_TIMEOUT = 90` and periodic progress reporting (remaining time, observed profiles on each SIM, and expected targets).
+  - Defaults to strict exact version matching (`exact=True`) so a different existing version of the same carrier does not falsely satisfy a target version.
+  - Reports explicit rollback/rejection diagnostics if the iPhone responds with different profiles when the timeout expires (keeping the attempt marked `pending`).
+- **Windows AMDS helper:** read-only startup probe for `Apple Mobile Device Service` with an opt-in dialog that downloads the official Apple installer or accepts a local `.exe`/`.msi`, verifies Apple signatures, and avoids installing full iTunes. No UAC prompt, download, or modal runs automatically.
+- **Catalog and log usability:** aligned filter buttons (4x1 on wide screens, 2x2 on narrow screens), immediate catalog refresh after profile downloads without re-reading the device, clear iOS/build/board source labels, improved event-log auto-follow, JSONL saved-log localization (`translate_log_json`), per-request warning deduplication, local-time retry timestamps in the display layer, and removal of legacy console item references.
+- **Cross-platform data directory:** unified `CarrierSelector` directory across macOS, Windows, and Linux; fixed opening cache and log folders whose paths contain spaces.
+- **Windows ARM64 packaging fix:** removed an unintended x64 `vcruntime140_1.dll` from the Windows ARM64 Python runtime.
 
-### Новый интерфейс
+### Safety Defaults (Mandatory Safeguards)
 
-- Полностью переработанная компоновка главного окна.
-- Постоянная панель подключённого устройства.
-- Постоянный журнал событий.
-- Карточки SIM-карт с текущими профилями.
-- Восемь независимых разделов.
-- Улучшенные поиск, фильтрация и прокрутка.
-- Наглядное подтверждение операций.
-- Светлая, тёмная и системная темы.
-- Фиксированный размер основного шрифта — 11 pt.
-- Адаптация интерфейса к размеру окна.
-- Сохранение пользовательских настроек.
+- **Expert mode (`expert_mode`) is disabled by default**, both on a clean profile and when recovering from a corrupted settings file (`gui-settings.json`). Enabling it manually exposes additional verified built-in and cached variants with explicit warnings.
+- **Core safeguards remain mandatory in both standard and expert modes:**
+  - Apple P-384 signature verification on downloaded and cached bundles.
+  - Model, hardware board, and iOS build compatibility checks.
+  - Cache integrity verification and device identity validation before every write.
+  - Fresh-state binding updates (`Update bindings…`) without requiring a pre-existing `baseline`, plus `baseline`/`RESET` protections, standard rollback, cross-process `device.lock`, and unresolved-attempt (`RETRY`) blocks.
+  - Explicit confirmation dialog required for every write operation; `autopair=False` prevents automatic device pairing.
 
-### Динамическое ядро
+See [release-notes/v7.1.1.en.md](release-notes/v7.1.1.en.md) for the complete changelog against `v7.0.1`.
 
-Каталог операторских пакетов формируется с учётом модели iPhone, аппаратной платы, версии и сборки iOS.
+## First Launch and Known Notes
 
-Пакеты загружаются из оригинальных прошивок Apple по мере необходимости. Полностью скачивать IPSW не требуется.
+- **macOS (12.0+):** `.app` bundles inside the DMG are **ad-hoc signed** without Developer ID or Apple notarization. On first launch, Gatekeeper may require right-click → **Open** or **System Settings → Privacy & Security → Open Anyway**. Do not disable Gatekeeper or SIP globally. Intel builds were verified under Rosetta 2 on Apple Silicon (not on native Intel hardware).
+- **Windows (x64 / ARM64):** packages have no Authenticode signature. Keep the `engine/` directory next to `CarrierSelector.Avalonia.exe`. USB iPhone access requires **Apple Mobile Device Service** (from Apple Devices or iTunes, or installed via the opt-in in-app AMDS helper).
+- **Linux (x64 / ARM64):** requires X11 or Wayland, ICU (`libicu`), `fontconfig`, and graphics libraries; USB iPhone access requires `usbmuxd` and `libusb`. Keep `engine/` next to `CarrierSelector.Avalonia`.
+- **Physical iPhone verification:** automated CI does not attach a physical iPhone. Live install, `RESET`, and rollback operations require manual user verification on hardware.
+- **Known Linux test caveat:** when `XDG_DATA_HOME` is explicitly set in the environment, `tests/test_adapter.py` (`test_real_mode_setup_isolates_all_state_roots`, line 813) fails. Unsetting `XDG_DATA_HOME` (as CI does) passes all adapter checks; this non-blocking issue is tracked for a future update.
 
-Для повторного использования проверенных пакетов предусмотрен локальный кеш.
+### User Data and Shared Core State
 
-### Обновление и восстановление
+| OS | App data (settings, cache, logs) | Core device state (`bindings`, `baselines`, `recovery`, `device.lock`) |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/CarrierSelector/` | `~/Library/Application Support/CarrierSelector/` |
+| Linux | `$XDG_DATA_HOME/CarrierSelector/` (default `~/.local/share/CarrierSelector/`) | `$XDG_STATE_HOME/CarrierSelector/` (default `~/.local/state/CarrierSelector/`) |
+| Windows | `%LOCALAPPDATA%\CarrierSelector\` | `%LOCALAPPDATA%\CarrierSelector\` |
 
-Переработаны механизмы обновления привязок, отката и восстановления после незавершённых операций.
+Do not run concurrent real-device writes against the same iPhone from two CarrierSelector UIs at the same time.
 
-Перед выполнением изменений программа проверяет состояние устройства, совместимость пакетов и наличие необходимых данных для восстановления.
+## Repository Layout
 
-## Поддерживаемые устройства
+- `ui/CarrierSelector.Avalonia/` — C# / .NET 10 / Avalonia 12.2.1 desktop shell (`osx-arm64`, `osx-x64`, `linux-x64`, `linux-arm64`, `win-x64`, `win-arm64`).
+- `engine/bridge/` — JSON stdio adapter (`adapter.py`), localization engine (`i18n.py`), and runtime localization data (`ru_recommendations.py`).
+- `engine/locales/{en,ru}.json` — shared UI and adapter dictionaries loaded by both C# and Python.
+- `engine/core/` — frozen CarrierSelector core (`CarrierSelector-7.1.1-SHA256.txt`, `CarrierSelector-7.1.1-PROVENANCE.json`, 397 verified inputs).
+- `engine/requirements-avalonia-*.lock` — pinned Python wheel inventories for all 6 targets.
+- `scripts/` — build, runtime preparation, notice generation, deterministic archive, and VM CI helpers (`build-app.sh`, `build-app.py`, `make-source-archive.py`, `run-vm-ci.sh`).
+- `tests/` — adapter, localization matrix, bridge, and reboot/downgrade regression tests.
+- `release-notes/` — bilingual release notes ([v7.1.1.en.md](release-notes/v7.1.1.en.md), [v7.1.1.md](release-notes/v7.1.1.md)).
+- `docs/` — license texts, [THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md), [LZFSE-WIN-ARM64.md](docs/LZFSE-WIN-ARM64.md), and per-platform `docs/user/README-*.txt`.
+- `.github/workflows/avalonia-ci.yml` — cross-platform GitHub Actions CI matrix.
 
-Каталог включает 31 аппаратный идентификатор iPhone, в том числе региональные модификации.
+## Build and Tests
 
-Поддерживаются семейства:
+### Build packages
 
-- iPhone 12;
-- iPhone 13;
-- iPhone 14;
-- iPhone 15;
-- iPhone 16;
-- iPhone 17;
-- iPhone 18;
-- iPhone SE третьего поколения;
-- iPhone Air и iPhone Duo.
+```bash
+scripts/build-app.sh osx-arm64   # macOS Apple Silicon DMG
+scripts/build-app.sh osx-x64     # macOS Intel DMG
+scripts/build-app.sh linux-x64   # Linux x64 ZIP
+scripts/build-app.sh linux-arm64 # Linux ARM64 ZIP
+scripts/build-app.sh win-x64     # Windows x64 ZIP
+scripts/build-app.sh win-arm64   # Windows ARM64 ZIP
+```
 
-Минимальная поддерживаемая версия для операций записи — **iOS 18.0**.
+Build only the desktop shell with .NET 10 SDK:
 
-Доступность конкретного профиля определяется индивидуально для подключённого устройства. Программа не предлагает к установке профили из более новой версии iOS, если они не соответствуют установленной системе и правилам совместимости.
+```bash
+dotnet build ui/CarrierSelector.Avalonia/CarrierSelector.Avalonia.csproj -c Release -nologo
+```
 
-Поддержка модели в каталоге не означает, что все операции были проверены на физическом экземпляре этого устройства.
+### Run checks locally
 
-При работе с Beta-версиями iOS необходимо учитывать дополнительные риски. Совместимость с будущими версиями iOS не гарантируется.
+```bash
+# Frozen core integrity and provenance (397 inputs)
+python3 engine/core/.github/scripts/verify_tree.py
 
-## Загрузка программы
+# Core test discovery
+(cd engine/core && python3 -m tools.check_test_discovery tests)
 
-Готовые приложения доступны в разделе [Releases](https://github.com/carrierselector/CarrierSelector/releases).
+# Locale schema, placeholder parity, and English purity
+python3 -c 'import sys; sys.path.insert(0, "engine/bridge"); import i18n; errs = i18n.validate_locales(); assert errs == [], errs; print("locales OK")'
 
-| Операционная система | Дистрибутив |
-|---|---|
-| macOS — Apple Silicon | CarrierSelector-v7.0.1-macOS-Apple-Silicon.dmg |
-| macOS — Intel | CarrierSelector-v7.0.1-macOS-Intel.dmg |
-| Windows x64 | CarrierSelector-v7.0.1-Windows-x64.zip |
-| Linux x64 | CarrierSelector-v7.0.1-Linux-x64.zip |
+# Bridge / adapter / i18n / reboot regression tests
+env -u XDG_DATA_HOME python3 -m unittest \
+  tests/test_adapter.py \
+  tests/test_log_i18n_matrix.py \
+  tests/test_reboot_and_downgrade_regressions.py \
+  tests/test_v56_with_ru_data.py -q
+```
 
-Контрольные суммы опубликованы в файле `SHA256SUMS.txt`.
+For headless virtual-bench verification:
 
-Python, Tcl/Tk и необходимые программные зависимости включены в готовые приложения. Устанавливать их отдельно не требуется.
+```bash
+./CarrierSelector.Avalonia --self-test --lang en
+./CarrierSelector.Avalonia --self-test --lang ru
+./CarrierSelector.Avalonia --self-test --test-scenario ota22h352 --lang en
+```
 
-## Установка и первый запуск
+Automated CI runs across `ubuntu-22.04`, `macos-15`, and `windows-2022` on Python 3.13/3.14 and .NET 10 via [.github/workflows/avalonia-ci.yml](.github/workflows/avalonia-ci.yml). Local VM CI helper: [scripts/run-vm-ci.sh](scripts/run-vm-ci.sh).
 
-### macOS
+## License and Third-Party Notices
 
-Минимальная версия операционной системы — macOS 11.
-
-1. Скачайте DMG для архитектуры вашего Mac.
-2. Откройте образ.
-3. Перенесите CarrierSelector в папку «Программы».
-4. Запустите приложение.
-
-CarrierSelector имеет ad-hoc подпись, но не имеет сертификата Apple Developer ID и не прошёл нотаризацию Apple.
-
-Если macOS заблокирует первый запуск:
-
-1. Откройте системные настройки.
-2. Перейдите в раздел «Конфиденциальность и безопасность».
-3. Найдите уведомление о CarrierSelector.
-4. Нажмите «Всё равно открыть» и подтвердите запуск.
-
-Разрешайте запуск только после проверки источника и целостности скачанного файла.
-
-[Официальная инструкция Apple](https://support.apple.com/ru-ru/102445)
-
-Отключать Gatekeeper или SIP не требуется.
-
-### Windows
-
-1. При необходимости установите Apple Devices или iTunes для получения драйверов Apple.
-2. Скачайте и полностью распакуйте ZIP-архив.
-3. Запустите `CarrierSelector.exe`.
-
-При появлении предупреждения SmartScreen убедитесь в подлинности скачанного приложения.
-
-### Linux
-
-Поддерживается архитектура x86_64 с glibc 2.35 или новее.
-
-Для работы необходимы системные компоненты usbmuxd, libusb, libXft и libfontconfig.
-
-Распакуйте архив и запустите приложение из его каталога:
-
-`./CarrierSelector`
-
-На Windows и Linux необходимо сохранять полную структуру распакованного приложения. Не перемещайте исполняемый файл отдельно от каталога `_internal`.
-
-## Работа с программой
-
-### Подключение iPhone
-
-Подключите разблокированный iPhone к компьютеру через USB. При необходимости подтвердите доверие компьютеру на экране устройства.
-
-CarrierSelector определит модель, аппаратную платформу, версию iOS, доступные SIM-карты и текущие операторские профили.
-
-### Установка профиля
-
-1. Откройте раздел «Пакеты».
-2. Выберите необходимую SIM-карту.
-3. Переключитесь между рекомендуемыми и всеми доступными профилями.
-4. Выберите подходящий операторский профиль.
-5. Проверьте и подтвердите предложенный план.
-6. Дождитесь завершения операции и проверки результата.
-
-Для каждой SIM-карты можно выбрать индивидуальный профиль.
-
-Не отключайте iPhone во время выполнения операции.
-
-В зависимости от выполняемых действий может потребоваться одна или несколько перезагрузок устройства.
-
-## Рекомендуемые профили
-
-Рекомендации формируются с учётом оператора, аппаратной платформы iPhone и доступности совместимых пакетов.
-
-При формировании рекомендаций учитываются:
-
-- Поддержка 5G и VoLTE.
-- Возможность использования звонков по Wi-Fi.
-- Поддержка HD Voice и EVS.
-- Работа SMS и USSD через IMS.
-- Возможность редактирования APN.
-- Работа конференц-связи.
-- Результаты практических проверок и отзывы пользователей.
-
-Рекомендация не является гарантией работы всех функций на конкретном устройстве.
-
-Для МТС предусмотрены исторические профили Telia_dk 68.0 и 62.0 на совместимых моделях iPhone. Эти профили намеренно исключены из автоматического обновления привязок, чтобы сохранить особенности их работы.
-
-Актуальные рекомендации и особенности отдельных операторских профилей обсуждаются на [4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834).
-
-## Загрузка операторских пакетов
-
-Пакеты можно загружать заранее, в том числе без подключённого iPhone.
-
-1. Перейдите в раздел «Загрузка пакетов».
-2. Выберите модель iPhone.
-3. Получите список доступных прошивок.
-4. Выберите необходимую версию и сборку iOS.
-5. Нажмите «Скачать все пакеты».
-
-Для подключённого устройства можно использовать его текущие параметры.
-
-Программа автоматически определяет аппаратную плату, получает необходимые файлы из оригинальной прошивки Apple, проверяет пакеты и сохраняет их в локальный кеш.
-
-Полный IPSW не скачивается.
-
-Загрузка не изменяет настройки iPhone. Её можно остановить после завершения обработки текущего пакета.
-
-## Обновление привязок
-
-После обновления iOS, в том числе через OTA, рекомендуется проверить актуальность ранее установленных операторских профилей.
-
-Для этого используйте кнопку «Обновить привязки» в разделе «Пакеты».
-
-CarrierSelector:
-
-1. Определяет текущие профили SIM-карт.
-2. Проверяет наличие новых совместимых пакетов для установленной сборки iOS.
-3. Проверяет оригинальные подписи и совместимость.
-4. Определяет возможность последующего отката.
-5. Сравнивает доступные функциональные настройки старого и нового пакетов.
-6. Предлагает план обновления для подтверждения пользователем.
-
-Если безопасное обновление невозможно, программа сообщает причину и не выполняет операцию.
-
-Профили не обновляются автоматически без подтверждения пользователя.
-
-## Откат и восстановление
-
-CarrierSelector предусматривает восстановление ранее сохранённых операторских профилей.
-
-При обновлении привязок сохраняются необходимые данные для последующего отката.
-
-Если операция была прервана, программа проверяет состояние устройства и доступность сохранённой точки восстановления.
-
-Откат выполняется только при наличии корректного совместимого пакета и необходимых данных восстановления.
-
-Не удаляйте пользовательские данные CarrierSelector при наличии незавершённых операций.
-
-## Сброс привязок — RESET
-
-Для возврата к штатному операторскому профилю предусмотрен отдельный раздел RESET.
-
-Выберите необходимую SIM-карту, ознакомьтесь с планом и подтвердите сброс.
-
-RESET предназначен для штатного восстановления операторских привязок, управляемых CarrierSelector.
-
-Сброс привязок, созданных сторонними инструментами, включая CarrierSIM, не поддерживается.
-
-Сброс операторского профиля не является сбросом iPhone к заводским настройкам.
-
-## Управление кешем
-
-В отдельном разделе отображаются загруженные комплекты операторских пакетов.
-
-Доступны просмотр содержимого кеша, удаление отдельных комплектов и очистка кеша.
-
-Комплекты разделяются по модели, аппаратной плате и сборке iOS.
-
-Удаление скачанных пакетов из кеша не изменяет установленные на iPhone операторские профили.
-
-## APN и MMS
-
-В программу включён справочник настроек мобильного интернета и MMS для операторов России и Беларуси.
-
-Доступность редактирования APN непосредственно на iPhone зависит от установленного операторского профиля.
-
-## Безопасность
-
-CarrierSelector использует оригинальные подписанные файлы операторских профилей Apple без изменения их содержимого.
-
-Перед выполнением операций проверяются совместимость пакетов, целостность файлов, идентичность подключённого устройства и состояние выбранной SIM-карты.
-
-После перезагрузки выполняется проверка результата. Неподтверждённая операция не считается успешной.
-
-**CarrierSelector является экспериментальным инструментом.** Изменение операторских профилей может влиять на мобильный интернет, звонки, SMS, USSD и другие сетевые функции.
-
-Все операции выполняются пользователем на свой страх и риск.
-
-## Проверка целостности дистрибутивов
-
-Сравните контрольную сумму скачанного файла со значением в `SHA256SUMS.txt`.
-
-**macOS:** `shasum -a 256 имя_файла`
-
-**Linux:** `sha256sum имя_файла`
-
-**Windows PowerShell:** `Get-FileHash имя_файла -Algorithm SHA256`
-
-## Тестирование и качество
-
-Версия 7.0.1 прошла автоматизированную функциональную приёмку и полное стресс-тестирование на всех четырёх платформах.
-
-| Платформа | Сборка и приёмка | Стресс-тест |
-|---|---|---|
-| macOS Apple Silicon | PASS | PASS |
-| macOS Intel | PASS | PASS |
-| Windows x64 | PASS | PASS |
-| Linux x64 | PASS | PASS |
-
-Проверены ядро программы, графический интерфейс, механизмы безопасности, операции на виртуальном iPhone, обновление, откат, восстановление, отзывчивость и устойчивость приложения.
-
-Окончательный выпуск прошёл независимое ревью и автоматизированный релизный гейт.
-
-Для измерений отзывчивости на виртуальных CI-раннерах применяются отдельные нормативы. Подробности, включая особенности тестирования macOS Intel, приведены в [технической документации](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md).
-
-Автоматизированное тестирование не заменяет проверку на физическом iPhone и не гарантирует идентичную производительность на всех компьютерах.
-
-## Документация и разработка
-
-- [Инструкция по сборке](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/README-BUILD.md)
-- [Инфраструктура тестирования и выпуска](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md)
-- [Обсуждение программы на 4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
-
-## Лицензия
-
-[ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE) · [ORIGINAL-THIRD_PARTY_NOTICES.md](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-THIRD_PARTY_NOTICES.md)
-
----
-
-**CarrierSelector 7.0.1**
-
-Оригинальные профили Apple. Индивидуальное управление SIM. Четыре операционные системы.
-
-CarrierSelector — программа для установки, обновления и восстановления операторских профилей на iPhone через USB без джейлбрейка и модификации оригинальных подписанных файлов Apple.
-
-Поддерживаются физические SIM-карты и eSIM с индивидуальным выбором профиля для каждой линии.
-
-[Скачать CarrierSelector](https://github.com/carrierselector/CarrierSelector/releases) · [Обсуждение на 4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
-
----
-
-## Возможности программы
-
-- Установка оригинальных операторских профилей Apple.
-- Индивидуальное управление профилями SIM и eSIM.
-- Определение текущих операторских профилей.
-- Рекомендации с учётом оператора и модели iPhone.
-- Динамический каталог операторских пакетов.
-- Загрузка пакетов непосредственно из прошивок Apple.
-- Автоматическая проверка совместимости и подписей.
-- Обновление ранее установленных привязок.
-- Откат к сохранённому профилю.
-- Штатный сброс привязок — RESET.
-- Восстановление после прерванных операций.
-- Управление локальным кешем.
-- Справочник APN и MMS.
-- Журнал операций и диагностика.
-
-В зависимости от выбранного профиля, модели iPhone и возможностей оператора могут стать доступны 5G, VoLTE, VoWiFi, HD Voice, EVS и дополнительные настройки сотовой сети.
-
-Программа не заменяет услуги оператора и не гарантирует доступность всех перечисленных функций.
-
-## Что нового в версии 7.0.1
-
-### Новый интерфейс
-
-- Полностью переработанная компоновка главного окна.
-- Постоянная панель подключённого устройства.
-- Постоянный журнал событий.
-- Карточки SIM-карт с текущими профилями.
-- Восемь независимых разделов.
-- Улучшенные поиск, фильтрация и прокрутка.
-- Наглядное подтверждение операций.
-- Светлая, тёмная и системная темы.
-- Фиксированный размер основного шрифта — 11 pt.
-- Адаптация интерфейса к размеру окна.
-- Сохранение пользовательских настроек.
-
-### Динамическое ядро
-
-Каталог операторских пакетов формируется с учётом модели iPhone, аппаратной платы, версии и сборки iOS.
-
-Пакеты загружаются из оригинальных прошивок Apple по мере необходимости. Полностью скачивать IPSW не требуется.
-
-Для повторного использования проверенных пакетов предусмотрен локальный кеш.
-
-### Обновление и восстановление
-
-Переработаны механизмы обновления привязок, отката и восстановления после незавершённых операций.
-
-Перед выполнением изменений программа проверяет состояние устройства, совместимость пакетов и наличие необходимых данных для восстановления.
-
-## Поддерживаемые устройства
-
-Каталог включает 31 аппаратный идентификатор iPhone, в том числе региональные модификации.
-
-Поддерживаются семейства:
-
-- iPhone 12;
-- iPhone 13;
-- iPhone 14;
-- iPhone 15;
-- iPhone 16;
-- iPhone 17;
-- iPhone 18;
-- iPhone SE третьего поколения;
-- iPhone Air и iPhone Duo.
-
-Минимальная поддерживаемая версия для операций записи — **iOS 18.0**.
-
-Доступность конкретного профиля определяется индивидуально для подключённого устройства. Программа не предлагает к установке профили из более новой версии iOS, если они не соответствуют установленной системе и правилам совместимости.
-
-Поддержка модели в каталоге не означает, что все операции были проверены на физическом экземпляре этого устройства.
-
-При работе с Beta-версиями iOS необходимо учитывать дополнительные риски. Совместимость с будущими версиями iOS не гарантируется.
-
-## Загрузка программы
-
-Готовые приложения доступны в разделе [Releases](https://github.com/carrierselector/CarrierSelector/releases).
-
-| Операционная система | Дистрибутив |
-|---|---|
-| macOS — Apple Silicon | CarrierSelector-v7.0.1-macOS-Apple-Silicon.dmg |
-| macOS — Intel | CarrierSelector-v7.0.1-macOS-Intel.dmg |
-| Windows x64 | CarrierSelector-v7.0.1-Windows-x64.zip |
-| Linux x64 | CarrierSelector-v7.0.1-Linux-x64.zip |
-
-Контрольные суммы опубликованы в файле `SHA256SUMS.txt`.
-
-Python, Tcl/Tk и необходимые программные зависимости включены в готовые приложения. Устанавливать их отдельно не требуется.
-
-## Установка и первый запуск
-
-### macOS
-
-Минимальная версия операционной системы — macOS 11.
-
-1. Скачайте DMG для архитектуры вашего Mac.
-2. Откройте образ.
-3. Перенесите CarrierSelector в папку «Программы».
-4. Запустите приложение.
-
-CarrierSelector имеет ad-hoc подпись, но не имеет сертификата Apple Developer ID и не прошёл нотаризацию Apple.
-
-Если macOS заблокирует первый запуск:
-
-1. Откройте системные настройки.
-2. Перейдите в раздел «Конфиденциальность и безопасность».
-3. Найдите уведомление о CarrierSelector.
-4. Нажмите «Всё равно открыть» и подтвердите запуск.
-
-Разрешайте запуск только после проверки источника и целостности скачанного файла.
-
-[Официальная инструкция Apple](https://support.apple.com/ru-ru/102445)
-
-Отключать Gatekeeper или SIP не требуется.
-
-### Windows
-
-1. При необходимости установите Apple Devices или iTunes для получения драйверов Apple.
-2. Скачайте и полностью распакуйте ZIP-архив.
-3. Запустите `CarrierSelector.exe`.
-
-При появлении предупреждения SmartScreen убедитесь в подлинности скачанного приложения.
-
-### Linux
-
-Поддерживается архитектура x86_64 с glibc 2.35 или новее.
-
-Для работы необходимы системные компоненты usbmuxd, libusb, libXft и libfontconfig.
-
-Распакуйте архив и запустите приложение из его каталога:
-
-`./CarrierSelector`
-
-На Windows и Linux необходимо сохранять полную структуру распакованного приложения. Не перемещайте исполняемый файл отдельно от каталога `_internal`.
-
-## Работа с программой
-
-### Подключение iPhone
-
-Подключите разблокированный iPhone к компьютеру через USB. При необходимости подтвердите доверие компьютеру на экране устройства.
-
-CarrierSelector определит модель, аппаратную платформу, версию iOS, доступные SIM-карты и текущие операторские профили.
-
-### Установка профиля
-
-1. Откройте раздел «Пакеты».
-2. Выберите необходимую SIM-карту.
-3. Переключитесь между рекомендуемыми и всеми доступными профилями.
-4. Выберите подходящий операторский профиль.
-5. Проверьте и подтвердите предложенный план.
-6. Дождитесь завершения операции и проверки результата.
-
-Для каждой SIM-карты можно выбрать индивидуальный профиль.
-
-Не отключайте iPhone во время выполнения операции.
-
-В зависимости от выполняемых действий может потребоваться одна или несколько перезагрузок устройства.
-
-## Рекомендуемые профили
-
-Рекомендации формируются с учётом оператора, аппаратной платформы iPhone и доступности совместимых пакетов.
-
-При формировании рекомендаций учитываются:
-
-- Поддержка 5G и VoLTE.
-- Возможность использования звонков по Wi-Fi.
-- Поддержка HD Voice и EVS.
-- Работа SMS и USSD через IMS.
-- Возможность редактирования APN.
-- Работа конференц-связи.
-- Результаты практических проверок и отзывы пользователей.
-
-Рекомендация не является гарантией работы всех функций на конкретном устройстве.
-
-Для МТС предусмотрены исторические профили Telia_dk 68.0 и 62.0 на совместимых моделях iPhone. Эти профили намеренно исключены из автоматического обновления привязок, чтобы сохранить особенности их работы.
-
-Актуальные рекомендации и особенности отдельных операторских профилей обсуждаются на [4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834).
-
-## Загрузка операторских пакетов
-
-Пакеты можно загружать заранее, в том числе без подключённого iPhone.
-
-1. Перейдите в раздел «Загрузка пакетов».
-2. Выберите модель iPhone.
-3. Получите список доступных прошивок.
-4. Выберите необходимую версию и сборку iOS.
-5. Нажмите «Скачать все пакеты».
-
-Для подключённого устройства можно использовать его текущие параметры.
-
-Программа автоматически определяет аппаратную плату, получает необходимые файлы из оригинальной прошивки Apple, проверяет пакеты и сохраняет их в локальный кеш.
-
-Полный IPSW не скачивается.
-
-Загрузка не изменяет настройки iPhone. Её можно остановить после завершения обработки текущего пакета.
-
-## Обновление привязок
-
-После обновления iOS, в том числе через OTA, рекомендуется проверить актуальность ранее установленных операторских профилей.
-
-Для этого используйте кнопку «Обновить привязки» в разделе «Пакеты».
-
-CarrierSelector:
-
-1. Определяет текущие профили SIM-карт.
-2. Проверяет наличие новых совместимых пакетов для установленной сборки iOS.
-3. Проверяет оригинальные подписи и совместимость.
-4. Определяет возможность последующего отката.
-5. Сравнивает доступные функциональные настройки старого и нового пакетов.
-6. Предлагает план обновления для подтверждения пользователем.
-
-Если безопасное обновление невозможно, программа сообщает причину и не выполняет операцию.
-
-Профили не обновляются автоматически без подтверждения пользователя.
-
-## Откат и восстановление
-
-CarrierSelector предусматривает восстановление ранее сохранённых операторских профилей.
-
-При обновлении привязок сохраняются необходимые данные для последующего отката.
-
-Если операция была прервана, программа проверяет состояние устройства и доступность сохранённой точки восстановления.
-
-Откат выполняется только при наличии корректного совместимого пакета и необходимых данных восстановления.
-
-Не удаляйте пользовательские данные CarrierSelector при наличии незавершённых операций.
-
-## Сброс привязок — RESET
-
-Для возврата к штатному операторскому профилю предусмотрен отдельный раздел RESET.
-
-Выберите необходимую SIM-карту, ознакомьтесь с планом и подтвердите сброс.
-
-RESET предназначен для штатного восстановления операторских привязок, управляемых CarrierSelector.
-
-Сброс привязок, созданных сторонними инструментами, включая CarrierSIM, не поддерживается.
-
-Сброс операторского профиля не является сбросом iPhone к заводским настройкам.
-
-## Управление кешем
-
-В отдельном разделе отображаются загруженные комплекты операторских пакетов.
-
-Доступны просмотр содержимого кеша, удаление отдельных комплектов и очистка кеша.
-
-Комплекты разделяются по модели, аппаратной плате и сборке iOS.
-
-Удаление скачанных пакетов из кеша не изменяет установленные на iPhone операторские профили.
-
-## APN и MMS
-
-В программу включён справочник настроек мобильного интернета и MMS для операторов России и Беларуси.
-
-Доступность редактирования APN непосредственно на iPhone зависит от установленного операторского профиля.
-
-## Безопасность
-
-CarrierSelector использует оригинальные подписанные файлы операторских профилей Apple без изменения их содержимого.
-
-Перед выполнением операций проверяются совместимость пакетов, целостность файлов, идентичность подключённого устройства и состояние выбранной SIM-карты.
-
-После перезагрузки выполняется проверка результата. Неподтверждённая операция не считается успешной.
-
-**CarrierSelector является экспериментальным инструментом.** Изменение операторских профилей может влиять на мобильный интернет, звонки, SMS, USSD и другие сетевые функции.
-
-Все операции выполняются пользователем на свой страх и риск.
-
-## Проверка целостности дистрибутивов
-
-Сравните контрольную сумму скачанного файла со значением в `SHA256SUMS.txt`.
-
-**macOS:** `shasum -a 256 имя_файла`
-
-**Linux:** `sha256sum имя_файла`
-
-**Windows PowerShell:** `Get-FileHash имя_файла -Algorithm SHA256`
-
-## Тестирование и качество
-
-Версия 7.0.1 прошла автоматизированную функциональную приёмку и полное стресс-тестирование на всех четырёх платформах.
-
-| Платформа | Сборка и приёмка | Стресс-тест |
-|---|---|---|
-| macOS Apple Silicon | PASS | PASS |
-| macOS Intel | PASS | PASS |
-| Windows x64 | PASS | PASS |
-| Linux x64 | PASS | PASS |
-
-Проверены ядро программы, графический интерфейс, механизмы безопасности, операции на виртуальном iPhone, обновление, откат, восстановление, отзывчивость и устойчивость приложения.
-
-Окончательный выпуск прошёл независимое ревью и автоматизированный релизный гейт.
-
-Для измерений отзывчивости на виртуальных CI-раннерах применяются отдельные нормативы. Подробности, включая особенности тестирования macOS Intel, приведены в [технической документации](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md).
-
-Автоматизированное тестирование не заменяет проверку на физическом iPhone и не гарантирует идентичную производительность на всех компьютерах.
-
-## Документация и разработка
-
-- [Инструкция по сборке](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/README-BUILD.md)
-- [Инфраструктура тестирования и выпуска](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md)
-- [Обсуждение программы на 4PDA](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
-
-## Лицензия
-
-[ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE) · [ORIGINAL-THIRD_PARTY_NOTICES.md](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-THIRD_PARTY_NOTICES.md)
-
----
-
-**CarrierSelector 7.0.1**
-
-Оригинальные профили Apple. Индивидуальное управление SIM. Четыре операционные системы.
+- Core project license: [engine/core/ORIGINAL-LICENSE](engine/core/ORIGINAL-LICENSE) (MIT License)
+- Third-party notices: [docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) and [engine/core/ORIGINAL-THIRD_PARTY_NOTICES.md](engine/core/ORIGINAL-THIRD_PARTY_NOTICES.md)
+- Windows ARM64 `lzfse` build notes: [docs/LZFSE-WIN-ARM64.md](docs/LZFSE-WIN-ARM64.md)
+- Bundled Python dependencies include GPL-3.0-or-later and LGPL-3.0-or-later components; complete corresponding source, locks, and license texts ship with `CarrierSelector-7.1.1-source.zip`.

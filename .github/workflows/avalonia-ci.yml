@@ -1,0 +1,261 @@
+name: CarrierSelector Avalonia CI
+
+on:
+  push:
+    branches: [main, "release/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: avalonia-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  PYTHONUNBUFFERED: "1"
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+jobs:
+  python-matrix:
+    name: Python tests (${{ matrix.os }} / Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2022]
+        python: ["3.13", "3.14"]
+    steps:
+      - name: Keep frozen bytes (no CRLF conversion)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: ${{ matrix.python }}
+          allow-prereleases: false
+
+      - name: Install Linux Xvfb and UTF-8 locales
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb locales fonts-dejavu-core
+          sudo locale-gen en_US.UTF-8 ru_RU.UTF-8
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --upgrade pip
+          if [ -f engine/core/requirements-build.txt ]; then
+            python -m pip install --disable-pip-version-check -r engine/core/requirements-build.txt
+          fi
+
+      - name: Verify frozen core manifest and provenance
+        shell: bash
+        run: python engine/core/.github/scripts/verify_tree.py
+
+      - name: Verify core test discovery
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd engine/core
+          python -m tools.check_test_discovery tests
+
+      - name: Validate locales, placeholder parity, and EN purity
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, re, string, sys
+          from pathlib import Path
+          sys.path.insert(0, "engine/bridge")
+          import i18n
+          errs = i18n.validate_locales()
+          assert errs == [], f"validate_locales failed: {errs}"
+          en = json.loads(Path("engine/locales/en.json").read_text(encoding="utf-8"))
+          ru = json.loads(Path("engine/locales/ru.json").read_text(encoding="utf-8"))
+          assert len(en) == 760 and len(ru) == 760 and set(en) == set(ru)
+          cyr = re.compile(r"[А-Яа-яЁё]")
+          cjk = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+          fmt = string.Formatter()
+          def phs(s):
+              return {name for _, name, _, _ in fmt.parse(s) if name is not None}
+          en_cyr = {}
+          for k in en:
+              ev, rv = en[k], ru[k]
+              if isinstance(ev, dict) and isinstance(rv, dict):
+                  assert set().union(*(phs(v) for v in ev.values())) == set().union(*(phs(v) for v in rv.values())), k
+                  for v in (*ev.values(), *rv.values()):
+                      assert not cjk.search(v), k
+              else:
+                  assert phs(ev) == phs(rv), k
+                  assert not cjk.search(ev) and not cjk.search(rv), k
+                  if cyr.search(ev):
+                      en_cyr[k] = ev
+          assert en_cyr == {"language.russian": "Русский"}, en_cyr
+          print("locales OK:", len(en), en_cyr)
+          PY
+
+      - name: Run TZ x LC_ALL matrix (i18n + reboot/downgrade)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for tz in UTC Europe/Moscow America/New_York; do
+            for loc in C en_US.UTF-8 ru_RU.UTF-8; do
+              echo "=== TZ=$tz LC_ALL=$loc ==="
+              effective="$loc"
+              if [ "$loc" != "C" ] && command -v locale >/dev/null 2>&1; then
+                if ! locale -a 2>/dev/null | grep -qi "^${loc%%.*}"; then
+                  echo "LOCALE_FALLBACK: $loc -> C.UTF-8"
+                  effective="C.UTF-8"
+                fi
+              fi
+              TZ="$tz" LC_ALL="$effective" LANG="$effective" \
+                python -m unittest tests/test_log_i18n_matrix.py tests/test_reboot_and_downgrade_regressions.py -q
+            done
+          done
+
+      - name: Run v56 bridge regression tests
+        shell: bash
+        run: python -m unittest tests/test_v56_with_ru_data.py -q
+
+      - name: Run adapter tests (without XDG_DATA_HOME override)
+        shell: bash
+        run: |
+          # Known non-blocking Linux caveat: tests/test_adapter.py:813 fails if XDG_DATA_HOME is set.
+          env -u XDG_DATA_HOME python -m unittest tests/test_adapter.py -q
+
+      - name: Run core RC2 regressions (Linux under Xvfb)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd engine/core
+          xvfb-run -a -s "-screen 0 1380x900x24" python -m unittest test_rc2_regressions.py -q
+
+  avalonia-build-and-selftest:
+    name: Avalonia build and self-test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-15, windows-2022]
+    steps:
+      - name: Keep frozen bytes (no CRLF conversion)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      - name: Install Linux dependencies for Avalonia self-test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb fonts-dejavu-core libx11-6 libice6 libsm6 libfontconfig1
+
+      - name: Build CarrierSelector.Avalonia (Release)
+        shell: bash
+        run: dotnet build ui/CarrierSelector.Avalonia/CarrierSelector.Avalonia.csproj -c Release -nologo
+
+      - name: Run compiled Linux self-test matrix
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          BIN="ui/CarrierSelector.Avalonia/bin/Release/net10.0/CarrierSelector.Avalonia"
+          if [ ! -x "$BIN" ]; then
+            BIN="$(find ui/CarrierSelector.Avalonia/bin/Release/net10.0 -maxdepth 2 -type f -name CarrierSelector.Avalonia | head -n 1)"
+          fi
+          chmod +x "$BIN"
+          run_case() {
+            local label="$1"; shift
+            local out
+            local rc
+            echo "=== SELFTEST $label ==="
+            set +e
+            out=$(xvfb-run -a -s "-screen 0 1380x900x24" "$BIN" "$@" 2>&1)
+            rc=$?
+            set -e
+            echo "$out" | grep -E "SELFTEST (hello|platform|settings|release|expert|apn |log_lang |i18n=|amds=|tabs=|layout=|source=|journal follow=)" || true
+            if [ "$rc" -ne 0 ]; then
+              echo "$out" | tail -n 60
+              exit "$rc"
+            fi
+            if echo "$out" | grep -qE "Traceback|KeyError|FormatError|Message details are unavailable in English"; then
+              echo "Forbidden diagnostic pattern found in $label"
+              echo "$out" | grep -E "Traceback|KeyError|FormatError|Message details are unavailable in English" | head -n 20
+              exit 1
+            fi
+          }
+          run_case "en" --self-test --lang en
+          run_case "ru" --self-test --lang ru
+          run_case "ota22h352-en" --self-test --test-scenario ota22h352 --lang en
+          run_case "ota22h352-ru" --self-test --test-scenario ota22h352 --lang ru
+          TZ=UTC run_case "en-TZ-UTC" --self-test --lang en
+          TZ=Europe/Moscow run_case "en-TZ-Moscow" --self-test --lang en
+          TZ=America/New_York run_case "en-TZ-NY" --self-test --lang en
+          LANG=de_DE.UTF-8 LC_ALL=C.UTF-8 run_case "auto-de_DE" --self-test
+          LC_ALL=C LANG=C run_case "auto-LC_C" --self-test
+
+  hygiene:
+    name: Repository hygiene
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.13"
+
+      - name: Check forbidden files, presets, zh-Hans, and CJK outside core
+        run: |
+          python - <<'PY'
+          import pathlib, re
+          root = pathlib.Path(".")
+          forbidden_names = {"PROJECT_CONTEXT.md", "SESSION_HISTORY.md", "MEMORY_INDEX.md", ".DS_Store", "zh-Hans.json"}
+          forbidden_re = re.compile(r"(^|/)(diag[^/]*\.log|\._[^/]+|zh-Hans[^/]*|engine/presets(/|$))", re.I)
+          cjk_re = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
+          bad_files = []
+          cjk_hits = []
+          for p in root.rglob("*"):
+              if not p.is_file():
+                  continue
+              rel = p.relative_to(root).as_posix()
+              if rel.startswith(".git/"):
+                  continue
+              if p.name in forbidden_names or forbidden_re.search(rel):
+                  if rel.startswith("engine/core/") or "v7.0.2" in rel:
+                      continue
+                  bad_files.append(rel)
+              if rel.startswith("engine/core/") or "v7.0.2" in rel:
+                  continue
+              if p.suffix.lower() in {".py", ".cs", ".axaml", ".json", ".md", ".txt", ".sh", ".ps1", ".yml", ".yaml", ".csproj"}:
+                  try:
+                      txt = p.read_text(encoding="utf-8")
+                  except Exception:
+                      continue
+                  if cjk_re.search(txt):
+                      cjk_hits.append(rel)
+          assert not bad_files, f"Forbidden files: {bad_files}"
+          assert not cjk_hits, f"CJK outside engine/core and v7.0.2: {cjk_hits}"
+          print("hygiene OK: 0 forbidden files, 0 unexpected CJK")
+          PY
