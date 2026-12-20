@@ -291,6 +291,7 @@ jobs:
               ".github/workflows/avalonia-ci.yml",
               "scripts/gui_app_zh.py",
               "一键运行(Mac).command",
+              "一键运行(Windows).cmd",
           }
           cjk_re = re.compile(r"[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
           bad_files = []
