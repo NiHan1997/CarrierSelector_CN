@@ -1,0 +1,30 @@
+# Local build & output directories
+build-output/
+build/
+dist/
+*.spec
+
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime logs & catalog staging/backup files
+logs/
+*.log
+.catalog-staging-*/
+embedded_catalog.backup/
+embedded_catalog.incomplete-*/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
