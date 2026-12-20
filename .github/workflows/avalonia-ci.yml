@@ -280,6 +280,9 @@ jobs:
           forbidden_re = re.compile(r"(^|/)(diag[^/]*\.log|\._[^/]+|zh-Hans[^/]*|engine/presets(/|$))", re.I)
           allowed_cjk = {
               "README.md",
+              "docs/user/README-linux.txt",
+              "docs/user/README-macos.txt",
+              "docs/user/README-windows.txt",
               "engine/locales/zh.json",
               "engine/locales/en.json",
               "engine/locales/ru.json",
