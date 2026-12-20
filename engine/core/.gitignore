@@ -4,3 +4,30 @@ build-output/
 .DS_Store
 # Branding layout for the DMG must survive a clean checkout.
 !.github/dmg/.DS_Store
+
+# Virtual environments & Python caches
+.venv/
+venv/
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Runtime logs & catalog staging/backup files
+logs/
+*.log
+.catalog-staging-*/
+embedded_catalog.backup/
+embedded_catalog.incomplete-*/
+
+# Local build artifacts
+build/
+dist/
+*.spec
+
+# OS & editor files
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
