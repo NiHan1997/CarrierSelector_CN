@@ -1,0 +1,53 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="CarrierSelector.Avalonia.App"
+             RequestedThemeVariant="Default">
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="BgBrush" Color="#e9f0f7"/>
+          <SolidColorBrush x:Key="PanelBrush" Color="#ffffff"/>
+          <SolidColorBrush x:Key="FieldBrush" Color="#f2f6fa"/>
+          <SolidColorBrush x:Key="LineBrush" Color="#b9c9d7"/>
+          <SolidColorBrush x:Key="FgBrush" Color="#182a3c"/>
+          <SolidColorBrush x:Key="MutedBrush" Color="#536a80"/>
+          <SolidColorBrush x:Key="BlueBrush" Color="#087bc1"/>
+          <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#095d99"/>
+          <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#064a77"/>
+          <SolidColorBrush x:Key="SelectionBrush" Color="#c6e5fa"/>
+          <SolidColorBrush x:Key="StarBrush" Color="#986700"/>
+          <SolidColorBrush x:Key="StatusWaitingBrush" Color="#8a5a00"/>
+          <SolidColorBrush x:Key="StatusRunningBrush" Color="#0b5f9e"/>
+          <SolidColorBrush x:Key="StatusSuccessBrush" Color="#146c43"/>
+          <SolidColorBrush x:Key="StatusErrorBrush" Color="#b42336"/>
+          <SolidColorBrush x:Key="StatusCancelledBrush" Color="#4f5f70"/>
+          <SolidColorBrush x:Key="OverlayBrush" Color="#99000000"/>
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="BgBrush" Color="#0e1926"/>
+          <SolidColorBrush x:Key="PanelBrush" Color="#132335"/>
+          <SolidColorBrush x:Key="FieldBrush" Color="#192d40"/>
+          <SolidColorBrush x:Key="LineBrush" Color="#304357"/>
+          <SolidColorBrush x:Key="FgBrush" Color="#eef3f8"/>
+          <SolidColorBrush x:Key="MutedBrush" Color="#a9bacb"/>
+          <SolidColorBrush x:Key="BlueBrush" Color="#087bc1"/>
+          <SolidColorBrush x:Key="PrimaryHoverBrush" Color="#095d99"/>
+          <SolidColorBrush x:Key="PrimaryPressedBrush" Color="#064a77"/>
+          <SolidColorBrush x:Key="SelectionBrush" Color="#134e79"/>
+          <SolidColorBrush x:Key="StarBrush" Color="#d6a33c"/>
+          <SolidColorBrush x:Key="StatusWaitingBrush" Color="#ffc857"/>
+          <SolidColorBrush x:Key="StatusRunningBrush" Color="#6cc7ff"/>
+          <SolidColorBrush x:Key="StatusSuccessBrush" Color="#74e2a5"/>
+          <SolidColorBrush x:Key="StatusErrorBrush" Color="#ff8791"/>
+          <SolidColorBrush x:Key="StatusCancelledBrush" Color="#b8c6d6"/>
+          <SolidColorBrush x:Key="OverlayBrush" Color="#99000000"/>
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://CarrierSelector.Avalonia/Styles/AppStyles.axaml" />
+  </Application.Styles>
+</Application>

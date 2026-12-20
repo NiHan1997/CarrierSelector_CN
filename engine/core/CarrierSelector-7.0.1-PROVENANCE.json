@@ -1,0 +1,41 @@
+{
+  "release": "7.0.1",
+  "parent": "CarrierSelector 7.0.0 (published)",
+  "parent_manifest": "CarrierSelector-7.0.0-SHA256.txt",
+  "parent_manifest_sha256": "2c228e96e30cacc6bc1e4912943d278273f1a54b9e502e6a7d02116955bc0849",
+  "parent_provenance": "CarrierSelector-7.0.0-PROVENANCE.json",
+  "parent_provenance_sha256": "8e8e5e88d5d6020bece716a0691645b44c20e0d3c6fd5f63fd8558469287755e",
+  "scope": "Исправление 7.0.1: обновление операторских привязок на свежем состоянии приложения. Проверка обновлений больше не требует заранее сохранённого baseline; при подтверждённом обновлении текущий профиль SIM сохраняется как исходный (существующий baseline не перезаписывается) до подготовки плана и пакета отката. Добавлены тесты GUI-потока, включая сквозной сценарий «чистое состояние → обновление → откат». Остальные функции, интерфейс и требования к платформам не изменялись.",
+  "changed_files": {
+    "CarrierSelector-7.0.1-PROVENANCE.json": {
+      "parent_sha256": null,
+      "release_sha256": null
+    },
+    "gui_backend.py": {
+      "parent_sha256": "94cd23de20800b65391a78d018e1d949d6d1889569a82e798abc0dd1ac2be508",
+      "release_sha256": "0214db4aec39757546be566c8216794cb4c270b80abb4624f32266e8e5dbea85"
+    },
+    "release_info.py": {
+      "parent_sha256": "aa4fe463ad38e65fd89fb60f2818d0f9ee44a5e9ab6276c4c10a4a71b7eba81e",
+      "release_sha256": "91e5c848ffd5e2161fe8e25fa8e8d9380c56a3356bb389a10d011ada4ceb10a5"
+    },
+    "test_rc4_defects.py": {
+      "parent_sha256": "66b35dc7a6f38a38818274ec3b3db378ff41212d4a12f46b45ceac3a2da7c28a",
+      "release_sha256": "757da70cbd683725bc51998cc4ad19829554de68e4312755dc92a25518c98f0f"
+    },
+    "test_rc4_extensions.py": {
+      "parent_sha256": "9cd409b6fb21527776da39d6454c21ed08ec9c1a7722a79da4cdb18dc074d994",
+      "release_sha256": "439e5a13d7c09a91c481954f30bf518702789688e451dddf043cee90db0749a2"
+    },
+    "test_rc5_changes.py": {
+      "parent_sha256": "15c58c0e09876313936b75d02ac4663d742d8c3e2074122219e66756fe91575e",
+      "release_sha256": "a89d736a4a34d2493efe49e7ee3066e1e8a163f59a3900fa47d35ceda9b1c9c2"
+    },
+    "test_release_info.py": {
+      "parent_sha256": "d7753c191271399ec97885444e5d95339b918f26d6010ba669ef65f340a6f4b6",
+      "release_sha256": "1bc8cac474ae9c9777e1364c9c050efda47caebae65e8b7081abf7ebe913ade6"
+    }
+  },
+  "self_hash": null,
+  "historical": "RC3/RC4/RC5 and 7.0.0 manifests and provenance files are preserved unchanged."
+}

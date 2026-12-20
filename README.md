@@ -1,8 +1,8 @@
-# CarrierSelector 7.0.1（简体中文版）
+简体中文 | [English](https://github.com/carrierselector/CarrierSelector/blob/v7.1.1/README.md) | [Русский](README.ru.md)
 
-**iPhone Apple 官方运营商配置文件管理工具**
+# CarrierSelector 7.1.1（简体中文版）
 
-iOS 18.0+ · macOS Apple Silicon · macOS Intel · Windows · Linux
+[![CarrierSelector Avalonia CI](https://github.com/carrierselector/CarrierSelector/actions/workflows/avalonia-ci.yml/badge.svg)](https://github.com/carrierselector/CarrierSelector/actions/workflows/avalonia-ci.yml)
 
 > [!IMPORTANT]
 > **原作者与源项目声明**
@@ -10,322 +10,156 @@ iOS 18.0+ · macOS Apple Silicon · macOS Intel · Windows · Linux
 > - **源项目仓库**：https://github.com/carrierselector/CarrierSelector
 > - **原版下载页（Releases）**：https://github.com/carrierselector/CarrierSelector/releases
 > - **4PDA 原帖讨论**：https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834
-> - **说明**：本分支（`zh-cn`）为基于上游仓库 [carrierselector/CarrierSelector](https://github.com/carrierselector/CarrierSelector) 的简体中文汉化分支，仅对界面、命令行菜单、工具脚本与文档进行了汉化，未修改 Apple 原厂签名校验与防降级安全机制，并继续遵循原项目 [ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE)（MIT 许可）。
+> - **说明**：本分支（`zh-cn`）为基于上游仓库 [carrierselector/CarrierSelector](https://github.com/carrierselector/CarrierSelector) `v7.1.1` 的简体中文汉化分支，在 `v7.1.1` 原生 JSON / Bridge / Avalonia i18n 架构中新增了完整的 `zh`（简体中文）语言包与界面语言切换支持，**完全保留冻结核心 `engine/core/` 未作改动**，所有 Apple 原厂签名校验、兼容检查与防降级安全机制均保持原样，继续遵循原项目 [engine/core/ORIGINAL-LICENSE](engine/core/ORIGINAL-LICENSE)（MIT 许可）。
 
-CarrierSelector 是一款通过 USB 连接管理 iPhone 运营商配置文件的工具，无需越狱，也不会修改 Apple 原厂已签名文件的任何内容，即可完成运营商配置包的安装、更新、回退与恢复。
+跨平台桌面工具，通过 USB 为 iPhone 安装、更新与恢复 **Apple 原厂签名运营商配置文件** —— **无需越狱**，也不会修改任何 Apple 原厂已签名文件。
 
-支持实体 SIM 卡与 eSIM，并可为每张 SIM 卡分别独立选择配置文件。
+基于 **Avalonia UI / .NET 10** 与经过完整性校验的 Python 核心引擎构建，支持 **iOS 18.0+**，兼容实体 SIM 卡与 eSIM，并可为每条线路独立选择配置包。
 
-[前往源仓库主页](https://github.com/carrierselector/CarrierSelector) · [下载原版 CarrierSelector](https://github.com/carrierselector/CarrierSelector/releases) · [4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
+- [Releases 与原版下载](https://github.com/carrierselector/CarrierSelector/releases)
+- [发行说明（英文）](release-notes/v7.1.1.en.md)
+- [CI 工作流](.github/workflows/avalonia-ci.yml)
 
----
+> **实验性软件提示：** 修改运营商配置文件可能会影响蜂窝数据、语音通话、短信、USSD、VoLTE、VoWiFi 与 5G 行为。可用功能取决于您的运营商套餐、iPhone 型号与 iOS 构建号。所有设备写入操作均需自行承担风险，并必须经过明确确认。
 
-## 主要功能
+## 下载（原版 7.1.1）
 
-- 安装 Apple 原厂已签名的运营商配置包。
-- 针对单张或双张 SIM 卡（实体 SIM 与 eSIM）分别独立管理配置。
-- 读取并显示各张 SIM 卡当前正在使用的运营商配置文件。
-- 按运营商与 iPhone 硬件型号提供针对性推荐配置。
-- 动态加载适配机型的运营商配置包目录。
-- 直接从 Apple 官方固件按需拉取所需配置包，无需下载完整 IPSW。
-- 自动校验配置包硬件兼容性与 Apple 官方签名完整性。
-- 检查并更新此前已安装的绑定配置。
-- 安全回退到已保存的先前配置文件。
-- 标准卸载/重置绑定功能 —— `RESET`（重置绑定）。
-- 支持对中断操作的残留状态进行校验与恢复。
-- 管理本地配置包下载缓存。
-- 内置俄罗斯与白俄罗斯主要运营商 APN 与彩信参考手册。
-- 实时操作日志记录与排查导出（自动隐藏 IMSI / ICCID / UDID 等隐私编号）。
+| 平台 / 安装包 | 文件名 | 大小（字节） | SHA-256 |
+| --- | --- | ---: | --- |
+| macOS Apple Silicon (DMG) | `CarrierSelector-7.1.1-macOS-Apple-Silicon.dmg` | `82315169` | `e39421fb258382ba4a106eb3a07d09b930a523377474c01da8399c0fdf7b2c6e` |
+| macOS Intel (DMG) | `CarrierSelector-7.1.1-macOS-Intel.dmg` | `88619428` | `da16456d32dd9aa20d0e05277e522949e47d4ecf28608c6c136148435173f20c` |
+| Windows x64 (ZIP) | `CarrierSelector-7.1.1-Windows-x64.zip` | `109341716` | `c0d478293a605559860367c0dd2ac514d1e4bfdd55f00787fd9996286df5fc94` |
+| Windows ARM64 (ZIP) | `CarrierSelector-7.1.1-Windows-arm64.zip` | `105208379` | `b160fee9d8907be08c7aeab4d422588a802102367cb4c59ed0014a2834800a8f` |
+| Linux x64 (ZIP) | `CarrierSelector-7.1.1-Linux-x64.zip` | `132365235` | `6dce545a5c97e22083742ddeeace6a3d683f335bbc6ed4665bebec161555ecfc` |
+| Linux ARM64 (ZIP) | `CarrierSelector-7.1.1-Linux-arm64.zip` | `112415052` | `21e8747063bf2d3c89e94cf77573f794106519882577451183b87bb71615a7c6` |
+| 完整源码归档 | `CarrierSelector-7.1.1-source.zip` | 见 `SHA256SUMS.txt` | 见 `SHA256SUMS.txt` / GitHub Release 说明 |
+| 校验文件 | `SHA256SUMS.txt` | — | 使用 SHA-256 校验下载包完整性 |
 
-根据所选配置包、iPhone 机型及运营商网络支持情况，可能解锁或改善 **5G**、**VoLTE**、**VoWiFi（Wi-Fi 通话）**、**HD Voice**、**EVS** 及更多蜂窝网络选项。
-
-本工具无法替代运营商本身的业务开通，也不保证所有功能在每台设备和网络下均可开启。
-
-## 7.0.1 版本新特性
-
-### 全新图形界面
-
-- 全面重构主窗口布局。
-- 常驻已连接设备信息面板。
-- 常驻实时事件日志视图。
-- 独立 SIM 卡卡片清晰展示当前配置文件状态。
-- 八个功能独立的侧边栏页面（配置包、重置绑定、下载配置包、缓存管理、APN 与彩信、操作日志、设置、关于）。
-- 改进的搜索、推荐/完整目录过滤与平滑滚动体验。
-- 更清晰直白的操作前确认卡片。
-- 支持浅色、深色以及跟随系统外观主题。
-- 固定使用 11 pt 主体字号，排版清晰稳定。
-- 界面自适应窗口尺寸变化。
-- 自动保存用户个性化设置。
-
-### 动态目录与按需提取
-
-运营商配置目录根据当前 iPhone 的产品型号、主板硬件标识（Board/Hardware）、iOS 版本与构建版本（Build）动态匹配。
-
-所需配置包可直接按需从 Apple 官方固件中提取，无需下载动辄数 GB 的完整 IPSW 刷机包。
-
-通过本地缓存保存已校验的配置包，便于离线或重复安装使用。
-
-### 更新与恢复机制
-
-重构了配置更新、回退及中断恢复流程。
-
-在写入任何更改之前，程序会依次校验设备一致状态、硬件板卡兼容性以及回退所需的恢复点数据完整性。
-
-## 支持设备
-
-内置与动态目录共覆盖 31 种 iPhone 硬件标识符，包含各类地区版本机型。
-
-支持的机型系列：
-
-- iPhone 12 系列
-- iPhone 13 系列
-- iPhone 14 系列
-- iPhone 15 系列
-- iPhone 16 系列
-- iPhone 17 系列
-- iPhone 18 系列
-- iPhone SE（第 3 代）
-- iPhone Air 与 iPhone Duo
-
-执行写入操作的最低系统要求：**iOS 18.0**。
-
-具体配置文件是否可用取决于已连接设备的硬件与系统匹配情况。若高版本 iOS 固件中的配置不符合当前设备与系统兼容性规则，程序不会提供安装，以防系统拒收或回退。
-
-目录中列出某一机型，并不代表所有配置组合均已在对应真机上做过实机验证。
-
-在 iOS Beta 测试版上使用需自行承担额外兼容性风险，不保证对未来 iOS 版本的兼容性。
-
-## 从源码运行（当前 `zh-cn` 汉化分支）
-
-若已克隆本仓库并准备好 Python 虚拟环境（包含 `tkinter`、`Pillow`、`pymobiledevice3`、`cryptography`）：
-
-- 启动图形界面（GUI）：
-  ```zsh
-  .venv/bin/python gui_app.py
-  ```
-- 启动交互式命令行菜单（CLI）：
-  ```zsh
-  .venv/bin/python carrier_app.py
-  ```
-
-> 说明：如使用本地开发虚拟环境，界面、USB 读写与内置目录功能均可直接运行；仅“下载配置包”中直接从 Apple 在线固件（IPSW/AEA）提取的功能额外需要安装 `requirements-build.txt` 中的 `pyhpke` 与 `libfsapfs-python`。
-
-## 原版程序下载
-
-原作者预编译安装包可在 [Releases 页面](https://github.com/carrierselector/CarrierSelector/releases) 获取（注意：上游发布包为原版俄语界面）：
-
-| 操作系统 | 安装包文件名 |
-|---|---|
-| macOS — Apple Silicon | CarrierSelector-v7.0.1-macOS-Apple-Silicon.dmg |
-| macOS — Intel | CarrierSelector-v7.0.1-macOS-Intel.dmg |
-| Windows x64 | CarrierSelector-v7.0.1-Windows-x64.zip |
-| Linux x64 | CarrierSelector-v7.0.1-Linux-x64.zip |
-
-安装包校验和公布在对应发布页的 `SHA256SUMS.txt` 文件中。
-
-原版预编译分发包已内置 Python、Tcl/Tk 及全部运行依赖，无需单独配置环境。
-
-## 安装与首次启动（预编译版）
-
-### macOS
-
-最低系统要求：macOS 11。
-
-1. 下载对应 Mac 芯片架构的 DMG 镜像。
-2. 打开镜像文件。
-3. 将 `CarrierSelector` 拖入「应用程序」文件夹。
-4. 运行应用程序。
-
-CarrierSelector 仅使用 ad-hoc 临时签名，不带有 Apple Developer ID 证书，也未经过 Apple 公证（Notarization）。
-
-如果首次启动被 macOS 拦截：
-
-1. 打开「系统设置」。
-2. 进入「隐私与安全性」。
-3. 找到关于 CarrierSelector 的拦截提示。
-4. 点击「仍要打开」并确认启动。
-
-请务必在核对下载来源和文件哈希完整性后再允许运行。
-
-[Apple 官方指引](https://support.apple.com/zh-cn/102445)
-
-无需关闭 Gatekeeper 或 SIP（系统完整性保护）。
-
-### Windows
-
-1. 如系统尚未安装 Apple 驱动，请先安装「Apple 设备（Apple Devices）」或 iTunes。
-2. 下载并完整解压 ZIP 压缩包。
-3. 运行 `CarrierSelector.exe`。
-
-如出现 Windows SmartScreen 提示，请先确认安装包来源与哈希校验无误后再继续。
-
-### Linux
-
-支持 x86_64 架构，要求 glibc 2.35 及以上版本。
-
-需要系统已安装 `usbmuxd`、`libusb`、`libXft` 与 `libfontconfig` 组件。
-
-解压后在其目录中执行：
+运行前请先校验 SHA-256：
 
 ```bash
-./CarrierSelector
+# macOS
+shasum -a 256 -c SHA256SUMS.txt
+
+# Linux
+sha256sum -c SHA256SUMS.txt
+
+# Windows (PowerShell)
+Get-FileHash .\CarrierSelector-7.1.1-Windows-x64.zip -Algorithm SHA256
 ```
 
-在 Windows 与 Linux 环境下，请保持解压目录的完整结构，切勿将可执行文件单独移出 `_internal` 同级目录。
+## 核心特性与安全默认值
 
-## 使用指南
+### 相比 `v7.0.1` 的主要变化
 
-### 连接 iPhone
+- **统一 Avalonia UI（.NET 10），覆盖 6 个发布目标：** 在 macOS Apple Silicon、macOS Intel、Windows x64、Linux x64 基础上，新增原生 **Windows ARM64** 与 **Linux ARM64** 构建以及确定性 `source.zip`。
+- **原生多语言架构（`en` / `ru` / 本分支新增 `zh`）：** 共 **762** 个严格对齐的本地化键，占位符完全一致，支持系统语言自动检测、手动持久化切换（顶部状态栏 `EN` / `RU` / `中文` 切换器、`--lang <en|ru|zh|auto>` 或 `CARRIERSELECTOR_LANG`），以及无刷新实时切换（保持当前标签页、已选 SIM、安装方案与操作日志滚动位置）。
+- **中性目录与区域隔离：** 俄语区专属运营商推荐与 APN/MMS 指南隔离在 `ru` 语言下。在 `en` 与 `zh` 语言下，目录仅展示中性技术元数据（包名、版本、主板/机型/iOS 兼容性、缓存/来源标记），并隐藏区域专属 APN/MMS 页面内容。
+- **支持 Apple OTA ZIP（`carrier_cdn/ota.py`）：** 在 IPSW 固件包之外新增按需 HTTPS Range 下载与提取，按机型、硬件主板与 iOS 构建号缓存已校验配置包。
+- **更直观的重启后进度与更严格的匹配（`wait_for_plan` / `execute_plan`）：**
+  - 将原本静默的 `VERIFY_TIMEOUT = 240` 轮询调整为 `VERIFY_TIMEOUT = 90`，并周期性汇报剩余时间、各 SIM 当前观测到的配置以及预期目标。
+  - 默认启用精确版本匹配（`exact=True`），避免同一运营商的其他旧版本被误判为目标版本已就绪。
+  - 若超时后 iPhone 返回了不同配置，将明确提示可能发生拒绝或回滚诊断信息（并保留 `pending` 标记）。
+- **Windows AMDS 助手：** 启动时只读探测 `Apple Mobile Device Service`，提供按需打开的辅助对话框下载 Apple 官方安装包或选择本地 `.exe`/`.msi`，验证 Apple 签名并仅安装 AMDS 而无需安装完整版 iTunes；不会自动弹出 UAC、下载或弹窗。
+- **目录与日志体验改进：** 对齐筛选按钮（宽屏 4x1、窄屏 2x2），下载配置包后立即刷新目录而无需重读设备，清晰的 iOS/构建号/主板来源标记，改进事件日志自动跟随，支持 JSONL 已保存日志本地化（`translate_log_json`），按请求去重警告，显示层使用本地时间重试时间戳，并移除旧版控制台编号引用。
+- **跨平台数据目录统一：** macOS、Windows、Linux 统一使用 `CarrierSelector` 数据目录；修复路径含空格时无法打开缓存与日志文件夹的问题。
+- **Windows ARM64 打包修复：** 移除 Windows ARM64 Python 运行时中误打包的 x64 `vcruntime140_1.dll`。
 
-通过 USB 数据线将已解锁的 iPhone 连接到电脑。如手机屏幕弹出「信任此电脑？」，请点击「信任」并输入锁屏密码。
+### 安全默认值（强制保护）
 
-CarrierSelector 会自动读取设备型号、主板板卡、iOS 版本、可用 SIM 线路及当前激活的运营商配置文件。
+- **默认关闭专家模式（`expert_mode`）：** 无论是全新配置还是从损坏的 `gui-settings.json` 恢复时，专家模式均保持关闭；手动开启后才会额外显示内置/缓存变体并附带明确警告。
+- **以下核心安全保护在标准与专家模式下均强制开启：**
+  - 对下载与缓存的配置包执行 Apple P-384 签名验证。
+  - 型号、硬件主板与 iOS 构建号兼容性校验。
+  - 每次写入前执行缓存完整性验证与设备身份校验。
+  - 支持在无需预先存在 `baseline` 的情况下执行全新状态绑定更新（`更新绑定…`），同时保留 `baseline`/`RESET` 保护、标准回滚、跨进程 `device.lock` 与未决尝试（`RETRY`）锁定。
+  - 每次写入操作前均需明确确认对话框确认；`autopair=False` 防止自动配对设备。
 
-### 安装配置包
+相比 `v7.0.1` 的完整变更说明请参阅 [release-notes/v7.1.1.en.md](release-notes/v7.1.1.en.md)。
 
-1. 打开左侧「配置包」页面。
-2. 选择目标 SIM 卡（`SIM 1` 或 `SIM 2`）。
-3. 可按需在「推荐配置」与「全部配置包」之间切换筛选。
-4. 为对应 SIM 卡选取合适的运营商配置包。
-5. 点击「绑定所选配置包」，仔细核对并确认安装计划。
-6. 等待传输完成及设备重启后，程序会自动校验安装结果。
+## 首次启动与已知说明
 
-可分别为两张 SIM 卡指定不同的配置文件。
+- **macOS（12.0+）：** DMG 中的 `.app` 使用 **ad-hoc 临时签名**，无 Developer ID 或 Apple 公证。首次启动时 Gatekeeper 可能提示，请右键 → **打开** 或在 **系统设置 → 隐私与安全性 → 仍要打开** 中放行，切勿全局关闭 Gatekeeper 或 SIP。Intel 版本在 Apple Silicon 上通过 Rosetta 2 验证，未在原生 Intel 硬件上测试。
+- **Windows（x64 / ARM64）：** 安装包不含 Authenticode 签名。请保持 `engine/` 目录与 `CarrierSelector.Avalonia.exe` 位于同一级目录。通过 USB 访问 iPhone 需要 **Apple Mobile Device Service**（可安装 Apple 设备、iTunes，或使用内置按需 AMDS 助手安装）。
+- **Linux（x64 / ARM64）：** 需要 X11 或 Wayland、ICU（`libicu`）、`fontconfig` 与图形库；通过 USB 访问 iPhone 需要 `usbmuxd` 和 `libusb`。请保持 `engine/` 与 `CarrierSelector.Avalonia` 同级。
+- **真机验证说明：** 自动化 CI 不连接物理 iPhone，真机安装、`RESET` 与回滚操作仍需用户在真机上自行核验。
 
-操作过程中请勿拔出 iPhone 数据线。
+### 用户数据与核心状态目录
 
-根据所执行的操作类型，iPhone 可能需要重启一次或两次。
+| 操作系统 | 应用数据（设置、缓存、日志） | 核心设备状态（`bindings`、`baselines`、`recovery`、`device.lock`） |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/CarrierSelector/` | `~/Library/Application Support/CarrierSelector/` |
+| Linux | `$XDG_DATA_HOME/CarrierSelector/`（默认 `~/.local/share/CarrierSelector/`） | `$XDG_STATE_HOME/CarrierSelector/`（默认 `~/.local/state/CarrierSelector/`） |
+| Windows | `%LOCALAPPDATA%\CarrierSelector\` | `%LOCALAPPDATA%\CarrierSelector\` |
 
-## 推荐配置说明
+请勿同时使用两个 CarrierSelector 界面并发对同一台 iPhone 执行写入操作。
 
-推荐列表结合所属运营商、iPhone 硬件板卡及当前可用兼容配置包综合生成，评估维度包括：
+## 仓库目录结构
 
-- 5G 与 VoLTE 支持情况。
-- Wi-Fi 通话（VoWiFi）兼容性。
-- HD Voice 与 EVS 高清语音支持。
-- 基于 IMS 的短信与 USSD 功能。
-- 是否允许在 iOS 设置中手动编辑 APN。
-- 多方通话 / 电话会议可用性。
-- 实际设备测试结果与社区反馈。
+- `ui/CarrierSelector.Avalonia/` —— C# / .NET 10 / Avalonia 12.2.1 桌面端壳程序（`osx-arm64`、`osx-x64`、`linux-x64`、`linux-arm64`、`win-x64`、`win-arm64`）。
+- `engine/bridge/` —— JSON stdio 适配器（`adapter.py`）、本地化引擎（`i18n.py`）与运行时本地化数据（`ru_recommendations.py`）。
+- `engine/locales/{en,ru,zh}.json` —— 供 C# 与 Python 共用的界面与适配器语言字典。
+- `engine/core/` —— 冻结的 CarrierSelector 7.1.1 核心（`CarrierSelector-7.1.1-SHA256.txt`、`CarrierSelector-7.1.1-PROVENANCE.json`，共 397 个已校验输入文件，本分支未作修改）。
+- `engine/requirements-avalonia-*.lock` —— 全部 6 个目标平台的固定 Python wheel 清单。
+- `scripts/` —— 打包、运行时准备、第三方声明生成、确定性源码归档与 VM CI 辅助脚本（`build-app.sh`、`build-app.py`、`make-source-archive.py`、`run-vm-ci.sh`）。
+- `tests/` —— 适配器、本地化矩阵、桥接与重启/降级回归测试。
+- `release-notes/` —— 上游双语发行说明（[v7.1.1.en.md](release-notes/v7.1.1.en.md)、[v7.1.1.md](release-notes/v7.1.1.md)）。
+- `docs/` —— 许可文本、[THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md)、[LZFSE-WIN-ARM64.md](docs/LZFSE-WIN-ARM64.md) 以及各平台用户说明 `docs/user/README-*.txt`。
+- `.github/workflows/avalonia-ci.yml` —— 跨平台 GitHub Actions CI 矩阵。
 
-推荐列表不保证具体某一台设备上的全部网络特性都能正常生效。
+## 构建与测试
 
-针对 MTS 在兼容的 iPhone 机型上保留了历史配置 `Telia_dk 68.0` 与 `62.0`。这些版本已被特意排除在自动更新检查之外，以保留其特定兼容性表现。
+### 打包构建
 
-更多关于各运营商配置的实测反馈与讨论可参考 [4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)。
+```bash
+scripts/build-app.sh osx-arm64   # macOS Apple Silicon DMG
+scripts/build-app.sh osx-x64     # macOS Intel DMG
+scripts/build-app.sh linux-x64   # Linux x64 ZIP
+scripts/build-app.sh linux-arm64 # Linux ARM64 ZIP
+scripts/build-app.sh win-x64     # Windows x64 ZIP
+scripts/build-app.sh win-arm64   # Windows ARM64 ZIP
+```
 
-## 下载运营商配置包
+仅使用 .NET 10 SDK 构建桌面端界面：
 
-支持提前下载配置包到本地缓存，即使当前未连接 iPhone 也可操作：
+```bash
+dotnet build ui/CarrierSelector.Avalonia/CarrierSelector.Avalonia.csproj -c Release -nologo
+```
 
-1. 切换到「下载配置包」页面。
-2. 选择目标 iPhone 机型（已连接设备时也可一键填入当前设备参数）。
-3. 获取可用固件版本列表。
-4. 选择对应的 iOS 版本与构建版本（Build）。
-5. 点击「下载全部配置包…」。
+### 本地检查与测试
 
-程序会自动识别对应主板型号，直接从 Apple 原厂固件提取所需文件，校验签名与完整性后写入本地缓存目录，不下载完整 IPSW。
+```bash
+# 校验冻结核心完整性与来源清单（397 个输入文件）
+python3 engine/core/.github/scripts/verify_tree.py
 
-下载过程不会对 iPhone 产生任何改动，可随时在当前配置包处理完成后安全停止。
+# 核心测试发现检查
+(cd engine/core && python3 -m tools.check_test_discovery tests)
 
-## 更新绑定配置
+# 语言包结构、占位符一致性与非俄语纯洁度检查
+python3 -c 'import sys; sys.path.insert(0, "engine/bridge"); import i18n; errs = i18n.validate_locales(); assert errs == [], errs; print("locales OK")'
 
-每当系统升级 iOS（包括 OTA 无线更新）后，建议检查此前安装的运营商配置包是否有适配新固件的更新版本。
+# Bridge / 适配器 / 本地化 / 重启与降级回归测试
+python3 -m unittest \
+  tests/test_adapter.py \
+  tests/test_log_i18n_matrix.py \
+  tests/test_reboot_and_downgrade_regressions.py \
+  tests/test_v56_with_ru_data.py -q
+```
 
-请在「配置包」页面点击「更新绑定…」，CarrierSelector 将自动完成以下步骤：
+无头虚拟测试台验证：
 
-1. 识别各 SIM 卡当前激活的配置包。
-2. 检查当前 iOS 构建版本下是否有更新的兼容配置包。
-3. 校验原厂签名与主板兼容性。
-4. 评估并准备后续可供回退的旧版本包。
-5. 对比新旧配置包的功能字段语义差异。
-6. 生成更新计划并交由用户确认。
+```bash
+./CarrierSelector.Avalonia --self-test --lang en
+./CarrierSelector.Avalonia --self-test --lang ru
+./CarrierSelector.Avalonia --self-test --lang zh
+./CarrierSelector.Avalonia --self-test --test-scenario ota22h352 --lang en
+```
 
-若无法确保更新或回退安全，程序会明确给出原因并阻止执行。
+自动化 CI 通过 [.github/workflows/avalonia-ci.yml](.github/workflows/avalonia-ci.yml) 在 `ubuntu-22.04`、`macos-15` 与 `windows-2022`（Python 3.13/3.14 与 .NET 10）上运行。本地 VM CI 辅助脚本：[scripts/run-vm-ci.sh](scripts/run-vm-ci.sh)。
 
-未经用户明确确认，程序不会自动修改任何配置。
+## 许可证与第三方声明
 
-## 回退与恢复
-
-CarrierSelector 支持将配置包回退至更新前保存的先前版本。
-
-在执行绑定更新前，程序会自动保存安全回退所需的元数据与原厂配置包副本。若前一次操作意外中断，程序会在后续步骤校验设备身份与恢复点完整性。
-
-仅当本地存在有效的兼容恢复包且校验无误时才会执行回退。
-
-存在未完成的恢复或挂起状态时，请勿手动删除 CarrierSelector 的用户数据目录。
-
-## 重置绑定 — RESET
-
-需要卸载所安装的第三方运营商配置包并恢复 iOS 系统内置配置时，请使用独立的「重置绑定」（`RESET`）页面：
-
-1. 点击选中需要重置的 SIM 卡卡片。
-2. 确认重置计划并启动。
-3. 等待 iPhone 重启后，程序通过读取 iOS `CommCenter` 日志确认绑定已成功删除。
-
-`RESET` 仅用于按标准流程解除 CarrierSelector 管理的运营商配置包绑定，不支持清除通过 CarrierSIM 等其他工具建立的绑定。
-
-重置运营商配置绑定**不会**抹除 iPhone 数据，也不是恢复出厂设置。
-
-## 缓存管理
-
-「缓存管理」页面用于管理已下载到本地磁盘的配置包套件（按机型、主板与 iOS 构建版本分类展示）：
-
-- 支持刷新与查看本地索引及磁盘完整性。
-- 支持删除选中的单个缓存套件或清空全部配置包缓存。
-- 删除或清空本地缓存**不会**影响已在 iPhone 上生效的配置文件，也不会删除基线（Baseline）与恢复点数据。
-
-## APN 与彩信
-
-内置俄罗斯与白俄罗斯主要运营商的蜂窝数据与彩信（MMS）设置参数参考表。
-
-iPhone 的「蜂窝数据网络」中是否显示可手动编辑的 APN 输入框，取决于当前已激活的运营商配置包策略。
-
-## 安全性声明
-
-CarrierSelector 仅分发和使用 Apple 原厂数字签名的运营商配置文件，不对其进行篡改。
-
-每次写入操作前都会校验配置包兼容性、文件完整性、已连接设备标识与所选 SIM 卡状态；重启后会再次回读验证，只有明确确认成功后才会解除防降级挂起保护。
-
-**CarrierSelector 属于实验性工具。** 更换运营商配置文件可能影响移动数据、语音通话、VoLTE、Wi-Fi 通话、短信、USSD 及其他蜂窝网络功能。
-
-一切操作由用户自行评估风险并承担后果。
-
-## 分发包完整性校验
-
-将下载文件计算得到的 SHA-256 校验和与发布页的 `SHA256SUMS.txt` 进行比对：
-
-- **macOS：** `shasum -a 256 <文件名>`
-- **Linux：** `sha256sum <文件名>`
-- **Windows PowerShell：** `Get-FileHash <文件名> -Algorithm SHA256`
-
-## 测试与质量保障（上游 7.0.1 发布基准）
-
-上游 7.0.1 原版在四大桌面平台上均通过了自动化功能验收与完整压力测试：
-
-| 平台 | 构建与验收 | 压力测试 |
-|---|---|---|
-| macOS Apple Silicon | PASS | PASS |
-| macOS Intel | PASS | PASS |
-| Windows x64 | PASS | PASS |
-| Linux x64 | PASS | PASS |
-
-覆盖核心引擎、图形界面、安全策略、虚拟 iPhone 端到端操作、更新、回退、恢复、响应速度与稳定性测试；详情参见上游 [CI 技术文档](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md)。
-
-自动化测试不能完全替代真机实测，也无法保证所有硬件环境下的性能完全一致。
-
-## 相关文档与开发
-
-- [构建说明（英文/俄文原文）](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/README-BUILD.md)
-- [测试与发布基础设施说明](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/.github/CI.md)
-- [4PDA 讨论帖](https://4pda.to/forum/index.php?showtopic=1055886&view=findpost&p=145976834)
-
-## 开源许可与第三方声明
-
-[ORIGINAL-LICENSE](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-LICENSE) · [ORIGINAL-THIRD_PARTY_NOTICES.md](https://github.com/carrierselector/CarrierSelector/blob/v7.0.1/ORIGINAL-THIRD_PARTY_NOTICES.md)
-
----
-
-**CarrierSelector 7.0.1**
-
-Apple 原厂签名配置 · 双卡独立管理 · 跨平台支持
+- 原核心项目许可证：[engine/core/ORIGINAL-LICENSE](engine/core/ORIGINAL-LICENSE)（MIT License）
+- 第三方组件声明：[docs/THIRD_PARTY_NOTICES.md](docs/THIRD_PARTY_NOTICES.md) 与 [engine/core/ORIGINAL-THIRD_PARTY_NOTICES.md](engine/core/ORIGINAL-THIRD_PARTY_NOTICES.md)
+- Windows ARM64 `lzfse` 构建说明：[docs/LZFSE-WIN-ARM64.md](docs/LZFSE-WIN-ARM64.md)
+- 内置 Python 依赖包含 GPL-3.0-or-later 与 LGPL-3.0-or-later 组件；完整对应源码、锁文件与许可文本随 `CarrierSelector-7.1.1-source.zip` 一并提供。

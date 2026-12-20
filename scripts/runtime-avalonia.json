@@ -1,0 +1,58 @@
+{
+  "python": {
+    "version": "3.14.10",
+    "distribution": "python-build-standalone",
+    "release": "20261124",
+    "url_template": "https://github.com/astral-sh/python-build-standalone/releases/download/{release}/{file}",
+    "platforms": {
+      "macos-arm64": {
+        "file": "cpython-3.14.10+20261124-aarch64-apple-darwin-install_only.tar.gz",
+        "sha256": "4fc4f7f83df874d623ae6aa700d6024a10bc7c401ef35df8b1117778616ec420",
+        "size": 27090882
+      },
+      "macos-x86_64": {
+        "file": "cpython-3.14.10+20261124-x86_64-apple-darwin-install_only.tar.gz",
+        "sha256": "2a0d2817398655c545e0e1005f18b41c7909822a8638d8ccef03f10430cc220c",
+        "size": 27191345
+      },
+      "linux-x64": {
+        "file": "cpython-3.14.10+20261124-x86_64-unknown-linux-gnu-install_only.tar.gz",
+        "sha256": "bfa2f9fe1691f14a98c37e206641058ad7116db117ac924fdcab744987107ad8",
+        "size": 76700449
+      },
+      "linux-arm64": {
+        "file": "cpython-3.14.10+20261124-aarch64-unknown-linux-gnu-install_only.tar.gz",
+        "sha256": "4a5d38d83b7cab3b1ee53b9fe398ba5bf43d737acca4f7bc06b9deb6ac0e7405",
+        "size": 58939713
+      },
+      "windows-x64": {
+        "file": "cpython-3.14.10+20261124-x86_64-pc-windows-msvc-install_only.tar.gz",
+        "sha256": "b062f2d8879a72b3d624697534aa8f736bf5eaf200ffbb1274602891a0e9e964",
+        "size": 51515993
+      },
+      "windows-arm64": {
+        "file": "cpython-3.14.10+20261124-aarch64-pc-windows-msvc-install_only.tar.gz",
+        "sha256": "665909fc1358c79d5fffb41233cb6b9153faca97bc8ee77ba904406045ba7144",
+        "size": 48539302
+      }
+    }
+  },
+  "win_arm64_lzfse_wheel": {
+    "file": "lzfse-0.4.2.post1-cp314-cp314-win_arm64.whl",
+    "sha256": "c11da2b949aab0aa190ac1c7e1625dbe8c80ddc5749be1df5f5051849e95f778",
+    "source": "lzfse 0.4.2.post1 sdist, built with llvm-mingw 20261215"
+  },
+  "win_arm64_lzfse_sdist": {
+    "file": "lzfse-0.4.2.post1.tar.gz",
+    "sha256": "4120481728af8a1d12e73b59173ccf1941896bf2fb593b7758aec99e60a16ced",
+    "source": "https://pypi.org/project/lzfse/0.4.2.post1/ (sdist, archived in scripts/vendor/sdist/)",
+    "build_instructions": "docs/LZFSE-WIN-ARM64.md"
+  },
+  "libfsapfs_python_sdist": {
+    "file": "libfsapfs_python-20261030.tar.gz",
+    "sha256": "422c2c5fe457bc2859efe38d9450a801929964c9ba84e15ab5fc16adc29b4b16",
+    "size": 2165662,
+    "source": "https://pypi.org/project/libfsapfs-python/20261030/ (sdist, archived in scripts/vendor/sdist/)",
+    "purpose": "complete corresponding source for the bundled LGPL-3.0-or-later libfsapfs-python binary wheels"
+  }
+}

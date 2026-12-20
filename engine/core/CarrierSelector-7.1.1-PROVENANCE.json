@@ -1,0 +1,25 @@
+{
+  "release": "7.1.1",
+  "parent": "CarrierSelector 7.0.2 (frozen 7.0.2 core snapshot)",
+  "parent_manifest": "CarrierSelector-7.0.2-SHA256.txt",
+  "parent_manifest_sha256": "d5ec22319b388280fcbc6ae27d503b1ab1d2ef2e318db1845ce3555bd075d14e",
+  "parent_provenance": "CarrierSelector-7.0.2-PROVENANCE.json",
+  "parent_provenance_sha256": "7d835d2faa2f3c1419088283b5339c0498a59d01e0cfb524c5da45a2291071d7",
+  "scope": "CarrierSelector 7.1.1 patch based on the frozen 7.0.2 core snapshot: informative post-reboot progress and rollback diagnostics in wait_for_plan / execute_plan (BUG-1, preserving VERIFY_TIMEOUT = 90), strict exact=True default matching in wait_for_plan (BUG-3), updated release_info APP_VERSION = 7.1.1, and historical 7.0.0/7.0.1/7.0.2 manifests preserved unchanged. Apple signature, cache integrity, device identity, recovery and stock downgrade protection checks remain unchanged.",
+  "changed_files": {
+    "CarrierSelector-7.1.1-PROVENANCE.json": {
+      "parent_sha256": null,
+      "release_sha256": null
+    },
+    "carrier_app.py": {
+      "parent_sha256": "76b94ea45a12609480fe201e0129f73c2871698d82ff0e8bdebb88afeb246a9b",
+      "release_sha256": "843c128d117bfef68893dbcb5b577af66b306645c89a6f79defcd138b52b9575"
+    },
+    "release_info.py": {
+      "parent_sha256": "cf88e75d972701a56005eddbdbd8dd42dce8e193e47dd518f0e06437d3cf5119",
+      "release_sha256": "90918a36a1a436c08e8116ee9b648a123a154c77b43b35d464cb23aa754e8243"
+    }
+  },
+  "self_hash": null,
+  "historical": "RC3/RC4/RC5, 7.0.0, 7.0.1 and 7.0.2 manifests and provenance files are preserved unchanged."
+}

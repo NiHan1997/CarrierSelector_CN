@@ -1,0 +1,601 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="CarrierSelector.Avalonia.MainWindow"
+        Title="CarrierSelector 7.1.1"
+        Width="1380" Height="840" MinWidth="1024" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource BgBrush}">
+  <Grid>
+    <Grid x:Name="RootGrid" Margin="10" ColumnDefinitions="240,8,*">
+      <!-- Sidebar -->
+      <Border Grid.Column="0" Classes="panel" Padding="13">
+        <Grid RowDefinitions="Auto,Auto,Auto,*,Auto">
+          <Border Grid.Row="0" Width="68" Height="68" Padding="2"
+                  HorizontalAlignment="Center" Margin="0,8,0,6">
+            <Image x:Name="LogoImage" Width="64" Height="64" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <TextBlock Grid.Row="1" Text="CarrierSelector" Classes="title"
+                     HorizontalAlignment="Center" Margin="0,2,0,10"/>
+          <StackPanel Grid.Row="2">
+            <Button x:Name="NavPackages" Classes="nav" Content="Пакеты" Tag="i18n:nav.packages" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavReset" Classes="nav" Content="Сброс привязок" Tag="i18n:nav.reset" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavDownload" Classes="nav" Content="Загрузка пакетов" Tag="i18n:nav.download" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavCache" Classes="nav" Content="Управление кешем" Tag="i18n:nav.cache" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavApn" Classes="nav" Content="APN и MMS" Tag="i18n:nav.apn" IsVisible="False" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavJournal" Classes="nav" Content="Журнал операций" Tag="i18n:nav.journal" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavSettings" Classes="nav" Content="Настройки" Tag="i18n:nav.settings" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavExpert" Classes="nav" Content="Экспертный режим" Tag="i18n:nav.expert" Margin="0,2" Click="OnNavClick"/>
+            <Button x:Name="NavAbout" Classes="nav" Content="О программе" Tag="i18n:nav.about" Margin="0,2" Click="OnNavClick"/>
+          </StackPanel>
+          <Button x:Name="GithubButton" Grid.Row="4" Classes="nav" Content="GitHub ↗"
+                  Margin="0,4" Click="OnGithubClick"/>
+        </Grid>
+      </Border>
+
+      <!-- Main column -->
+      <Grid Grid.Column="2" RowDefinitions="Auto,8,*">
+        <!-- Status bar -->
+        <Border Grid.Row="0" Classes="panel" Padding="13" Height="73">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock x:Name="StatusText" Grid.Column="0" Classes="status"
+                       Text="Подключите один разблокированный iPhone по USB" Tag="i18n:status.connect_prompt"
+                       TextWrapping="Wrap" MaxLines="2" VerticalAlignment="Center" Margin="0,0,8,0"/>
+            <Button x:Name="RefreshButton" Grid.Column="1" Content="Обновить устройство" Tag="i18n:refresh.button"
+                    MinWidth="179" Height="31" VerticalAlignment="Center" Click="OnRefreshClick"/>
+            <ComboBox x:Name="LanguageCombo" Grid.Column="2" Width="96" Height="31" Margin="8,0,0,0"
+                      VerticalAlignment="Center" HorizontalAlignment="Right" SelectionChanged="OnLanguageChanged">
+              <ComboBox.ItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+              <ComboBox.SelectionBoxItemTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Short}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </DataTemplate>
+              </ComboBox.SelectionBoxItemTemplate>
+            </ComboBox>
+          </Grid>
+        </Border>
+
+        <!-- Work area -->
+        <Grid Grid.Row="2" ColumnDefinitions="280,8,*">
+          <!-- Permanent left column -->
+          <Grid Grid.Column="0" RowDefinitions="185,8,*">
+            <Border Grid.Row="0" Classes="panel" Padding="13">
+              <Grid RowDefinitions="Auto,*,Auto">
+                <TextBlock Grid.Row="0" Text="Устройство" Tag="i18n:device.title" Classes="title" Margin="0,2,0,6"/>
+                <Grid Grid.Row="1" ColumnDefinitions="74,*" VerticalAlignment="Top">
+                  <Image x:Name="DeviceImage" Grid.Column="0" Width="64" MaxHeight="118"
+                         Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                  <TextBlock x:Name="DeviceLabel" Grid.Column="1" Text="iPhone не подключён" Tag="i18n:device.no_iphone"
+                             TextWrapping="Wrap" VerticalAlignment="Center"/>
+                </Grid>
+                <Button x:Name="AmdsHelpButton" Grid.Row="2" Grid.ColumnSpan="2" Classes="small primary"
+                        Content="Помощь AMDS" Tag="i18n:amds.help_button" IsVisible="False"
+                        HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="OnAmdsHelpClick"/>
+              </Grid>
+            </Border>
+            <Border Grid.Row="2" Classes="panel" Padding="13">
+              <Grid RowDefinitions="Auto,Auto,*">
+                <TextBlock Grid.Row="0" Text="Журнал событий" Tag="i18n:journal.title" Classes="title" Margin="0,0,0,2"/>
+                <TextBlock Grid.Row="1" Text="Текущая сессия" Tag="i18n:journal.current_session" Classes="muted" Margin="0,0,0,4"/>
+                <Border Grid.Row="2" Classes="field" Padding="6">
+                  <ListBox x:Name="JournalList" Classes="plain" ScrollViewer.AllowAutoHide="False"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           ScrollViewer.VerticalScrollBarVisibility="Auto"
+                           SelectionMode="Single">
+                    <ListBox.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <VirtualizingStackPanel/>
+                      </ItemsPanelTemplate>
+                    </ListBox.ItemsPanel>
+                    <ListBox.ItemTemplate>
+                      <DataTemplate>
+                        <TextBlock Text="{Binding Compact}" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource FgBrush}" Padding="0" Margin="0"/>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Border>
+              </Grid>
+            </Border>
+          </Grid>
+
+          <!-- Right deck -->
+          <Grid Grid.Column="2">
+            <!-- PAGE: Пакеты -->
+            <Grid x:Name="PagePackages" RowDefinitions="*,8,Auto">
+              <ScrollViewer x:Name="PackagesScroll" Grid.Row="0" AllowAutoHide="False"
+                            VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <Grid x:Name="PackagesContent" RowDefinitions="Auto,6,*">
+                    <Grid Grid.Row="0" ColumnDefinitions="*,*" Height="78">
+                      <Border x:Name="SimCard1" Grid.Column="0" Classes="cardfield" Padding="4" Margin="0,0,3,0"
+                              PointerPressed="OnSimCard1Click">
+                        <StackPanel>
+                          <TextBlock x:Name="SimTitle1" Classes="simtitle" Text="SIM 1"/>
+                          <TextBlock x:Name="SimLabel1" Text="Нет данных" Tag="i18n:device.no_data" TextWrapping="Wrap" Margin="0,1,0,0"/>
+                        </StackPanel>
+                      </Border>
+                      <Border x:Name="SimCard2" Grid.Column="1" Classes="cardfield" Padding="4" Margin="3,0,0,0"
+                              PointerPressed="OnSimCard2Click">
+                        <StackPanel>
+                          <TextBlock x:Name="SimTitle2" Classes="simtitle" Text="SIM 2"/>
+                          <TextBlock x:Name="SimLabel2" Text="Нет данных" Tag="i18n:device.no_data" TextWrapping="Wrap" Margin="0,1,0,0"/>
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+
+                    <Border Grid.Row="2" x:Name="CatalogPanel" Classes="panel" Padding="13,13,25,25">
+                      <Grid RowDefinitions="Auto,Auto,Auto,*,Auto,Auto,Auto">
+                        <Grid Grid.Row="0" ColumnDefinitions="*">
+                          <TextBlock Grid.Column="0" x:Name="PackagesTitle" Text="Каталог операторских пакетов" Tag="i18n:packages.title" Classes="title"
+                                     TextWrapping="Wrap" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto" Height="33" Margin="0,7,0,4">
+                          <TextBlock Grid.Column="0" Text="Поиск пакетов" Tag="i18n:packages.search" Classes="muted"
+                                     VerticalAlignment="Center" Margin="0,0,8,0"/>
+                          <TextBox x:Name="SearchBox" Grid.Column="1" Height="33" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                                   VerticalAlignment="Center" Margin="0,0,5,0" TextChanged="OnSearchChanged"/>
+                          <Button Grid.Column="2" Content="Очистить" Tag="i18n:packages.clear" MinWidth="90" Height="31"
+                                  VerticalAlignment="Center" Click="OnClearSearchClick"/>
+                        </Grid>
+                        <Grid x:Name="FiltersRow" Grid.Row="2" ColumnDefinitions="*,4,*,12,*,4,*" RowDefinitions="Auto" Margin="0,0,0,5">
+                          <Button x:Name="ModeRecommended" Grid.Row="0" Grid.Column="0" Classes="primary" Content="Рекомендуемые" Tag="i18n:packages.recommended"
+                                  Height="31" HorizontalAlignment="Stretch" Click="OnModeClick"/>
+                          <Button x:Name="ModeAll" Grid.Row="0" Grid.Column="2" Content="Все профили" Tag="i18n:packages.all"
+                                  Height="31" HorizontalAlignment="Stretch" Click="OnModeClick"/>
+                          <Button x:Name="SlotSim1" Grid.Row="0" Grid.Column="4" Content="SIM 1"
+                                  Height="31" HorizontalAlignment="Stretch" Click="OnSlotClick"/>
+                          <Button x:Name="SlotSim2" Grid.Row="0" Grid.Column="6" Content="SIM 2"
+                                  Height="31" HorizontalAlignment="Stretch" Click="OnSlotClick"/>
+                        </Grid>
+
+                        <Border Grid.Row="3" Classes="field" Padding="7,7,19,19" MinHeight="90">
+                          <Grid RowDefinitions="34,*">
+                            <Grid Grid.Row="0" RowDefinitions="33,1" ColumnDefinitions="34,343*,217*,166*">
+                              <TextBlock Grid.Row="0" Grid.Column="1" Text="Пакет" Tag="i18n:packages.package" Classes="headertext" Margin="6,0,0,0"/>
+                              <TextBlock Grid.Row="0" Grid.Column="2" Text="Регион" Tag="i18n:packages.region" Classes="headertext" Margin="6,0,0,0"/>
+                              <TextBlock Grid.Row="0" Grid.Column="3" Text="Версия" Tag="i18n:packages.version" Classes="headertext" Margin="6,0,0,0"/>
+                              <Border Grid.Row="1" Grid.ColumnSpan="4" Height="1" Margin="10,0,10,0" CornerRadius="1"
+                                      Background="{DynamicResource LineBrush}"/>
+                            </Grid>
+                            <ListBox x:Name="RowsList" Grid.Row="1" ScrollViewer.AllowAutoHide="False"
+                                     ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                     ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                     SelectionChanged="OnRowSelectionChanged">
+                              <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <VirtualizingStackPanel/>
+                                </ItemsPanelTemplate>
+                              </ListBox.ItemsPanel>
+                              <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                  <Grid ColumnDefinitions="34,343*,217*,166*" Height="29">
+                                    <TextBlock Grid.Column="0" Text="{Binding Star}"
+                                               Foreground="{DynamicResource StarBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               FontSize="14" Padding="0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding DisplayIdentifier}" Margin="6,0,0,0"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding Country}" Margin="6,0,0,0"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="3" Text="{Binding Version}" Margin="6,0,0,0"
+                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                  </Grid>
+                                </DataTemplate>
+                              </ListBox.ItemTemplate>
+                            </ListBox>
+                          </Grid>
+                        </Border>
+
+                        <TextBlock Grid.Row="4" x:Name="TableSummary" Classes="muted"
+                                   Text="Нет данных каталога" Tag="i18n:packages.no_catalog" Margin="0,5,0,0"/>
+                        <Grid Grid.Row="5" ColumnDefinitions="*,12" Height="42" Margin="0,2,0,0">
+                          <ScrollViewer Grid.Column="0" x:Name="NoteScroll" AllowAutoHide="False" ClipToBounds="True"
+                                        VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock x:Name="RowNote" Classes="muted" TextWrapping="Wrap"/>
+                          </ScrollViewer>
+                        </Grid>
+                        <Button Grid.Row="6" x:Name="AssignButton" Classes="primary"
+                                Content="Выбрать пакет для SIM 1" MinWidth="198" Height="31"
+                                HorizontalAlignment="Right" Margin="0,4,0,0" Click="OnAssignClick"/>
+                      </Grid>
+                    </Border>
+                  </Grid>
+              </ScrollViewer>
+
+              <Border Grid.Row="2" Classes="panel" Padding="13">
+                <Grid RowDefinitions="Auto,Auto,Auto">
+                  <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="План установки" Tag="i18n:packages.install_plan" Classes="title"
+                               TextWrapping="Wrap" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" x:Name="BindButton" Classes="primary"
+                            Content="Привязать выбранные пакеты" Tag="i18n:packages.bind" MinWidth="238" Height="31" Click="OnBindClick"/>
+                  </Grid>
+                  <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,*" Height="31" Margin="0,5,0,0">
+                    <TextBlock Grid.Column="0" Text="SIM 1" Classes="muted" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <ComboBox Grid.Column="1" x:Name="PlanSim1" Height="31" HorizontalAlignment="Stretch"
+                              Margin="0,0,16,0" SelectionChanged="OnPlanSelectionChanged">
+                      <ComboBox.ItemsPanel>
+                        <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                      </ComboBox.ItemsPanel>
+                    </ComboBox>
+                    <TextBlock Grid.Column="2" Text="SIM 2" Classes="muted" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <ComboBox Grid.Column="3" x:Name="PlanSim2" Height="31" HorizontalAlignment="Stretch"
+                              SelectionChanged="OnPlanSelectionChanged">
+                      <ComboBox.ItemsPanel>
+                        <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                      </ComboBox.ItemsPanel>
+                    </ComboBox>
+                  </Grid>
+                  <Grid Grid.Row="2" x:Name="PackageActionsGrid" ColumnDefinitions="*,8,*,8,*" RowDefinitions="Auto,Auto" Margin="0,5,0,0">
+                    <Button Grid.Column="0" x:Name="DownloadAllButton" Content="Скачать все пакеты…" Tag="i18n:packages.download_all_short" Height="31"
+                            HorizontalAlignment="Stretch" Click="OnDownloadAllClick"/>
+                    <Button Grid.Column="2" x:Name="UpdateBindingsButton" Content="Обновить привязки…" Tag="i18n:packages.update_short" Height="31"
+                            HorizontalAlignment="Stretch" Click="OnUpdateBindingsClick"/>
+                    <Button Grid.Column="4" x:Name="RollbackBindingsButton" Content="Откатить обновление…" Tag="i18n:packages.rollback_short" Height="31"
+                            HorizontalAlignment="Stretch" Click="OnRollbackBindingsClick"/>
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- PAGE: Сброс привязок -->
+            <Grid x:Name="PageReset" RowDefinitions="*,8,Auto" IsVisible="False">
+              <Border Grid.Row="0" Classes="panel" Padding="13,13,25,25">
+                <ScrollViewer x:Name="ResetScroll" AllowAutoHide="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <TextBlock Text="Сброс привязок" Tag="i18n:nav.reset" Classes="title"/>
+                    <TextBlock Text="Штатное удаление привязок выбранных SIM. Это не сброс iPhone и не удаление данных." Tag="i18n:reset.subtitle"
+                               TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <TextBlock Text="Нажмите на карточки SIM, привязки которых нужно сбросить." Tag="i18n:reset.hint" Classes="muted"
+                               TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <Border x:Name="ResetCard1" Classes="resetcard" Margin="0,4,0,0" Tag="kOne" PointerPressed="OnResetCardBorderPressed">
+                      <StackPanel>
+                        <Button x:Name="ResetSim1Button" Content="SIM 1" Height="31" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center" Tag="kOne" Click="OnResetCardButtonClick"/>
+                        <TextBlock x:Name="ResetSim1Label" Classes="resetlabel" Text="Нет актуальных данных" Tag="i18n:reset.no_data"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <Border x:Name="ResetCard2" Classes="resetcard" Margin="0,8,0,0" Tag="kTwo" PointerPressed="OnResetCardBorderPressed">
+                      <StackPanel>
+                        <Button x:Name="ResetSim2Button" Content="SIM 2" Height="31" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Center" Tag="kTwo" Click="OnResetCardButtonClick"/>
+                        <TextBlock x:Name="ResetSim2Label" Classes="resetlabel" Text="Нет актуальных данных" Tag="i18n:reset.no_data"
+                                   TextWrapping="Wrap" Margin="0,4,0,0"/>
+                      </StackPanel>
+                    </Border>
+                    <TextBlock Text="После сброса потребуется одна перезагрузка iPhone. Результат проверяется по журналу iOS." Tag="i18n:reset.after_hint"
+                               Classes="muted" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Border>
+              <Border Grid.Row="2" Classes="panel" Padding="13">
+                <Grid>
+                  <Button x:Name="ResetSubmitButton" Classes="primary" Content="Сбросить выбранные привязки" Tag="i18n:reset.submit"
+                          MinWidth="248" Height="31" HorizontalAlignment="Right" IsEnabled="False" Click="OnResetSubmitClick"/>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- PAGE: Загрузка пакетов -->
+            <Grid x:Name="PageDownload" RowDefinitions="*,8,Auto" IsVisible="False">
+              <Border Grid.Row="0" Classes="panel" Padding="13,13,25,25">
+                <ScrollViewer x:Name="DownloadScroll" AllowAutoHide="False" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel>
+                    <TextBlock Text="Загрузка пакетов" Tag="i18n:nav.download" Classes="title"/>
+                    <TextBlock Text="Загружаются только оригинальные пакеты Apple. Телефон не изменяется. Выберите точную модель, плату и сборку; полный IPSW не скачивается." Tag="i18n:download.subtitle"
+                               TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    <Grid ColumnDefinitions="171,*" Margin="0,9,0,0">
+                      <Grid Grid.ColumnSpan="2" RowDefinitions="Auto,Auto,Auto">
+                        <Grid Grid.Row="0" ColumnDefinitions="171,*">
+                          <TextBlock Grid.Column="0" Text="Модель (ProductType)" Tag="i18n:download.model" VerticalAlignment="Center" Margin="4,5"/>
+                          <ComboBox Grid.Column="1" x:Name="DownloadModel" Height="31" Margin="4,5" HorizontalAlignment="Stretch"
+                                    SelectionChanged="OnDownloadModelChanged"/>
+                        </Grid>
+                        <Grid Grid.Row="1" ColumnDefinitions="171,*">
+                          <TextBlock Grid.Column="0" Text="Аппаратная плата" Tag="i18n:download.board" VerticalAlignment="Center" Margin="4,5"/>
+                          <TextBox Grid.Column="1" x:Name="DownloadBoard" IsReadOnly="True" Height="33" ScrollViewer.VerticalScrollBarVisibility="Hidden" ScrollViewer.HorizontalScrollBarVisibility="Hidden" Margin="4,5" TextWrapping="NoWrap"/>
+                        </Grid>
+                        <Grid Grid.Row="2" ColumnDefinitions="171,*">
+                          <TextBlock Grid.Column="0" Text="Версия iOS и сборка" Tag="i18n:download.ios_build" VerticalAlignment="Center" Margin="4,5"/>
+                          <ComboBox Grid.Column="1" x:Name="DownloadFirmware" Height="31" Margin="4,5" HorizontalAlignment="Stretch"
+                                    SelectionChanged="OnDownloadFirmwareChanged"/>
+                        </Grid>
+                      </Grid>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,10,0,0">
+                      <Button x:Name="DownloadListButton" Content="Получить список iOS" Tag="i18n:download.list_button" MinWidth="174" Height="31" Click="OnDownloadListClick"/>
+                      <Button x:Name="DownloadCurrentButton" Content="Текущий iPhone" Tag="i18n:download.current_button" MinWidth="137" Height="31" Click="OnDownloadCurrentClick"/>
+                    </StackPanel>
+                    <Button x:Name="DownloadCheckCacheButton" Content="Проверить кеш прошивки" Tag="i18n:download.check_cache_button" MinWidth="209" Height="31"
+                            HorizontalAlignment="Left" Margin="0,14,0,0" Click="OnDownloadCheckCacheClick"/>
+                    <Grid ColumnDefinitions="*,*,*,*" Margin="0,5,0,0">
+                      <Border Grid.Column="0" Classes="field" Margin="2" Padding="8">
+                        <StackPanel>
+                          <TextBlock x:Name="DownloadCountTotal" Text="—" HorizontalAlignment="Center"/>
+                          <TextBlock Text="Всего пакетов" Tag="i18n:download.total" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="1" Classes="field" Margin="2" Padding="8">
+                        <StackPanel>
+                          <TextBlock x:Name="DownloadCountCached" Text="—" HorizontalAlignment="Center"/>
+                          <TextBlock Text="Проверено" Tag="i18n:download.checked" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="2" Classes="field" Margin="2" Padding="8">
+                        <StackPanel>
+                          <TextBlock x:Name="DownloadCountMissing" Text="—" HorizontalAlignment="Center"/>
+                          <TextBlock Text="Не загружено" Tag="i18n:download.missing" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                      <Border Grid.Column="3" Classes="field" Margin="2" Padding="8">
+                        <StackPanel>
+                          <TextBlock x:Name="DownloadCountErrors" Text="—" HorizontalAlignment="Center"/>
+                          <TextBlock Text="Ошибки" Tag="i18n:download.errors" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"/>
+                        </StackPanel>
+                      </Border>
+                    </Grid>
+                    <TextBlock x:Name="DownloadTargetText" Text="Кеш выбранной прошивки не проверен" Tag="i18n:download.not_checked"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </ScrollViewer>
+              </Border>
+              <Border Grid.Row="2" Classes="panel" Padding="12">
+                <Grid x:Name="DownloadFooterGrid" ColumnDefinitions="*,Auto,Auto,Auto" RowDefinitions="Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" x:Name="DownloadProgressLabel" Text="Не запущена" Tag="i18n:download.not_started"
+                             VerticalAlignment="Center" TextWrapping="NoWrap"/>
+                  <Border Grid.Row="0" Grid.Column="1" Width="1" Height="28" Margin="8,0,0,0"/>
+                  <Button Grid.Row="0" Grid.Column="2" x:Name="DownloadCancelButton" Content="Отменить после текущего пакета" Tag="i18n:download.cancel_after_current"
+                          MinWidth="265" Height="31" Margin="6,0,0,0" HorizontalAlignment="Right" IsEnabled="False" Click="OnDownloadCancelClick"/>
+                  <Button Grid.Row="0" Grid.Column="3" x:Name="DownloadButton" Classes="primary" Content="Скачать все пакеты" Tag="i18n:download.download_all"
+                          MinWidth="165" Height="31" HorizontalAlignment="Right" IsEnabled="False" Click="OnDownloadClick"/>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- PAGE: Управление кешем -->
+            <Grid x:Name="PageCache" RowDefinitions="*,8,Auto" IsVisible="False">
+              <Border Grid.Row="0" Classes="panel" Padding="13,13,25,25">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,*">
+                    <TextBlock Grid.Row="0" Text="Кеш операторских пакетов" Tag="i18n:cache.title" Classes="title"/>
+                    <TextBlock Grid.Row="1" Text="Все сохранённые модели и сборки iOS, независимо от подключения iPhone. Наличие файлов не заменяет проверку подписей." Tag="i18n:cache.subtitle"
+                               TextWrapping="Wrap" Margin="0,8,0,0"/>
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                      <Button x:Name="CacheRefreshButton" Content="Обновить список" Tag="i18n:cache.refresh" MinWidth="147" Height="31" Click="OnCacheRefreshClick"/>
+                      <Button x:Name="CacheFolderButton" Content="Открыть папку кеша" Tag="i18n:cache.folder" MinWidth="170" Height="31" Click="OnCacheFolderClick"/>
+                    </StackPanel>
+                    <TextBlock Grid.Row="3" x:Name="CacheSummary" Text="iPhone не подключён · кеш доступен независимо от устройства." Tag="i18n:cache.summary_disconnected"
+                               TextWrapping="Wrap" MaxWidth="700" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    <TextBlock Grid.Row="4" x:Name="CacheInventorySummary" Classes="muted" Text="Список не загружен" Tag="i18n:cache.not_loaded"
+                               Margin="0,8,0,0"/>
+                    <Border Grid.Row="5" Classes="field" Padding="7,7,19,19" Margin="0,8,0,0" MinHeight="90" ClipToBounds="True">
+                      <Grid RowDefinitions="34,*">
+                        <Grid x:Name="CacheHeader" Grid.Row="0" RowDefinitions="33,1" ColumnDefinitions="790*,500*,430*,565*,430*,620*,945*">
+                          <TextBlock Grid.Row="0" Grid.Column="0" Text="Модель" Tag="i18n:cache.header_model" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="Модель / ProductType"/>
+                          <TextBlock Grid.Row="0" Grid.Column="1" Text="Плата" Tag="i18n:cache.header_board" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Grid.Row="0" Grid.Column="2" Text="iOS" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Grid.Row="0" Grid.Column="3" Text="Сборка" Tag="i18n:cache.header_build" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Grid.Row="0" Grid.Column="4" Text="Диск" Tag="i18n:cache.header_disk" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="На диске"/>
+                          <TextBlock Grid.Row="0" Grid.Column="5" Text="Каталог" Tag="i18n:cache.header_catalog" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="В каталоге"/>
+                          <TextBlock Grid.Row="0" Grid.Column="6" Text="Состояние" Tag="i18n:cache.header_state" Classes="tablehead" Margin="6,0,0,0" TextTrimming="CharacterEllipsis"/>
+                          <Border Grid.Row="1" Grid.ColumnSpan="7" Height="1" Margin="10,0,10,0" CornerRadius="1" Background="{DynamicResource LineBrush}"/>
+                        </Grid>
+                        <ListBox x:Name="CacheList" Grid.Row="1" ScrollViewer.AllowAutoHide="False"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                 SelectionChanged="OnCacheSelectionChanged">
+                          <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate><VirtualizingStackPanel/></ItemsPanelTemplate>
+                          </ListBox.ItemsPanel>
+                          <ListBox.ItemTemplate>
+                            <DataTemplate>
+                              <Grid ColumnDefinitions="790*,500*,430*,565*,430*,620*,945*" Height="29">
+                                <TextBlock Grid.Column="0" Text="{Binding Product}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Product}"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Hardware}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Hardware}"/>
+                                <TextBlock Grid.Column="2" Text="{Binding Ios}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Ios}"/>
+                                <TextBlock Grid.Column="3" Text="{Binding Build}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Build}"/>
+                                <TextBlock Grid.Column="4" Text="{Binding OnDisk}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding OnDisk}"/>
+                                <TextBlock Grid.Column="5" Text="{Binding InCatalog}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding InCatalog}"/>
+                                <TextBlock Grid.Column="6" Text="{Binding Note}" Margin="6,0,0,0"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding Note}"/>
+                              </Grid>
+                            </DataTemplate>
+                          </ListBox.ItemTemplate>
+                        </ListBox>
+                      </Grid>
+                    </Border>
+                </Grid>
+              </Border>
+              <Border Grid.Row="2" Classes="panel" Padding="13">
+                <Grid x:Name="CacheFooterGrid" ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                  <Button Grid.Row="0" Grid.Column="0" x:Name="CacheDeleteButton" Content="Удалить выбранный комплект" Tag="i18n:cache.delete_selected"
+                          MinWidth="240" Height="31" HorizontalAlignment="Left" IsEnabled="False" Click="OnCacheDeleteClick"/>
+                  <TextBlock Grid.Row="0" Grid.Column="1" x:Name="CacheTip" Classes="muted"
+                             Text="Выберите ровно одну строку" Tag="i18n:cache.select_one" VerticalAlignment="Center" Margin="10,0,10,0"/>
+                  <Button Grid.Row="0" Grid.Column="2" x:Name="CacheClearButton" Content="Очистить весь кеш" Tag="i18n:cache.clear_all"
+                          MinWidth="159" Height="31" HorizontalAlignment="Right" Click="OnCacheClearClick"/>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- PAGE: APN и MMS -->
+            <Grid x:Name="PageApn" RowDefinitions="*,8,Auto" IsVisible="False">
+              <Border Grid.Row="0" Classes="panel" Padding="13,13,25,25">
+                <Grid RowDefinitions="Auto,Auto,Auto,*">
+                  <TextBlock x:Name="ApnTitle" Grid.Row="0" Text="APN и MMS · Россия и Беларусь" Tag="i18n:apn.title_region" Classes="title"/>
+                  <Grid Grid.Row="1" ColumnDefinitions="*,*" Margin="0,6,0,0">
+                    <Button Grid.Column="0" x:Name="ApnCountryRussia" Classes="primary" Content="Россия" Height="31"
+                            HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="OnApnCountryClick"/>
+                    <Button Grid.Column="1" x:Name="ApnCountryBelarus" Content="Беларусь" Height="31"
+                            HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="OnApnCountryClick"/>
+                  </Grid>
+                  <Grid Grid.Row="2" x:Name="ApnOperatorsGrid" ColumnDefinitions="*,*" Margin="0,4,0,0"/>
+                  <Border Grid.Row="3" Classes="field" Padding="6" Margin="0,4,0,0">
+                    <TextBox x:Name="ApnText" Classes="textarea" ScrollViewer.AllowAutoHide="False" IsReadOnly="True" AcceptsReturn="True"
+                             TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                  </Border>
+                </Grid>
+              </Border>
+              <Border Grid.Row="2" Classes="panel" Padding="13">
+                <Grid>
+                  <Button x:Name="ApnCopyButton" Content="Копировать настройки" Tag="i18n:apn.copy" MinWidth="187" Height="31"
+                          HorizontalAlignment="Right" Click="OnApnCopyClick"/>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <!-- PAGE: Журнал операций -->
+            <Border x:Name="PageJournal" Classes="panel" Padding="13,13,25,25" IsVisible="False">
+              <Grid RowDefinitions="Auto,Auto,*">
+                <TextBlock Grid.Row="0" Text="Журнал операций" Tag="i18n:nav.journal" Classes="title"/>
+                <WrapPanel Grid.Row="1" Margin="0,4,0,0">
+                  <Button x:Name="JournalSavedButton" Content="Прочитать сохранённый журнал" Tag="i18n:journal.saved_button" MinWidth="257" Height="31"
+                          Margin="0,0,6,4" Click="OnJournalSavedClick"/>
+                  <Button x:Name="JournalCopyButton" Content="Копировать" Tag="i18n:journal.copy_button" MinWidth="107" Height="31"
+                          Margin="0,0,6,4" Click="OnJournalCopyClick"/>
+                  <Button x:Name="JournalFolderButton" Content="Открыть папку журналов" Tag="i18n:journal.folder_button" MinWidth="204" Height="31"
+                          Margin="0,0,0,4" Click="OnJournalFolderClick"/>
+                </WrapPanel>
+                <Border Grid.Row="2" Classes="field" Padding="6">
+                  <TextBox x:Name="JournalPageText" Classes="textarea" ScrollViewer.AllowAutoHide="False" IsReadOnly="True" AcceptsReturn="True"
+                           TextWrapping="Wrap" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                </Border>
+              </Grid>
+            </Border>
+
+            <!-- PAGE: Настройки -->
+            <Border x:Name="PageSettings" Classes="panel" Padding="13,13,25,25" IsVisible="False">
+              <Grid RowDefinitions="Auto,Auto,Auto,*">
+                <TextBlock Grid.Row="0" Text="Настройки оформления" Tag="i18n:settings.title" Classes="title"/>
+                <Grid Grid.Row="1" x:Name="SettingsThemeGrid" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto">
+                  <TextBlock Grid.Row="0" Grid.Column="0" Text="Тема" Tag="i18n:settings.theme" Margin="0,15,0,0"/>
+                  <Button Grid.Row="0" Grid.Column="1" x:Name="ThemeSystem" Classes="primary" Content="Системная" Tag="i18n:settings.system"
+                          Height="31" HorizontalAlignment="Stretch" Margin="4,15,0,0" Click="OnThemeClick"/>
+                  <Button Grid.Row="1" Grid.Column="0" x:Name="ThemeLight" Content="Светлая" Tag="i18n:settings.light"
+                          Height="31" HorizontalAlignment="Stretch" Margin="0,4,0,0" Click="OnThemeClick"/>
+                  <Button Grid.Row="1" Grid.Column="1" x:Name="ThemeDark" Content="Тёмная" Tag="i18n:settings.dark"
+                          Height="31" HorizontalAlignment="Stretch" Margin="4,4,0,0" Click="OnThemeClick"/>
+                </Grid>
+                <Button Grid.Row="2" x:Name="SettingsApplyButton" Classes="primary" Content="Применить и сохранить" Tag="i18n:settings.apply"
+                        MinWidth="195" Height="31" HorizontalAlignment="Right" Margin="0,12,0,0" Click="OnSettingsApplyClick"/>
+              </Grid>
+            </Border>
+
+            <!-- PAGE: Экспертный режим -->
+            <Border x:Name="PageExpert" Classes="panel" Padding="13,13,25,25" IsVisible="False">
+              <Grid RowDefinitions="Auto,Auto,Auto,*">
+                <TextBlock Grid.Row="0" Text="Экспертный режим" Tag="i18n:nav.expert" Classes="title"/>
+                <TextBlock Grid.Row="1" Text="Отдельный режим для опытных пользователей. По умолчанию выключен: действует штатная политика установки CarrierSelector 7.1.1." Tag="i18n:expert.subtitle"
+                           TextWrapping="Wrap" MaxWidth="700" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,12,0,0">
+                  <Button Grid.Column="0" x:Name="ExpertOff" Classes="primary" Content="Выключен" Tag="i18n:expert.off"
+                          Height="31" HorizontalAlignment="Stretch" Margin="0,0,4,0" Click="OnExpertChoiceClick"/>
+                  <Button Grid.Column="1" x:Name="ExpertOn" Content="Включён" Tag="i18n:expert.on"
+                          Height="31" HorizontalAlignment="Stretch" Margin="4,0,0,0" Click="OnExpertChoiceClick"/>
+                </Grid>
+                <StackPanel Grid.Row="3" Margin="0,14,0,0">
+                  <TextBlock x:Name="ExpertStatus" Text="Экспертный режим выключен" Tag="i18n:expert.status_off" TextWrapping="Wrap" MaxWidth="700" HorizontalAlignment="Left"/>
+                  <TextBlock Text="Во включённом режиме в разделе «Пакеты» показываются все проверенные встроенные и кешированные варианты с указанием источника, а программные ограничения выбора, установки и обновления по версии iOS, сборке, модели iPhone, аппаратной плате и версии пакета заменяются предупреждениями. Проверки подписи Apple, целостности, идентичности устройства и механизмы восстановления сохраняются." Tag="i18n:expert.description"
+                             TextWrapping="Wrap" MaxWidth="700" HorizontalAlignment="Left" Classes="muted" Margin="0,10,0,0"/>
+                </StackPanel>
+              </Grid>
+            </Border>
+
+            <!-- PAGE: О программе -->
+            <Border x:Name="PageAbout" Classes="panel" Padding="13,13,25,25" IsVisible="False">
+              <StackPanel>
+                <Border Width="68" Height="68" Padding="2" HorizontalAlignment="Left">
+                  <Image x:Name="AboutLogo" Width="64" Height="64" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock x:Name="AboutTitle" Text="CarrierSelector 7.1.1" Classes="title" Margin="0,4,0,0"/>
+                <Button x:Name="AboutRepoButton" Content="Репозиторий проекта" Tag="i18n:about.repo" MinWidth="180" Height="31"
+                        HorizontalAlignment="Left" Margin="0,8,0,0" Click="OnGithubClick"/>
+              </StackPanel>
+            </Border>
+
+            <!-- Confirmation shell (right deck) -->
+            <Grid x:Name="ConfirmOverlay" IsVisible="False" Background="{DynamicResource BgBrush}">
+              <Border Classes="panel" Padding="13">
+                <Grid RowDefinitions="*,Auto">
+                  <ScrollViewer Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+                    <StackPanel>
+                      <TextBlock x:Name="ConfirmTitle" Classes="confirmtitle"/>
+                      <TextBlock x:Name="ConfirmInstruction" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                      <TextBlock x:Name="ConfirmDetails" Classes="muted" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                      <StackPanel x:Name="ConfirmCardsHost" Margin="0,8,0,0"/>
+                      <Border x:Name="ConfirmTranscriptPanel" Classes="field" Padding="6" Margin="0,8,0,0" IsVisible="False">
+                        <TextBox x:Name="ConfirmTranscript" Classes="textarea" ScrollViewer.AllowAutoHide="False"
+                                 IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="140"/>
+                      </Border>
+                      <TextBlock x:Name="ConfirmSummary" Classes="muted" TextWrapping="Wrap" IsVisible="False"/>
+                    </StackPanel>
+                  </ScrollViewer>
+                  <Grid Grid.Row="1" ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,8,0,0">
+                    <Button Grid.Column="0" x:Name="ConfirmDetailsButton" Content="Подробности проверки" Tag="i18n:confirm.details_button"
+                            Height="31" Click="OnConfirmDetailsClick"/>
+                    <Button Grid.Column="2" x:Name="ConfirmCancelButton" Content="Отмена" Tag="i18n:confirm.cancel" MinWidth="94"
+                            Height="31" Margin="0,0,8,0" Click="OnConfirmCancelClick"/>
+                    <Button Grid.Column="3" x:Name="ConfirmAcceptButton" Classes="primary" Content="Подтвердить" Tag="i18n:confirm.accept"
+                            MinWidth="140" Height="31" Click="OnConfirmAcceptClick"/>
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
+          </Grid>
+        </Grid>
+      </Grid>
+    </Grid>
+
+    <!-- AMDS helper dialog (Windows; mock-driven in self-test/capture). -->
+    <Grid x:Name="AmdsOverlay" IsVisible="False" Background="#99000000">
+      <Border Classes="panel" Padding="18" Width="640" MaxHeight="680"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="False">
+          <StackPanel Margin="0,0,8,0">
+            <TextBlock x:Name="AmdsTitle" Classes="title" TextWrapping="Wrap" Text="Apple Mobile Device Support (AMDS)"/>
+            <TextBlock x:Name="AmdsStatusText" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <TextBlock x:Name="AmdsResultText" TextWrapping="Wrap" Margin="0,6,0,0"/>
+            <Border Classes="field" Padding="10" Margin="0,10,0,0">
+              <StackPanel>
+                <TextBlock x:Name="AmdsSourceLabel" TextWrapping="Wrap"/>
+                <TextBlock x:Name="AmdsSourceUrl" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                <TextBlock x:Name="AmdsSourceNote" Classes="muted" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              </StackPanel>
+            </Border>
+            <Button x:Name="AmdsAutoButton" Classes="primary" Margin="0,10,0,0"
+                    HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                    MinHeight="31" Click="OnAmdsAutoClick"/>
+            <StackPanel x:Name="AmdsProgressPanel" Margin="0,8,0,0" IsVisible="False">
+              <ProgressBar x:Name="AmdsProgressBar" Height="8" Minimum="0" Maximum="100"/>
+              <TextBlock x:Name="AmdsPhaseText" TextWrapping="Wrap" Margin="0,4,0,0"/>
+              <TextBlock x:Name="AmdsProgressText" Classes="muted" TextWrapping="Wrap" Margin="0,2,0,0"/>
+            </StackPanel>
+            <Button x:Name="AmdsCancelButton" Margin="0,6,0,0" HorizontalAlignment="Right"
+                    HorizontalContentAlignment="Center" MinWidth="100" MinHeight="31" IsVisible="False" Click="OnAmdsCancelClick"/>
+            <Button x:Name="AmdsPickButton" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch" MinHeight="31" Click="OnAmdsPickClick"/>
+            <TextBlock x:Name="AmdsHintText" TextWrapping="Wrap" Margin="0,10,0,0"/>
+            <Button x:Name="AmdsCloseButton" Margin="0,10,0,0" HorizontalAlignment="Right"
+                    MinWidth="100" MinHeight="31" Click="OnAmdsCloseClick"/>
+          </StackPanel>
+        </ScrollViewer>
+      </Border>
+    </Grid>
+  </Grid>
+</Window>

@@ -1,0 +1,516 @@
+"""Adaptive geometry: work areas shrink while pinned controls stay visible."""
+import _tkinter
+import platform
+import sys
+import threading
+import time
+import tkinter as tk
+from tkinter import ttk
+import unittest
+from tkinter.font import nametofont
+from gui_app import RoundedPanel, Window
+from gui_backend import Engine
+from test_gui_backend import FakeCore
+
+PAGES = ('RESET', 'Загрузка пакетов', 'Управление кешем', 'APN и MMS')
+ALL_PAGES = ('Пакеты', 'RESET', 'Загрузка пакетов', 'Управление кешем',
+             'APN и MMS', 'Журнал операций', 'Настройки', 'О программе')
+FOOTER_PAGES = ('Пакеты', 'RESET', 'Загрузка пакетов', 'Управление кешем', 'APN и MMS')
+
+
+def inside(widget, container):
+    if not widget.winfo_ismapped() or widget.winfo_width() < 2 or widget.winfo_height() < 2:
+        return False
+    return (widget.winfo_rootx() >= container.winfo_rootx()
+            and widget.winfo_rooty() >= container.winfo_rooty()
+            and widget.winfo_rootx() + widget.winfo_width()
+            <= container.winfo_rootx() + container.winfo_width()
+            and widget.winfo_rooty() + widget.winfo_height()
+            <= container.winfo_rooty() + container.winfo_height())
+
+
+def widest_descendants(widget, limit=8):
+    rows = []
+    stack = [widget]
+    while stack:
+        parent = stack.pop()
+        for child in parent.winfo_children():
+            stack.append(child)
+            try:
+                request = child.winfo_reqwidth()
+            except tk.TclError:
+                continue
+            text = ''
+            try:
+                text = str(child.cget('text'))[:24]
+            except tk.TclError:
+                pass
+            rows.append((request, str(child), child.winfo_class(), text))
+    return sorted(rows, reverse=True)[:limit]
+
+
+class AdaptiveLayoutTests(unittest.TestCase):
+    def setUp(self):
+        self.core = FakeCore()
+        self.addCleanup(self.core.tmp.cleanup)
+        self.root = tk.Tk()
+        self.root.geometry('1200x780+60+60')
+        self.errors = []
+        self.root.report_callback_exception = lambda *a: self.errors.append(repr(a))
+        self.app = Window(self.root, Engine(self.core), autoload=False)
+        self.app.set_view(self.app.engine.refresh())
+        self.root.update()
+        self.addCleanup(self.root.destroy)
+        self.addCleanup(lambda: self.assertEqual(self.errors, []))
+
+    def settle(self):
+        # Let Tk apply geometry and run the one-shot layout controller
+        # (apply plus at most one correction), then require a quiet, stable
+        # view; a timeout reports the outstanding job and last geometry.
+        # Slow CI runners can spend several seconds inside one Tk pump, so
+        # the budget must still allow the three consecutive identical quiet
+        # measurements that prove convergence.
+        limit=30.0
+        deadline=time.monotonic()+limit
+        last=None
+        stable=0
+        history=[]
+        while time.monotonic()<deadline:
+            pump_started=time.monotonic()
+            self.root.update_idletasks()
+            self.root.update()
+            self.root.update_idletasks()
+            pump=round(time.monotonic()-pump_started,3)
+            canvas=self.app.host_canvas
+            host=self.app.page_host
+            item=self.app.page_host_window
+            region=tuple(map(float,canvas.tk.splitlist(canvas.cget('scrollregion') or '0 0 0 0')))
+            signature=(canvas.winfo_width(),host.winfo_reqwidth(),
+                       host.winfo_height(),float(canvas.itemcget(item,'height')),
+                       region,canvas.xview(),
+                       self.app.host_hscroll.winfo_ismapped())
+            quiet=(all(getattr(self.app,name) is None for name in (
+                       '_page_scroll_job','_page_scroll_correction',
+                       '_all_pages_job','_all_pages_correction'))
+                   and not self.app._page_scroll_running
+                   and not self.app._height_jobs
+                   and not self.app._scrollbar_jobs
+                   and not self.app._scrollbar_visibility
+                   and self.app._panel_job is None
+                   and not self.app._panel_dirty)
+            history.append((quiet,pump,signature))
+            del history[:-6]
+            stable=stable+1 if quiet and signature==last else 0
+            last=signature if quiet else None
+            if stable>=2:
+                if time.monotonic()<=deadline:return
+                break
+            time.sleep(0.005)
+        app=self.app;page=app.current_page
+        height_pages=[name for name,canvas in app.page_canvases.items()
+                      if canvas in app._height_jobs]
+        pending=(f'page_job={app._page_scroll_job} '
+                 f'page_correction={app._page_scroll_correction} '
+                 f'all_jobs={app._all_pages_job}/'
+                 f'{app._all_pages_correction} '
+                 f'running={app._page_scroll_running} '
+                 f'height_jobs={height_pages} '
+                 f'height_retries={len(app._height_retries)} '
+                 f'scrollbar_jobs={len(app._scrollbar_jobs)} '
+                 f'scrollbar_visibility={len(app._scrollbar_visibility)} '
+                 f'panel_job={app._panel_job} '
+                 f'panel_dirty={len(app._panel_dirty)} '
+                 f'dirty={sorted(app._layout_dirty)} '
+                 f'epoch={app._layout_epoch.get(page)} '
+                 f'applied={app._layout_applied.get(page)} '
+                 f'fit={app._fit_signature.get(page)}')
+        self.fail(f'layout did not settle: {pending} '
+                  f'history={history} last={last}')
+
+    def _descendants(self, widget):
+        for child in widget.winfo_children():
+            yield child
+            yield from self._descendants(child)
+
+    def action_widget(self, page):
+        app = self.app
+        if page == 'RESET':
+            return app.actions['RESET'][2]
+        if page == 'Загрузка пакетов':
+            return app.download_button
+        if page == 'Управление кешем':
+            return app.delete_cache_button
+        if page == 'APN и MMS':
+            return next(button for button in app.page_footer_frames[page].winfo_children()[0].winfo_children()
+                        if button.winfo_class() == 'TButton')
+        raise AssertionError(page)
+
+    def test_only_active_footer_is_hit_testable(self):
+        # Every footer wrapper stays mapped; stacking alone decides which one
+        # is visible. Only the active shell and shared column may receive a
+        # pointer anywhere in the footer strip.
+        for active in ALL_PAGES:
+            self.app.show_page(active)
+            self.settle()
+            deck = self.app.deck
+            x0 = deck.winfo_rootx()
+            y0 = deck.winfo_rooty()
+            width = deck.winfo_width()
+            height = deck.winfo_height()
+            footer = self.app._footer_for(active)
+            points = []
+            if footer is not None:
+                top = footer.winfo_rooty()
+                for x in (x0 + 20, x0 + width // 2, x0 + width - 20):
+                    points.append(('footer', x, top + footer.winfo_height() // 2))
+                    points.append(('gap', x, top - 4))
+            else:
+                for x in (x0 + 20, x0 + width // 2, x0 + width - 20):
+                    points.append(('bottom', x, y0 + height - 30))
+            for label, x, y in points:
+                hit = self.root.winfo_containing(x, y)
+                self.assertIsNotNone(hit, (active, label, x, y))
+                self.assertIs(self.app._shell_of(hit), self.app.shells[active],
+                              (active, label, str(hit)))
+
+    def test_dynamic_apn_buttons_respect_the_focus_gate(self):
+        fixture = ("Ростелеком Мобайл — RT\n  Сотовые данные: internet.rt.ru\n  MMS: mms.rt.ru\n\n"
+                   "Беларусь — МТС\n  Сотовые данные: internet.mts.by\n  MMS: mms.mts.by\n")
+        core = FakeCore()
+        core.APN_HELP_RU = fixture
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        app = Window(root, Engine(core), autoload=False)
+        app.set_view(app.engine.refresh())
+        root.update()
+        old_buttons = list(app.apn_operator_buttons.values())
+        self.assertTrue(old_buttons)
+        choose = app.apn_country_buttons.get('Беларусь')
+        self.assertIsNotNone(choose)
+        choose.invoke()
+        root.update()
+        operators = list(app.apn_operator_buttons.values())
+        self.assertTrue(operators)
+        for button in old_buttons:
+            self.assertFalse(bool(button.winfo_exists()))
+            self.assertNotIn(button, app._takefocus_originals)
+        app.show_page('APN и MMS')
+        root.update()
+        self.assertTrue(app._takefocus_allowed(operators[0]._w))
+        app.show_page('Настройки')
+        root.update()
+        for button in operators:
+            self.assertEqual(app._takefocus_allowed(button._w), 0)
+
+    def test_focus_gate_rejects_inactive_footer_controls(self):
+        self.app.show_page('APN и MMS')
+        self.settle()
+        active = self.app.apn_copy_button
+        inactive = self.app.download_button
+        self.assertTrue(active.winfo_viewable())
+        self.assertTrue(self.app._takefocus_allowed(active._w))
+        self.assertEqual(self.app._takefocus_allowed(inactive._w), 0)
+        self.assertTrue(self.app._takefocus_allowed(self.app.status_refresh._w))
+
+    @unittest.skipIf(sys.platform in ('darwin', 'win32'),
+                     'window system does not expose keyboard focus to off-screen test windows')
+    def test_focus_leaves_an_outgoing_footer_for_navigation(self):
+        self.app.show_page('RESET')
+        self.settle()
+        button = self.app.actions['RESET'][2]
+        button.focus_set()
+        self.root.update()
+        self.assertEqual(self.root.focus_get(), button)
+        self.app.show_page('Настройки')
+        self.settle()
+        self.assertEqual(self.root.focus_get(), self.app.nav['Настройки'])
+
+    def test_confirmation_hides_and_restores_the_footer_panel(self):
+        self.app.show_page('Управление кешем')
+        self.settle()
+        footer = self.app._footer_for('Управление кешем')
+        replies = []
+        self.app.confirm_inline('Удалить комплект кеша', 'Проверка', 'План', replies.append)
+        self.settle()
+        self.assertIsNotNone(self.app.confirm_overlay)
+        self.assertFalse(bool(footer.winfo_manager()))
+        x = footer.winfo_rootx() + footer.winfo_width() // 2
+        y = footer.winfo_rooty() + footer.winfo_height() // 2
+        hit = self.root.winfo_containing(x, y)
+        self.assertFalse(hit is not None and self.app._inside_widget(hit, footer))
+        finish = self.app.pending_confirm
+        finish(False)
+        finish(False)
+        self.settle()
+        self.assertEqual(replies, [False])
+        self.assertIsNone(self.app.pending_confirm)
+        self.assertTrue(bool(footer.winfo_manager()))
+
+    def test_progress_display_follows_the_window_interpreter(self):
+        self.app.show_page('Загрузка пакетов')
+        self.settle()
+        self.app.progress_text.set('Проверка отображения прогресса')
+        self.settle()
+        self.assertIn('Проверка', str(self.app.progress_label.cget('text')))
+
+    def test_focus_reveal_scrolls_in_both_directions_after_scrolling(self):
+        import types
+        class FakeCanvas:
+            def __init__(self, first, last):
+                self.first = first; self.last = last; self.moved = []
+            def yview(self):
+                return (self.first, self.last)
+            def yview_moveto(self, value):
+                span = self.last - self.first
+                self.moved.append(value)
+                self.first = max(0.0, min(1.0, value))
+                self.last = min(1.0, self.first + span)
+            def winfo_height(self):
+                return 400
+            def winfo_exists(self):
+                return True
+        class FakeHost:
+            def __init__(self):
+                self.master = None
+            def winfo_rooty(self):
+                return 100
+            def winfo_height(self):
+                return 1000
+            def winfo_reqheight(self):
+                return 1000
+            def winfo_exists(self):
+                return True
+        def interval(first, last):
+            height = 1000
+            return first * height, last * height
+        def check(widget_interval, canvas, want_full):
+            top, bottom = widget_interval
+            visible_top, visible_bottom = interval(canvas.first,
+                                                   canvas.first + (canvas.last - canvas.first))
+            if want_full:
+                self.assertGreaterEqual(top, visible_top)
+                self.assertLessEqual(bottom, visible_bottom)
+        original_shell_of = self.app._shell_of
+        original_hosts = self.app.page_hosts
+        original_canvases = self.app.page_canvases
+        try:
+            host = FakeHost()
+            widget = types.SimpleNamespace(master=host, winfo_rooty=lambda: 700,
+                                           winfo_height=lambda: 30, winfo_exists=lambda: True)
+            canvas = FakeCanvas(0.0, 0.4)
+            self.app._shell_of = lambda w: self.app._active_shell
+            self.app.page_hosts = {'Test': host}
+            self.app.page_canvases = {'Test': canvas}
+            self.app._on_focus_reveal(types.SimpleNamespace(widget=widget))
+            self.assertTrue(canvas.moved)
+            check((600, 630), canvas, True)
+            canvas = FakeCanvas(0.6, 1.0)
+            self.app.page_canvases = {'Test': canvas}
+            widget = types.SimpleNamespace(master=host, winfo_rooty=lambda: 200,
+                                           winfo_height=lambda: 30, winfo_exists=lambda: True)
+            self.app._on_focus_reveal(types.SimpleNamespace(widget=widget))
+            self.assertTrue(canvas.moved)
+            check((100, 130), canvas, True)
+        finally:
+            self.app._shell_of = original_shell_of
+            self.app.page_hosts = original_hosts
+            self.app.page_canvases = original_canvases
+
+    def test_activity_stripe_is_removed(self):
+        self.assertFalse(hasattr(self.app, 'activity_track'))
+        self.assertFalse(hasattr(self.app, 'activity_segment'))
+
+    def test_cache_refresh_does_not_reset_an_active_operation(self):
+        a = self.app
+        a.busy = True
+        a.mode = 'check'
+        a.autoload = True
+        try:
+            a.set_operation_state('running', 'Активная операция')
+            a.show_page('Управление кешем')
+            self.settle()
+            self.assertEqual(a.operation_state, 'running')
+            self.assertIn('Активная операция', a.status.get())
+            self.assertTrue(getattr(a, 'cache_inventory_pending', False))
+            a._refresh_cache_after_switch()
+            self.settle()
+            self.assertEqual(a.operation_state, 'running')
+            self.assertIn('Активная операция', a.status.get())
+            self.assertTrue(getattr(a, 'cache_inventory_pending', False))
+        finally:
+            a.busy = False
+            a.mode = ''
+            a.autoload = False
+            a.cache_inventory_pending = False
+
+    def test_progress_bar_does_not_displace_controls(self):
+        self.app.show_page('Загрузка пакетов')
+        self.settle()
+        slot=self.app.progress_slot
+        self.assertTrue(slot.winfo_ismapped())
+        self.assertGreaterEqual(slot.winfo_rootx(),self.root.winfo_rootx())
+        self.assertLessEqual(slot.winfo_rootx()+slot.winfo_width(),
+                             self.root.winfo_rootx()+self.root.winfo_width())
+        release = threading.Event()
+        self.app.start('Загрузка пакетов', lambda: release.wait(3), mode='download')
+        try:
+            deadline = time.monotonic() + 3
+            while not self.app.progress.winfo_ismapped() and time.monotonic() < deadline:
+                self.settle()
+            self.assertTrue(self.app.progress.winfo_ismapped())
+            self.assertTrue(inside(self.app.progress, self.root))
+            self.assertTrue(inside(self.app.cancel_button, self.root))
+            self.assertTrue(inside(self.app.download_button, self.root))
+        finally:
+            release.set()
+            deadline = time.monotonic() + 3
+            while self.app.busy and time.monotonic() < deadline:
+                self.settle()
+        self.assertFalse(self.app.progress.winfo_ismapped())
+
+    def test_offscreen_host_width_retry_is_bounded(self):
+        # Tk 8.6 may leave an off-screen window item at its old allocated
+        # width. The finishing pass must stop retrying and still record the
+        # layout instead of rescheduling forever inside the event loop.
+        self.app.show_page('Журнал операций')
+        self.settle()
+        page=self.app.current_page
+        host=self.app.page_host
+        host.winfo_width=lambda:1
+        self.app._height_retries.clear()
+        self.app._layout_applied.pop(page,None)
+        self.app._apply_canvas_scroll(self.app.host_canvas,host,
+                                      self.app.page_host_window)
+        deadline=time.monotonic()+3
+        while time.monotonic()<deadline:
+            # One event per iteration keeps a regressed retry chain from
+            # blocking the deadline check inside root.update().
+            self.root.tk.dooneevent(_tkinter.ALL_EVENTS|_tkinter.DONT_WAIT)
+            if self.app._layout_applied.get(page) and not self.app._height_jobs:
+                break
+        self.assertIn(page,self.app._layout_applied)
+        self.assertFalse(self.app._height_jobs)
+        self.assertFalse(self.app._height_retries)
+
+    def sidebar_texts(self):
+        def walk(widget):
+            yield widget
+            for child in widget.winfo_children():
+                yield from walk(child)
+        texts = []
+        for widget in walk(self.app.sidebar):
+            try:
+                texts.append(str(widget.cget('text')))
+            except tk.TclError:
+                continue
+        return texts
+
+    def test_sidebar_keeps_the_version_out_of_the_brand_block(self):
+        texts = self.sidebar_texts()
+        self.assertIn('CarrierSelector', texts)
+        self.assertFalse([text for text in texts if '7.0.0' in text], texts)
+        self.assertIn('GitHub ↗', texts)
+
+    def test_mouse_click_releases_the_keyboard_focus_ring(self):
+        # The native focus ring must not linger after a mouse-driven page
+        # switch; the blue active fill alone marks the current page.
+        self.root.focus_force()
+        self.root.update()
+        button = self.app.nav['Настройки']
+        button.focus_set()
+        self.settle()
+        if self.root.focus_get() is not button:
+            self.skipTest('window system does not expose keyboard focus')
+        button.event_generate('<Button-1>')
+        self.settle()
+        self.assertIsNot(self.root.focus_get(), button)
+
+    def test_status_fit_idle_callback_is_cancelled_on_stop(self):
+        self.app.status.set('Длинный статус для проверки отложенного выравнивания')
+        self.assertIsNotNone(getattr(self.app, '_status_fit_job', None))
+        self.app.stop_timers()
+        self.assertIsNone(getattr(self.app, '_status_fit_job', None))
+
+    def test_interface_uses_the_fixed_base_font(self):
+        for name in ('TkDefaultFont', 'TkTextFont', 'TkMenuFont', 'TkHeadingFont'):
+            self.assertEqual(int(nametofont(name, root=self.root).actual('size')),
+                             11, name)
+        self.assertFalse(hasattr(self.app, 'font_size'))
+        self.assertFalse(hasattr(self.app, 'max_font'))
+        self.assertFalse(hasattr(self.app, 'font_spin'))
+
+    def test_search_layout_never_overlaps_grid_cells(self):
+        # The first fit runs before the page has a width and can choose
+        # stack3; Tk keeps an omitted grid option, so a later mode must not
+        # leave a columnspan that overlaps the neighbouring control. The
+        # final mode depends on the host width, so assert the invariant, not
+        # one particular row/column pair.
+        self.settle()
+        widgets = list(self._descendants(self.app.pages['Пакеты']))
+        entries = [widget for widget in widgets
+                   if isinstance(widget, ttk.Entry)
+                   and str(widget.cget('textvariable')) == str(self.app.query)]
+        self.assertEqual(len(entries), 1)
+        entry = entries[0]
+        siblings = entry.master.winfo_children()
+        buttons = [widget for widget in siblings
+                   if isinstance(widget, ttk.Button)
+                   and str(widget.cget('text')) == 'Очистить']
+        labels = [widget for widget in siblings
+                  if isinstance(widget, ttk.Label)
+                  and 'Поиск пакетов' in str(widget.cget('text'))]
+        self.assertEqual(len(buttons), 1)
+        self.assertEqual(len(labels), 1)
+        cells = {}
+        for name, widget in (('label', labels[0]), ('entry', entry),
+                             ('clear', buttons[0])):
+            info = widget.grid_info()
+            row = int(info['row'])
+            column = int(info['column'])
+            span = int(info.get('columnspan', 1))
+            occupied = {(row, column + offset) for offset in range(span)}
+            for other, other_cells in cells.items():
+                self.assertFalse(
+                    occupied & other_cells,
+                    f'{name} {sorted(occupied)} overlaps {other} '
+                    f'{sorted(other_cells)}')
+            cells[name] = occupied
+
+    def test_confirmation_dialogs_keep_cancel_reachable(self):
+        def walk(widget):
+            yield widget
+            for child in widget.winfo_children():
+                yield from walk(child)
+
+        def check(action):
+            answers = []
+            self.app.confirm_inline(action, 'Подтвердите действие. ' + 'длинное предупреждение ' * 20,
+                                    'SIM 1: подробности проверки\n' * 6, answers.append)
+            self.settle()
+            frame = self.app.confirm_frame
+            self.assertIsNotNone(frame, action)
+            buttons = [w for w in walk(frame) if w.winfo_class() == 'TButton']
+            cancel = next((b for b in buttons if str(b.cget('text')) == 'Отмена'), None)
+            confirm = next((b for b in buttons if str(b.cget('text')) == action), None)
+            self.assertIsNotNone(cancel, action)
+            self.assertIsNotNone(confirm, action)
+            for button in (cancel, confirm):
+                self.assertTrue(button.winfo_ismapped(), (action, str(button)))
+                self.assertTrue(inside(button, self.root), (action, str(button),
+                                button.winfo_rootx(), button.winfo_rooty(),
+                                button.winfo_width(), button.winfo_height(),
+                                self.root.winfo_width(), self.root.winfo_height()))
+            # Escape delivery depends on the window manager and is covered by
+            # the focused-window test; invoking the visible button proves the
+            # cancel control is reachable at this font size.
+            cancel.invoke()
+            self.settle()
+            self.assertEqual(answers, [False], action)
+            self.assertIsNone(self.app.confirm_frame, action)
+
+        for action in ('Привязать пакеты', 'Обновить привязки', 'Откатить обновление',
+                       'Сброс привязок', 'Удалить комплект кеша', 'Очистить кэш пакетов'):
+            check(action)
+
+if __name__ == '__main__':
+    unittest.main()
